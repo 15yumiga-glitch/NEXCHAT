@@ -139,8 +139,35 @@ authState();
  async function createServer(label){if(!currentUser){$("modalStatus").textContent="먼저 로그인해 주세요.";return;}const {data,error}=await supabase.from("rooms").insert({name:label,owner_id:currentUser.id}).select("id,name,invite_code").single();if(error){$("modalStatus").textContent="서버 생성 실패: "+error.message;return;}const item={...data,role:"owner"};servers.push(item);renderServers();await selectServer(item);closeModal();}
  async function joinServer(code){const {data:roomId,error}=await supabase.rpc("join_room_by_invite",{p_invite_code:code});if(error){$("modalStatus").textContent="참가 실패: "+error.message;return;}const {data,error:roomError}=await supabase.from("rooms").select("id,name,invite_code").eq("id",roomId).single();if(roomError){$("modalStatus").textContent="서버 정보를 불러오지 못했어요: "+roomError.message;return;}let item=servers.find(s=>s.id===room.id);if(!item){item={...room,role:"member"};servers.push(item);}else Object.assign(item,room);renderServers();await selectServer(item);closeModal();}
  function renderServers(){$("serverList").innerHTML="";servers.forEach(s=>{const b=document.createElement("button");b.className="server-icon"+(current?.id===s.id?" active":"");b.title=s.name;b.textContent=s.name.slice(0,2).toUpperCase();b.onclick=()=>selectServer(s);$("serverList").append(b);});}
- function selectServer(s,invite){current=s;inviteUrl=invite||location.origin+location.pathname+"?room="+s.code;renderServers();$("serverTitle").textContent=s.name;$("channelContent").innerHTML='<div class="category"><span>텍스트 채널</span><span>＋</span></div><div class="channel active"><span class="hash">#</span> general</div><div class="category" style="margin-top:15px"><span>음성 채널</span><span>＋</span></div><div class="channel" style="opacity:.55"><span>◖</span> 음성 채널 <small style="margin-left:auto;font-size:10px">준비 중</small></div>';$("welcome").style.display="none";$("chat").style.display="flex";$("topTitle").textContent="general";$("topSub").textContent=s.name;$("messages").innerHTML="";$("channels").classList.remove("mobile-open");}
- function showInvite(){if(!current)return;inviteUrl=inviteUrl||location.origin+location.pathname+"?room="+current.code;$("modalTitle").textContent="친구 초대하기";$("modalDesc").textContent="이 링크를 친구에게 보내면 서버에 참가할 수 있어요."; $("modalFields").innerHTML='<div class="invite-link" id="inviteValue"></div><img id="inviteQr" alt="초대 QR 코드" style="display:block;width:190px;height:190px;object-fit:contain;background:#fff;padding:8px;border-radius:8px;margin:14px auto 0">';$("inviteValue").textContent=inviteUrl;$("inviteQr").src="/api/qr?text="+encodeURIComponent(inviteUrl);$("modalStatus").textContent="";$("modalSubmit").textContent="링크 복사";modalMode="invite";$("modalWrap").style.display="flex";$("modalSubmit").onclick=async()=>{try{await navigator.clipboard.writeText(inviteUrl);$("modalStatus").textContent="초대 링크를 복사했어요.";}catch{$("modalStatus").textContent="링크를 길게 눌러 복사해 주세요.";}};}
+ async function selectServer(s){
+  current=s;inviteUrl=location.origin+location.pathname+"?room="+s.invite_code;renderServers();
+  $("serverTitle").textContent=s.name;
+  $("channelContent").innerHTML='<div class="category"><span>텍스트 채널</span><span>＋</span></div><div class="channel active"><span class="hash">#</span> general</div><div class="category" style="margin-top:15px"><span>음성 채널</span><span>＋</span></div><div class="channel" style="opacity:.55"><span>◖</span> 음성 채널 <small style="margin-left:auto;font-size:10px">준비 중</small></div>';
+  $("welcome").style.display="none";$("chat").style.display="flex";$("topTitle").textContent="general";$("topSub").textContent=s.name;$("messages").innerHTML="";$("channels").classList.remove("mobile-open");
+  if(currentChannel)await supabase.removeChannel(currentChannel);
+  await loadHistory(s.id);await loadMembers(s.id);
+  currentChannel=supabase.channel("nexchat-messages-"+s.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"room_id=eq."+s.id},async payload=>{
+    const m=payload.new;let displayName=m.sender_id===currentUser?.id?userLabel:"NEXCHAT 사용자";
+    if(m.sender_id!==currentUser?.id){const {data:p}=await supabase.from("profiles").select("display_name").eq("id",m.sender_id).maybeSingle();if(p?.display_name)displayName=p.display_name;}
+    addMessage({id:m.id,name:displayName,text:m.content,time:m.created_at});
+  }).subscribe();
+}
+async function loadHistory(roomId){
+  const {data,error}=await supabase.from("messages").select("id,sender_id,content,created_at").eq("room_id",roomId).is("deleted_at",null).order("created_at",{ascending:true}).limit(100);
+  if(error){addSystem("이전 대화를 불러오지 못했어요: "+error.message);return;}
+  const ids=[...new Set((data||[]).map(m=>m.sender_id))];let names={};
+  if(ids.length){const {data:profiles}=await supabase.from("profiles").select("id,display_name").in("id",ids);(profiles||[]).forEach(p=>names[p.id]=p.display_name);}
+  (data||[]).forEach(m=>addMessage({id:m.id,name:names[m.sender_id]||(m.sender_id===currentUser?.id?userLabel:"NEXCHAT 사용자"),text:m.content,time:m.created_at}));
+}
+async function loadMembers(roomId){
+  const {data,error}=await supabase.from("room_members").select("user_id,role").eq("room_id",roomId);
+  if(error){$("memberCount").textContent="멤버";$("memberList").innerHTML='<div class="empty-note">멤버 목록을 불러오지 못했어요.</div>';return;}
+  const ids=[...new Set((data||[]).map(m=>m.user_id))];let names={};
+  if(ids.length){const {data:profiles}=await supabase.from("profiles").select("id,display_name").in("id",ids);(profiles||[]).forEach(p=>names[p.id]=p.display_name);}
+  $("memberCount").textContent="멤버 — "+ids.length;$("memberList").innerHTML="";
+  (data||[]).forEach(m=>{const name=names[m.user_id]||(m.user_id===currentUser?.id?userLabel:"사용자");const row=document.createElement("div");row.className="member";const av=document.createElement("span");av.className="member-dot";av.textContent=name.slice(0,1).toUpperCase();const label=document.createElement("span");label.textContent=name+(m.role==="owner"?" · 소유자":m.role==="admin"?" · 관리자":"");row.append(av,label);$("memberList").append(row);});
+}
+function showInvite(){if(!current)return;inviteUrl=inviteUrl||location.origin+location.pathname+"?room="+current.invite_code;$("modalTitle").textContent="친구 초대하기";$("modalDesc").textContent="이 링크를 친구에게 보내면 서버에 참가할 수 있어요."; $("modalFields").innerHTML='<div class="invite-link" id="inviteValue"></div><img id="inviteQr" alt="초대 QR 코드" style="display:block;width:190px;height:190px;object-fit:contain;background:#fff;padding:8px;border-radius:8px;margin:14px auto 0">';$("inviteValue").textContent=inviteUrl;$("inviteQr").src="/api/qr?text="+encodeURIComponent(inviteUrl);$("modalStatus").textContent="";$("modalSubmit").textContent="링크 복사";modalMode="invite";$("modalWrap").style.display="flex";$("modalSubmit").onclick=async()=>{try{await navigator.clipboard.writeText(inviteUrl);$("modalStatus").textContent="초대 링크를 복사했어요.";}catch{$("modalStatus").textContent="링크를 길게 눌러 복사해 주세요.";}};}
  $("inviteButton").onclick=showInvite;
  $("mobileMenu").onclick=()=>$("channels").classList.toggle("mobile-open");
  socket.on("chat:system",m=>addSystem(m.text));socket.on("chat:message",addMessage);
