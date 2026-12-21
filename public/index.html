@@ -540,7 +540,7 @@ function getCallPeer(key,peer){
  let entry=callPeers.get(key);if(entry)return entry;
  const pc=new RTCPeerConnection({iceServers:callIceServers||[],iceTransportPolicy:"all",bundlePolicy:"max-bundle",rtcpMuxPolicy:"require"});
  entry={pc,peer,stream:new MediaStream(),pendingCandidates:[],iceRestarted:false};callPeers.set(key,entry);
- (localCallStream?.getTracks()||[]).forEach(track=>pc.addTrack(track,localCallStream));
+ (localCallStream?.getTracks()||[]).filter(track=>!(screenCallStream&&track.kind==="video")).forEach(track=>pc.addTrack(track,localCallStream));
  const activeScreenTrack=screenCallStream?.getVideoTracks()[0];if(activeScreenTrack)pc.addTrack(activeScreenTrack,screenCallStream);
  pc.onnegotiationneeded=async()=>{
   if(!myCallKey||myCallKey.localeCompare(key)>=0||pc.signalingState!=="stable")return;
@@ -571,6 +571,10 @@ async function createCallOffer(key,peer){
 }
 async function handleCallSignal(payload){
  const entry=getCallPeer(payload.fromKey,{name:payload.name||"참가자"});
+ if(payload.renegotiate&&myCallKey.localeCompare(payload.fromKey)<0){
+  if(!entry.pc.getTransceivers().some(t=>t.receiver.track.kind==="video"))entry.pc.addTransceiver("video",{direction:"recvonly"});
+  await createCallOffer(payload.fromKey,entry.peer);return;
+ }
  if(payload.description){
   await entry.pc.setRemoteDescription(payload.description);
   for(const c of entry.pendingCandidates.splice(0)){try{await entry.pc.addIceCandidate(c);}catch{}}
@@ -589,7 +593,8 @@ async function shareCallScreen(){
   const track=screenCallStream.getVideoTracks()[0];if(!track)throw new Error("화면 영상 트랙을 가져오지 못했어요.");
   for(const {pc} of callPeers){
    const sender=pc.getSenders().find(s=>s.track?.kind==="video");
-   if(sender)await sender.replaceTrack(track);else pc.addTrack(track,screenCallStream);
+   if(sender)await sender.replaceTrack(track);
+   else{pc.addTrack(track,screenCallStream);if(myCallKey.localeCompare([...callPeers.entries()].find(([,v])=>v.pc===pc)?.[0]||"")>0){const key=[...callPeers.entries()].find(([,v])=>v.pc===pc)?.[0];if(key)await sendCallSignal(key,{renegotiate:true});}}
   }
   addCallTile("local-screen","내 화면 공유",screenCallStream,true);
   track.onended=()=>restoreCallCamera();
