@@ -151,9 +151,66 @@
       .composer{gap:6px;padding:6px}.composer input{min-width:0;font-size:13px}.send{padding:10px 11px;font-size:12px}.file-btn{padding:9px;font-size:12px}
     }
 
+  
+    /* NEXCHAT unified launcher */
+    .app{display:none}
+    .portal-shell{min-height:100vh;padding:34px 22px 28px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 0%,#26366b 0%,#10172d 42%,#080c18 100%);color:#eef2ff}
+    .portal-shell:before,.portal-shell:after{content:"";position:absolute;border-radius:50%;filter:blur(2px);pointer-events:none}
+    .portal-shell:before{width:340px;height:340px;top:-190px;left:-110px;background:#6475ff22}
+    .portal-shell:after{width:420px;height:420px;right:-220px;bottom:-260px;background:#9b75ff1c}
+    .portal-top{position:absolute;top:25px;left:30px;display:flex;align-items:center;gap:12px;z-index:1}
+    .portal-logo{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;font-weight:900;background:linear-gradient(145deg,#7c8cff,#5967f5 55%,#a78bfa);box-shadow:0 9px 25px #6475ff44}
+    .portal-brand{font-size:17px;font-weight:900;letter-spacing:1.5px}
+    .portal-version{font-size:10px;color:#91a0c4;border:1px solid #ffffff1b;border-radius:99px;padding:5px 9px;margin-left:3px}
+    .portal-content{width:min(940px,100%);position:relative;z-index:1;text-align:center}
+    .portal-kicker{color:#94a5ff;font-size:11px;letter-spacing:3px;font-weight:800;margin-bottom:17px}
+    .portal-title{font-size:clamp(34px,6vw,58px);line-height:1.12;letter-spacing:-2px;font-weight:900;margin:0 0 16px}
+    .portal-title span{background:linear-gradient(90deg,#9aabff,#c2a5ff);background-clip:text;color:transparent}
+    .portal-desc{color:#9eabc9;font-size:14px;line-height:1.8;max-width:540px;margin:0 auto 38px}
+    .portal-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;text-align:left}
+    .portal-card{min-height:220px;position:relative;display:flex;flex-direction:column;padding:23px 21px;border-radius:19px;background:linear-gradient(150deg,#1b2745,#111a30);border:1px solid #ffffff19;box-shadow:0 18px 45px #0003;transition:transform .18s,border-color .18s,box-shadow .18s}
+    .portal-card.ready{border-color:#7b8cff66;background:linear-gradient(150deg,#26365e,#151f3b)}
+    .portal-card.ready:hover{transform:translateY(-5px);border-color:#a6b0ff;box-shadow:0 24px 55px #536bff2b}
+    .portal-card-icon{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;font-size:23px;margin-bottom:23px;background:#ffffff12;border:1px solid #ffffff12}
+    .portal-card h2{font-size:17px;margin:0 0 8px;letter-spacing:.2px}
+    .portal-card p{font-size:12px;color:#9eabc9;line-height:1.65;margin:0 0 18px}
+    .portal-card button{margin-top:auto;width:100%;padding:11px 13px;border-radius:10px;font-weight:800;font-size:12px;background:linear-gradient(110deg,#6475ff,#7968e9);color:white}
+    .portal-card button:disabled{background:#29334b;color:#7f8ba9;cursor:not-allowed;border:1px solid #ffffff0c}
+    .portal-foot{color:#657394;font-size:11px;margin-top:28px;line-height:1.7}
+    .portal-back{background:#202b46;color:#cbd6f3;border:1px solid #ffffff18;border-radius:8px;padding:8px 11px;font-size:11px;font-weight:700}
+    @media(max-width:700px){.portal-shell{padding:90px 17px 28px}.portal-top{top:20px;left:18px}.portal-options{grid-template-columns:1fr;gap:11px}.portal-card{min-height:0;padding:17px}.portal-card-icon{margin-bottom:13px;width:42px;height:42px}.portal-card p{margin-bottom:13px}.portal-desc{margin-bottom:25px}.portal-title{letter-spacing:-1.4px}.portal-foot{margin-top:20px}}
+
   </style>
 </head>
 <body>
+
+<div class="portal-shell" id="portalView">
+  <div class="portal-top"><div class="portal-logo">NX</div><div class="portal-brand">NEXCHAT</div><span class="portal-version">ONE ACCOUNT · ONE COMMUNITY</span></div>
+  <main class="portal-content">
+    <div class="portal-kicker">YOUR SPACE, EVERYWHERE</div>
+    <h1 class="portal-title">Connect with your<br><span>community.</span></h1>
+    <p class="portal-desc">하나의 NEXCHAT 계정으로 친구와 서버에 연결하세요.<br>사용할 기기를 선택해 시작할 수 있습니다.</p>
+    <section class="portal-options" aria-label="NEXCHAT 플랫폼 선택">
+      <article class="portal-card">
+        <div class="portal-card-icon">▣</div><h2>ANDROID APK</h2>
+        <p>안드로이드 스마트폰과 태블릿에서 사용하는 NEXCHAT 앱입니다.</p>
+        <button type="button" disabled title="APK 빌드 후 다운로드를 연결할 예정입니다">APK 준비 중</button>
+      </article>
+      <article class="portal-card">
+        <div class="portal-card-icon">▱</div><h2>WINDOWS EXE</h2>
+        <p>Windows PC에서 독립 실행하는 NEXCHAT 데스크톱 앱입니다.</p>
+        <button type="button" disabled title="Windows 앱 빌드 후 다운로드를 연결할 예정입니다">EXE 준비 중</button>
+      </article>
+      <article class="portal-card ready">
+        <div class="portal-card-icon">⌘</div><h2>WEB BROWSER</h2>
+        <p>설치 없이 브라우저에서 NEXCHAT을 바로 실행합니다.</p>
+        <button type="button" id="openWebClient">브라우저에서 실행하기　→</button>
+      </article>
+    </section>
+    <div class="portal-foot">NEXCHAT · 하나의 계정과 서버를 공유하는 통합 플랫폼<br>APK와 EXE는 실제 설치 파일이 준비되면 다운로드가 활성화됩니다.</div>
+  </main>
+</div>
+
 <div class="app">
   <aside class="rail">
     <div class="brand">NX</div><div class="rail-line"></div><button class="rail-dot active" title="NEXCHAT">⌂</button>
@@ -169,7 +226,7 @@
     <div class="side-foot">NEXCHAT · BETA<br>메시지는 서버 메모리에만 임시 보관됩니다.</div>
   </aside>
   <main class="main">
-    <header class="topbar"><div class="room-title" id="topTitle"># 시작하기</div><div class="status" id="connection">연결 중</div></header>
+    <header class="topbar"><button type="button" class="portal-back" id="backPortal">← NEXCHAT 홈</button><div class="room-title" id="topTitle"># 시작하기</div><div class="status" id="connection">연결 중</div></header>
     <section class="content" id="welcomeView">
       <div class="welcome">
         <div class="hero-icon">✦</div><h1>친구들과 연결해 봐.</h1>
@@ -201,6 +258,22 @@
 </div>
 <div class="modal-backdrop" id="modalBackdrop"><div class="modal"><button class="close" id="closeModal">×</button><h2 id="modalTitle">초대하기</h2><p id="modalText">QR 코드를 친구에게 보여주세요.</p><img id="qr" alt="초대 QR 코드"><div class="invite-url" id="inviteUrl"></div><div class="actions"><button class="btn" id="copyInvite">초대 링크 복사</button><button class="btn secondary" id="doneModal">닫기</button></div></div></div>
 <div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const portal = document.getElementById("portalView");
+  const app = document.querySelector(".app");
+  document.getElementById("openWebClient").addEventListener("click", () => {
+    portal.style.display = "none";
+    app.style.display = "grid";
+  });
+  document.getElementById("backPortal").addEventListener("click", () => {
+    app.style.display = "none";
+    portal.style.display = "flex";
+  });
+})();
+</script>
+
 <script src="/socket.io/socket.io.js"></script>
 <script>
 (() => {
