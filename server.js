@@ -134,7 +134,7 @@ io.on("connection", socket => {
     if (data.byteLength < 1 || data.byteLength > 100 * 1024 * 1024) {
       return reply({ ok: false, error: "파일은 100MB 이하만 보낼 수 있어요." });
     }
-    const safeName = String(name || "attachment").replace(/[\\/\\x00-\\x1f]/g, "_").slice(0, 180);
+    const safeName = String(name || "attachment").replace(/[\\/\x00-\x1f]/g, "_").slice(0, 180);
     const safeType = String(type || "application/octet-stream").slice(0, 120);
     io.to(code).emit("chat:file", {
       id: crypto.randomUUID(),
