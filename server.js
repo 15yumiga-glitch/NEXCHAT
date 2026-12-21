@@ -13,6 +13,9 @@ const io = new Server(server, {
 });
 
 app.use(helmet({ contentSecurityPolicy: false }));
+app.get(["/download", "/download/"], (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "download", "index.html"));
+});
 app.use(express.static(path.join(__dirname, "public")));
 app.use("/vendor/qrcode", express.static(path.join(__dirname, "node_modules", "qrcode", "build")));
 app.get("/health", (_req, res) => res.json({ ok: true, service: "NEXCHAT" }));
