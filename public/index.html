@@ -191,7 +191,7 @@ supabase.auth.onAuthStateChange((_e,s)=>{if(s?.user){currentUser=s.user;paintPro
   if(modalMode==="categoryCreate"||modalMode==="channelCreate"){await saveChannelManagement();return;}
   if(modalMode==="channelManager"){closeModal();return;}
   if(modalMode==="memberRoles"){await saveMemberRoles();return;}
-  if(modalMode==="roles"||modalMode==="eventsList"){closeModal();return;}
+  if(modalMode==="roles"||modalMode==="eventsList"||modalMode==="membersList"){closeModal();return;}
   if(modalMode==="invite"){navigator.clipboard.writeText(inviteUrl).then(()=>$("modalStatus").textContent="초대 링크를 복사했어요.").catch(()=>$("modalStatus").textContent="링크를 길게 눌러 복사해 주세요.");return;}
   if(modalMode==="create"){const n=$("serverNameInput").value.trim();if(!n){$("modalStatus").textContent="서버 이름을 입력해 주세요.";return;}createServer(n);}
   else{const raw=$("inviteInput").value.trim();if(!raw){$("modalStatus").textContent="초대 링크나 코드를 입력해 주세요.";return;}let code=raw;try{const parsed=new URL(raw);code=parsed.searchParams.get("room")||raw;}catch{}code=String(code).trim().toLowerCase().replace(/[^a-f0-9]/g,"");if(!/^[a-f0-9]{18}$/.test(code)){$("modalStatus").textContent="올바른 NEXCHAT 초대 링크를 입력해 주세요.";return;}joinServer(code);}
