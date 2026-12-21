@@ -3,7 +3,7 @@
   "appName": "NEXCHAT",
   "webDir": "public",
   "server": {
-    "url": "https://nexchat-scfk.onrender.com?platform=web",
+    "url": "https://nexchat-scfk.onrender.com?platform=android",
     "cleartext": false,
     "allowNavigation": [
       "nexchat-scfk.onrender.com",
