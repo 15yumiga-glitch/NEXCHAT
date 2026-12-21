@@ -105,16 +105,28 @@ body{background:var(--bg);letter-spacing:.05px}
 (() => {
  const $=id=>document.getElementById(id), socket=io();
  const supabase=window.supabase.createClient("https://cgjpyezbfvwwhazcewgt.supabase.co","sb_publishable_bWMpo_xraFaeAyIMIN-Qfw_BuwFZ7_H");
- let current=null,inviteUrl="",modalMode="create",userLabel="Guest";
+ let current=null,inviteUrl="",modalMode="create",userLabel="Guest",currentUser=null,currentChannel=null,pendingInviteHandled=false;
  const servers=[];
  function showGate(){ $("authGate").style.display="flex";$("workspace").style.display="none"; }
  function showWorkspace(){ $("authGate").style.display="none";$("workspace").style.display="grid"; }
  async function login(){ $("googleLogin").disabled=true;$("gateStatus").textContent="Google 로그인 화면으로 이동 중...";const {error}=await supabase.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname}});if(error){$("gateStatus").textContent="로그인 오류: "+error.message;$("googleLogin").disabled=false;} }
  $("googleLogin").onclick=login;
  function paintProfile(user){userLabel=user.user_metadata?.full_name||user.email||"NEXCHAT 사용자";$("profileName").textContent=userLabel;$("profileAvatar").textContent=userLabel.slice(0,1).toUpperCase();}
- async function authState(){const {data}=await supabase.auth.getSession();if(data.session?.user){paintProfile(data.session.user);showWorkspace();}else showGate();}
- supabase.auth.onAuthStateChange((_e,s)=>{if(s?.user){paintProfile(s.user);showWorkspace();}else showGate();});
- authState();
+ async function loadServers(){
+  if(!currentUser)return;
+  const {data,error}=await supabase.from("room_members").select("room_id,role,rooms(id,name,invite_code)").eq("user_id",currentUser.id).order("joined_at",{ascending:true});
+  if(error){toast("서버 목록을 불러오지 못했어요: "+error.message);return;}
+  servers.splice(0,servers.length);
+  (data||[]).forEach(m=>{const r=Array.isArray(m.rooms)?m.rooms[0]:m.rooms;if(r)servers.push({...r,role:m.role});});
+  renderServers();
+  if(current&&!servers.some(s=>s.id===current.id))current=null;
+  const inviteCode=new URLSearchParams(location.search).get("room");
+  if(inviteCode&&!pendingInviteHandled){pendingInviteHandled=true;const code=inviteCode.toLowerCase();const existing=servers.find(s=>s.invite_code===code);if(existing)await selectServer(existing);else await joinServer(code);}
+  else if(!current&&servers.length)await selectServer(servers[0]);
+}
+async function authState(){const {data}=await supabase.auth.getSession();if(data.session?.user){currentUser=data.session.user;paintProfile(currentUser);showWorkspace();await loadServers();}else showGate();}
+supabase.auth.onAuthStateChange((_e,s)=>{if(s?.user){currentUser=s.user;paintProfile(currentUser);showWorkspace();loadServers();}else{currentUser=null;current=null;servers.splice(0,servers.length);showGate();}});
+authState();
  $("logout").onclick=async()=>{await supabase.auth.signOut();};
  $("settings").onclick=()=>toast("계정 설정은 준비 중이에요.");
  $("discover").onclick=()=>toast("공개 서버 탐색은 아직 준비 중이에요.");
