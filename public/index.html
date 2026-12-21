@@ -501,14 +501,19 @@ async function startVoiceSession(mode){
  if(callChannel||localCallStream)return;
  if(!current||!selectedChannelId||!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){setCallStatus("이 브라우저 또는 앱에서 실시간 통화를 지원하지 않습니다.");return;}
  try{
-  setCallStatus("안정적인 통화 중계 연결 정보를 준비하고 있어요…");
-  const {data:iceData,error:iceError}=await supabase.functions.invoke("webrtc-ice",{body:{roomId:current.id}});
-  if(iceError||!Array.isArray(iceData?.iceServers)||!iceData.iceServers.some(s=>(Array.isArray(s.urls)?s.urls:[s.urls]).some(u=>typeof u==="string"&&u.startsWith("turn")))){
-   let message=iceData?.error||"통화 중계 서버에 연결할 수 없습니다.";
-   try{if(iceError?.context?.json){const body=await iceError.context.json();if(body?.error)message=body.error;}}catch{}
-   setCallStatus(message+" 서버 관리자가 중계 서버 설정을 완료해야 통화를 시작할 수 있어요.");return;
-  }
-  callIceServers=iceData.iceServers;
+  setCallStatus("통화 연결 정보를 준비하고 있어요…");
+  const fallbackIceServers=[
+   {urls:"stun:stun.l.google.com:19302"},
+   {urls:"stun:stun1.l.google.com:19302"}
+  ];
+  let iceData=null,iceError=null;
+  try{
+   const result=await supabase.functions.invoke("webrtc-ice",{body:{roomId:current.id}});
+   iceData=result.data;iceError=result.error;
+  }catch(error){iceError=error;}
+  const hasTurn=Array.isArray(iceData?.iceServers)&&iceData.iceServers.some(s=>(Array.isArray(s.urls)?s.urls:[s.urls]).some(u=>typeof u==="string"&&u.startsWith("turn")));
+  callIceServers=hasTurn?iceData.iceServers:fallbackIceServers;
+  if(!hasTurn)setCallStatus("무료 직접 연결로 시도합니다. 일부 Wi-Fi나 통신망에서는 연결되지 않을 수 있어요.");
   callMode=mode;callChannelId=selectedChannelId;myCallKey=currentUser.id+":"+Math.random().toString(36).slice(2,9);
   localCallStream=await navigator.mediaDevices.getUserMedia({audio:true,video:mode==="video"});
   $("callStage").innerHTML="";addCallTile("local","나",localCallStream,true);
