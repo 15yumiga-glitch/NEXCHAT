@@ -151,7 +151,7 @@ body{background:var(--bg);letter-spacing:.05px}
  const supabase=window.supabase.createClient("https://cgjpyezbfvwwhazcewgt.supabase.co","sb_publishable_bWMpo_xraFaeAyIMIN-Qfw_BuwFZ7_H",{auth:{storage:window.sessionStorage,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
  let current=null,inviteUrl="",modalMode="create",userLabel="Guest",currentUser=null,currentChannel=null,selectedChannelId=null,selectedChannelType="text",serverChannels=[],serverCategories=[],collapsedCategories=new Set(),pendingInviteHandled=false;
  let historyCursor=null,hasMoreHistory=false,isLoadingOlder=false,historyRoomId=null;
- let serverPresenceChannel=null,onlineUsers=new Set(),callChannel=null,callPeers=new Map(),localCallStream=null,screenCallStream=null,myCallKey=null,callMode=null,forumCurrentPostId=null,callChannelId=null;
+ let serverPresenceChannel=null,onlineUsers=new Set(),callChannel=null,callPeers=new Map(),localCallStream=null,screenCallStream=null,myCallKey=null,callMode=null,forumCurrentPostId=null,callChannelId=null,callIceServers=null,callConnectTimer=null;
  const HISTORY_PAGE_SIZE=50;
  const servers=[];
  function showGate(){ $("workspace").style.display="none";$("authGate").style.display="flex"; }
@@ -482,8 +482,17 @@ function addCallTile(id,label,stream,muted=false){
  const video=tile.querySelector("video");if(stream&&video.srcObject!==stream){video.srcObject=stream;video.play().catch(()=>{});}
 }
 async function startVoiceSession(mode){
+ if(callChannel||localCallStream)return;
  if(!current||!selectedChannelId||!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){setCallStatus("이 브라우저 또는 앱에서 실시간 통화를 지원하지 않습니다.");return;}
  try{
+  setCallStatus("안정적인 통화 중계 연결 정보를 준비하고 있어요…");
+  const {data:iceData,error:iceError}=await supabase.functions.invoke("webrtc-ice",{body:{roomId:current.id}});
+  if(iceError||!Array.isArray(iceData?.iceServers)||!iceData.iceServers.some(s=>(Array.isArray(s.urls)?s.urls:[s.urls]).some(u=>typeof u==="string"&&u.startsWith("turn")))){
+   let message=iceData?.error||"통화 중계 서버에 연결할 수 없습니다.";
+   try{if(iceError?.context?.json){const body=await iceError.context.json();if(body?.error)message=body.error;}}catch{}
+   setCallStatus(message+" 서버 관리자가 중계 서버 설정을 완료해야 통화를 시작할 수 있어요.");return;
+  }
+  callIceServers=iceData.iceServers;
   callMode=mode;callChannelId=selectedChannelId;myCallKey=currentUser.id+":"+Math.random().toString(36).slice(2,9);
   localCallStream=await navigator.mediaDevices.getUserMedia({audio:true,video:mode==="video"});
   $("callStage").innerHTML="";addCallTile("local","나",localCallStream,true);
@@ -493,10 +502,15 @@ async function startVoiceSession(mode){
    .on("broadcast",{event:"signal"},async({payload})=>{if(payload?.toKey!==myCallKey)return;await handleCallSignal(payload);})
    .subscribe(async status=>{
     if(status==="SUBSCRIBED"){
+     if(callConnectTimer){clearTimeout(callConnectTimer);callConnectTimer=null;}
      await callChannel.track({userId:currentUser.id,name:userLabel,key:myCallKey,mode});
-     setCallStatus("통화 연결됨 · 상대방을 기다리는 중");updateCallControls(true);await syncCallPeers();
-    }else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"){setCallStatus("통화 서버 연결에 실패했어요. 다시 시도해 주세요.");}
+     setCallStatus("통화 대기 중 · 다른 참가자가 들어오면 연결합니다.");updateCallControls(true);await syncCallPeers();
+    }else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"){
+     if(callConnectTimer){clearTimeout(callConnectTimer);callConnectTimer=null;}
+     setCallStatus("통화 신호 서버에 연결하지 못했어요. 네트워크를 확인하고 다시 시도해 주세요.");await stopVoiceSession(false);
+    }
    });
+  callConnectTimer=setTimeout(()=>{if(callChannel){setCallStatus("통화 서버 응답이 늦어요. 연결을 다시 시도해 주세요.");stopVoiceSession(false);}},18000);
   updateCallControls(true);
  }catch(e){setCallStatus("마이크/카메라를 사용할 수 없어요: "+(e.message||e));await stopVoiceSession(false);}
 }
@@ -508,24 +522,35 @@ async function syncCallPeers(){
  for(const [key,items] of Object.entries(state)){
   const peer=items?.[0];if(!peer||key===myCallKey||!peer.userId||peer.userId===currentUser.id)continue;
   addCallTile("remote-"+key.replace(/[^a-z0-9]/gi,""),peer.name||"참가자",null);
-  if(currentUser.id.localeCompare(peer.userId)<0&&!callPeers.has(key))await createCallOffer(key,peer);
+  if(myCallKey.localeCompare(key)<0&&!callPeers.has(key))await createCallOffer(key,peer);
  }
 }
 function getCallPeer(key,peer){
  let entry=callPeers.get(key);if(entry)return entry;
- const pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}]});
- entry={pc,peer,stream:new MediaStream(),pendingCandidates:[]};callPeers.set(key,entry);
+ const pc=new RTCPeerConnection({iceServers:callIceServers||[],iceTransportPolicy:"all",bundlePolicy:"max-bundle",rtcpMuxPolicy:"require"});
+ entry={pc,peer,stream:new MediaStream(),pendingCandidates:[],iceRestarted:false};callPeers.set(key,entry);
  (localCallStream?.getTracks()||[]).forEach(track=>pc.addTrack(track,localCallStream));
  pc.onicecandidate=e=>{if(e.candidate)sendCallSignal(key,{candidate:e.candidate.toJSON()});};
  pc.ontrack=e=>{const stream=e.streams?.[0]||entry.stream;if(!e.streams?.[0])entry.stream.addTrack(e.track);addCallTile("remote-"+key.replace(/[^a-z0-9]/gi,""),peer?.name||"참가자",stream);};
- pc.onconnectionstatechange=()=>{if(["failed","closed","disconnected"].includes(pc.connectionState)){const tile=$("call-tile-remote-"+key.replace(/[^a-z0-9]/gi,""));if(tile&&pc.connectionState!=="disconnected")tile.remove();}};
+ pc.oniceconnectionstatechange=()=>{
+  if(pc.iceConnectionState==="connected"||pc.iceConnectionState==="completed"){setCallStatus("상대방과 안전하게 연결됐어요.");entry.iceRestarted=false;}
+  else if(pc.iceConnectionState==="checking"){setCallStatus("네트워크 경로를 확인하고 있어요…");}
+  else if(pc.iceConnectionState==="failed"){
+   if(!entry.iceRestarted){entry.iceRestarted=true;setCallStatus("연결이 불안정해 재연결을 시도하고 있어요…");try{pc.restartIce();}catch{}}
+   else setCallStatus("연결이 끊겼어요. 네트워크를 바꾼 뒤 다시 참가해 주세요.");
+  }
+ };
+ pc.onicecandidateerror=()=>{if(pc.iceConnectionState!=="connected")setCallStatus("중계 서버 경로를 확인하고 있어요…");};
+ pc.onconnectionstatechange=()=>{if(pc.connectionState==="failed"&&!entry.iceRestarted){entry.iceRestarted=true;try{pc.restartIce();}catch{}}};
  return entry;
 }
 async function sendCallSignal(toKey,data){
  if(callChannel)await callChannel.send({type:"broadcast",event:"signal",payload:{fromKey:myCallKey,toKey,...data}});
 }
 async function createCallOffer(key,peer){
- const entry=getCallPeer(key,peer);const offer=await entry.pc.createOffer();await entry.pc.setLocalDescription(offer);await sendCallSignal(key,{description:entry.pc.localDescription});
+ const entry=getCallPeer(key,peer);
+ try{const offer=await entry.pc.createOffer();await entry.pc.setLocalDescription(offer);await sendCallSignal(key,{description:entry.pc.localDescription});}
+ catch(e){setCallStatus("통화 연결 협상에 실패했어요: "+(e.message||e));}
 }
 async function handleCallSignal(payload){
  const entry=getCallPeer(payload.fromKey,{name:payload.name||"참가자"});
@@ -557,9 +582,10 @@ async function restoreCallCamera(){
 function toggleCallMic(){const track=localCallStream?.getAudioTracks()[0];if(track){track.enabled=!track.enabled;$("toggleMic").textContent=track.enabled?"마이크 끄기":"마이크 켜기";}}
 function toggleCallCamera(){const track=localCallStream?.getVideoTracks()[0];if(track){track.enabled=!track.enabled;$("toggleCamera").textContent=track.enabled?"카메라 끄기":"카메라 켜기";}}
 async function stopVoiceSession(showStatus=true){
+ if(callConnectTimer){clearTimeout(callConnectTimer);callConnectTimer=null;}
  if(callChannel){try{await callChannel.untrack();}catch{}await supabase.removeChannel(callChannel);callChannel=null;}
  callPeers.forEach(({pc})=>pc.close());callPeers.clear();
- [localCallStream,screenCallStream].forEach(s=>s?.getTracks().forEach(t=>t.stop()));localCallStream=null;screenCallStream=null;callMode=null;myCallKey=null;callChannelId=null;
+ [localCallStream,screenCallStream].forEach(s=>s?.getTracks().forEach(t=>t.stop()));localCallStream=null;screenCallStream=null;callMode=null;myCallKey=null;callChannelId=null;callIceServers=null;
  if($("callStage"))$("callStage").innerHTML='<div class="call-tile">통화가 종료되었어요.</div>';
  updateCallControls(false);if(showStatus)setCallStatus("통화에서 나왔어요.");
 }
