@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#232428">
+  <title>NEXCHAT — 친구들과 실시간 채팅</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{font-family:Inter,"Noto Sans KR",sans-serif;color:#f2f3f5;background:#313338}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:#313338}
+    button,input{font:inherit}button{cursor:pointer;border:0}
+    .app{min-height:100vh;display:grid;grid-template-columns:72px 250px minmax(0,1fr)}
+    .rail{background:#1e1f22;padding:14px 10px;display:flex;align-items:center;flex-direction:column;gap:12px}
+    .brand{width:48px;height:48px;border-radius:17px;background:linear-gradient(145deg,#5865f2,#8b5cf6);display:grid;place-items:center;font-weight:900;font-size:16px;box-shadow:0 8px 25px #5865f244}
+    .rail-line{width:30px;height:2px;background:#3f4147;border-radius:2px;margin:2px}
+    .rail-dot{width:46px;height:46px;border-radius:16px;background:#35373c;color:#b5bac1;font-size:19px}
+    .rail-dot.active{background:#5865f2;color:white;border-radius:15px}
+    .sidebar{background:#2b2d31;border-right:1px solid #202126;padding:22px 15px;display:flex;flex-direction:column;gap:18px}
+    .side-head{font-weight:800;font-size:19px;letter-spacing:-.5px;padding:2px 7px}
+    .side-label{font-size:11px;font-weight:800;letter-spacing:1px;color:#949ba4;padding:0 8px}
+    .side-action{background:transparent;color:#b5bac1;text-align:left;padding:11px 10px;border-radius:8px;display:flex;gap:10px;align-items:center}
+    .side-action:hover{background:#35373c;color:#fff}
+    .side-action.primary{background:#5865f2;color:white;font-weight:700;justify-content:center;margin:0 2px}
+    .side-action.primary:hover{background:#4752c4}
+    .side-foot{margin-top:auto;color:#949ba4;font-size:11px;line-height:1.6;padding:8px}
+    .main{min-width:0;display:flex;flex-direction:column;min-height:100vh}
+    .topbar{height:62px;border-bottom:1px solid #26272c;display:flex;align-items:center;justify-content:space-between;padding:0 24px;box-shadow:0 1px 4px #0002}
+    .room-title{font-weight:700}.status{font-size:12px;color:#23a559;display:flex;align-items:center;gap:7px}.status:before{content:"";width:8px;height:8px;border-radius:50%;background:#23a559}
+    .content{flex:1;display:flex;align-items:center;justify-content:center;padding:24px}
+    .welcome{width:min(520px,100%);text-align:center}
+    .hero-icon{width:78px;height:78px;border-radius:25px;background:linear-gradient(145deg,#5865f2,#8b5cf6);display:grid;place-items:center;margin:0 auto 22px;font-size:34px;box-shadow:0 14px 35px #5865f244}
+    h1{font-size:32px;margin:0 0 10px;letter-spacing:-1px}.sub{color:#b5bac1;line-height:1.65;margin:0 auto 28px;max-width:390px;font-size:14px}
+    .panel{background:#2b2d31;border:1px solid #3b3d44;border-radius:14px;padding:20px;text-align:left;box-shadow:0 14px 40px #0002}
+    .field-label{display:block;color:#b5bac1;font-size:12px;font-weight:700;margin:0 0 8px}
+    input{width:100%;background:#1e1f22;border:1px solid #1e1f22;border-radius:8px;color:#f2f3f5;padding:13px 14px;outline:none}
+    input:focus{border-color:#5865f2}
+    .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:13px}
+    .btn{padding:12px 14px;border-radius:8px;font-weight:700;background:#5865f2;color:#fff}
+    .btn:hover{background:#4752c4}.btn.secondary{background:#404249;color:#f2f3f5}.btn.secondary:hover{background:#4b4d55}
+    .tiny{font-size:11px;color:#949ba4;line-height:1.6;margin:14px 2px 0}
+    .chat-layout{display:none;flex:1;min-height:0}
+    .chat-main{display:flex;flex-direction:column;min-width:0;flex:1}
+    .messages{flex:1;overflow:auto;padding:22px 24px 12px;display:flex;flex-direction:column;gap:15px}
+    .msg{display:flex;gap:12px;align-items:flex-start}.avatar{flex:none;width:38px;height:38px;border-radius:50%;background:#5865f2;display:grid;place-items:center;font-weight:800}
+    .msg-meta{display:flex;gap:9px;align-items:baseline;margin:0 0 4px}.msg-name{font-size:14px;font-weight:700}.msg-time{font-size:10px;color:#949ba4}.msg-text{font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;color:#dbdee1}
+    .system{text-align:center;color:#949ba4;font-size:11px;margin:3px 0}
+    .composer-wrap{padding:12px 22px 20px}.composer{background:#383a40;border-radius:9px;display:flex;gap:10px;padding:8px 10px;align-items:center}.composer input{background:transparent;border:0;padding:9px}.send{background:#5865f2;color:#fff;border-radius:7px;padding:9px 14px;font-weight:700}
+    .members{width:205px;background:#2b2d31;border-left:1px solid #26272c;padding:20px 13px;display:none}
+    .members-title{font-size:11px;font-weight:800;letter-spacing:.7px;color:#949ba4;margin:2px 7px 13px}
+    .member{display:flex;align-items:center;gap:9px;padding:7px;border-radius:7px;color:#dbdee1;font-size:12px}.mini-avatar{width:27px;height:27px;border-radius:50%;background:#5865f2;display:grid;place-items:center;font-size:11px;font-weight:700}
+    .modal-backdrop{position:fixed;inset:0;background:#0009;display:none;align-items:center;justify-content:center;padding:18px;z-index:5}
+    .modal{width:min(390px,100%);background:#2b2d31;border:1px solid #454750;border-radius:14px;padding:22px;text-align:center;box-shadow:0 20px 60px #0008}
+    .modal h2{margin:0 0 8px;font-size:20px}.modal p{font-size:13px;color:#b5bac1;line-height:1.5}
+    #qr{background:#fff;padding:10px;border-radius:10px;margin:12px auto;display:block}
+    .invite-url{font-size:11px;color:#b5bac1;overflow-wrap:anywhere;background:#1e1f22;padding:10px;border-radius:7px}
+    .close{float:right;background:transparent;color:#b5bac1;font-size:20px}
+    .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#111;color:white;padding:11px 16px;border-radius:8px;font-size:13px;display:none;z-index:10}
+    @media(max-width:760px){.app{grid-template-columns:58px minmax(0,1fr)}.rail{padding:12px 6px}.brand{width:42px;height:42px}.rail-dot{width:40px;height:40px}.sidebar{display:none}.topbar{padding:0 15px}.content{padding:16px}.members{display:none!important}.messages{padding:17px 13px}.composer-wrap{padding:10px 12px 15px}.actions{grid-template-columns:1fr}.welcome h1{font-size:28px}}
+  </style>
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="brand">NX</div><div class="rail-line"></div><button class="rail-dot active" title="NEXCHAT">⌂</button>
+    <button class="rail-dot" title="친구">♧</button>
+  </aside>
+  <aside class="sidebar">
+    <div class="side-head">NEXCHAT</div>
+    <div class="side-label">MESSAGING</div>
+    <button class="side-action" id="newRoomSide">＋ 새 채팅방 만들기</button>
+    <button class="side-action" id="joinSide">↗ 초대 코드로 참가</button>
+    <div class="side-label">YOUR SPACE</div>
+    <div style="color:#949ba4;font-size:12px;padding:0 8px;line-height:1.6">친구들과 함께하는<br>나만의 실시간 채팅 공간</div>
+    <div class="side-foot">NEXCHAT · BETA<br>메시지는 서버 메모리에만 임시 보관됩니다.</div>
+  </aside>
+  <main class="main">
+    <header class="topbar"><div class="room-title" id="topTitle"># 시작하기</div><div class="status" id="connection">연결 중</div></header>
+    <section class="content" id="welcomeView">
+      <div class="welcome">
+        <div class="hero-icon">✦</div><h1>친구들과 연결해 봐.</h1>
+        <p class="sub">방을 만들고 QR 코드나 초대 링크를 공유하면 친구들이 바로 참여할 수 있어요.</p>
+        <div class="panel">
+          <label class="field-label" for="nickname">사용할 닉네임</label><input id="nickname" maxlength="20" placeholder="예: NexUser" autocomplete="nickname">
+          <div class="actions"><button class="btn" id="createBtn">＋ 방 만들기</button><button class="btn secondary" id="joinBtn">초대 코드 입력</button></div>
+          <p class="tiny">실명, 전화번호, 학교, 주소 등 개인정보는 닉네임이나 채팅에 입력하지 마세요.</p>
+        </div>
+      </div>
+    </section>
+    <section class="chat-layout" id="chatView">
+      <div class="chat-main"><div class="messages" id="messages"></div>
+        <div class="composer-wrap"><form class="composer" id="chatForm"><input id="messageInput" maxlength="500" placeholder="메시지를 입력하세요..." autocomplete="off"><button class="send">보내기</button></form></div>
+      </div>
+      <aside class="members"><div class="members-title" id="memberCount">ONLINE — 0</div><div id="memberList"></div></aside>
+    </section>
+  </main>
+</div>
+<div class="modal-backdrop" id="modalBackdrop"><div class="modal"><button class="close" id="closeModal">×</button><h2 id="modalTitle">초대하기</h2><p id="modalText">QR 코드를 친구에게 보여주세요.</p><canvas id="qr" width="210" height="210"></canvas><div class="invite-url" id="inviteUrl"></div><div class="actions"><button class="btn" id="copyInvite">초대 링크 복사</button><button class="btn secondary" id="doneModal">닫기</button></div></div></div>
+<div class="toast" id="toast"></div>
+<script src="/socket.io/socket.io.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+<script>
+(() => {
+  const socket = io();
+  const $ = id => document.getElementById(id);
+  let currentCode = null, inviteLink = "";
+  const name = () => $("nickname").value.trim() || "Guest";
+  function toast(message) {
+    $("toast").textContent = message; $("toast").style.display = "block";
+    clearTimeout(toast.timer); toast.timer = setTimeout(() => $("toast").style.display = "none", 2600);
+  }
+  socket.on("connect", () => { $("connection").textContent = "서버 연결됨"; $("connection").style.color = "#23a559"; });
+  socket.on("disconnect", () => { $("connection").textContent = "연결 끊김"; $("connection").style.color = "#f0b232"; });
+  function enterRoom(code, invite) {
+    currentCode = code; inviteLink = invite || `${location.origin}${location.pathname}?room=${code}`;
+    $("topTitle").textContent = "# " + code;
+    $("welcomeView").style.display = "none"; $("chatView").style.display = "flex";
+    $("messages").innerHTML = ""; $("messageInput").focus(); showInvite();
+  }
+  function addSystem(text) {
+    const el = document.createElement("div"); el.className = "system"; el.textContent = text; $("messages").appendChild(el); scrollBottom();
+  }
+  function scrollBottom() { $("messages").scrollTop = $("messages").scrollHeight; }
+  function addMessage(m) {
+    const wrap = document.createElement("div"); wrap.className = "msg";
+    const avatar = document.createElement("div"); avatar.className = "avatar"; avatar.textContent = (m.name || "?").slice(0,1).toUpperCase();
+    const body = document.createElement("div"); body.style.minWidth = "0";
+    const meta = document.createElement("div"); meta.className = "msg-meta";
+    const who = document.createElement("span"); who.className = "msg-name"; who.textContent = m.name;
+    const time = document.createElement("span"); time.className = "msg-time"; time.textContent = new Date(m.time).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+    const content = document.createElement("div"); content.className = "msg-text"; content.textContent = m.text;
+    meta.append(who,time); body.append(meta,content); wrap.append(avatar,body); $("messages").appendChild(wrap); scrollBottom();
+  }
+  socket.on("chat:system", m => addSystem(m.text));
+  socket.on("chat:message", addMessage);
+  socket.on("room:update", data => {
+    $("memberCount").textContent = `ONLINE — ${data.count}`;
+    $("memberList").innerHTML = "";
+    data.users.forEach(u => {
+      const row = document.createElement("div"); row.className = "member";
+      const av = document.createElement("div"); av.className = "mini-avatar"; av.textContent = u.name.slice(0,1).toUpperCase();
+      const label = document.createElement("span"); label.textContent = u.name;
+      row.append(av,label); $("memberList").appendChild(row);
+    });
+  });
+  function createRoom() {
+    socket.emit("room:create", {name:name()}, result => {
+      if (!result.ok) return toast(result.error || "방을 만들지 못했어요.");
+      enterRoom(result.code, result.invite || `${location.origin}${location.pathname}?room=${result.code}`);
+    });
+  }
+  function joinRoom(code) {
+    socket.emit("room:join", {code, name:name()}, result => {
+      if (!result.ok) return toast(result.error || "입장할 수 없어요.");
+      enterRoom(result.code, result.invite || `${location.origin}${location.pathname}?room=${result.code}`);
+    });
+  }
+  function showInvite() {
+    $("modalBackdrop").style.display = "flex"; $("modalTitle").textContent = "친구 초대하기";
+    $("modalText").textContent = `방 코드 ${currentCode} · QR을 스캔하거나 링크를 공유하세요.`;
+    $("inviteUrl").textContent = inviteLink;
+    if (window.QRCode) QRCode.toCanvas($("qr"), inviteLink, {width:210,margin:1,color:{dark:"#17181c",light:"#ffffff"}}, err => { if(err) toast("QR 생성에 실패했어요."); });
+    else $("qr").replaceWith(Object.assign(document.createElement("div"), {id:"qr",textContent:"QR 라이브러리를 불러오지 못했어요."}));
+  }
+  function askJoin() {
+    const code = prompt("친구에게 받은 7자리 초대 코드를 입력하세요.");
+    if (code) joinRoom(code);
+  }
+  $("createBtn").onclick = createRoom; $("newRoomSide").onclick = createRoom;
+  $("joinBtn").onclick = askJoin; $("joinSide").onclick = askJoin;
+  $("chatForm").addEventListener("submit", e => {
+    e.preventDefault(); const text = $("messageInput").value.trim(); if (!text) return;
+    socket.emit("chat:send", {text}, result => { if (result && !result.ok) toast(result.error); });
+    $("messageInput").value = "";
+  });
+  $("copyInvite").onclick = async () => {
+    try { await navigator.clipboard.writeText(inviteLink); toast("초대 링크를 복사했어요."); }
+    catch { toast("링크를 길게 눌러 복사해 주세요."); }
+  };
+  function closeModal(){ $("modalBackdrop").style.display = "none"; }
+  $("closeModal").onclick = closeModal; $("doneModal").onclick = closeModal;
+  $("modalBackdrop").addEventListener("click", e => { if(e.target === $("modalBackdrop")) closeModal(); });
+  const params = new URLSearchParams(location.search), invited = params.get("room");
+  if (invited) { $("nickname").value = ""; setTimeout(() => { if (confirm(`초대받은 방 ${invited}에 입장할까요?`)) joinRoom(invited); }, 250); }
+})();
+</script>
+</body>
+</html>
