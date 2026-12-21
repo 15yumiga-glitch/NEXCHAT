@@ -15,7 +15,7 @@ function createWindow() {
       sandbox: true
     }
   });
-  win.loadURL("https://nexchat-scfk.onrender.com?platform=web");
+  win.loadURL("https://nexchat-scfk.onrender.com?platform=windows");
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith("https://") || url.startsWith("mailto:")) shell.openExternal(url);
     return { action: "deny" };
