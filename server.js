@@ -3,6 +3,7 @@ const helmet = require("helmet");
 const http = require("http");
 const { Server } = require("socket.io");
 const crypto = require("crypto");
+const path = require("path");
 
 const app = express();
 const server = http.createServer(app);
@@ -12,7 +13,8 @@ const io = new Server(server, {
 });
 
 app.use(helmet({ contentSecurityPolicy: false }));
-app.use(express.static("public"));
+app.use(express.static(path.join(__dirname, "public")));
+app.use("/vendor/qrcode", express.static(path.join(__dirname, "node_modules", "qrcode", "build")));
 app.get("/health", (_req, res) => res.json({ ok: true, service: "NEXCHAT" }));
 
 // Rooms and messages live only in memory. Restarting the server clears them.
@@ -89,7 +91,8 @@ io.on("connection", socket => {
     socket.emit("chat:system", { text: `NEXCHAT에 오신 것을 환영해요, ${safeName}!` });
     socket.to(code).emit("chat:system", { text: `${safeName} joined the room.` });
     emitRoomUpdate(code);
-    reply({ ok: true, code, invite: `${getBaseUrl()}?room=${code}` });
+    const baseUrl = getBaseUrl();
+    reply({ ok: true, code, invite: baseUrl ? `${baseUrl}?room=${code}` : null });
   }
 
   socket.on("chat:send", ({ text } = {}, reply = () => {}) => {
@@ -115,7 +118,7 @@ io.on("connection", socket => {
 });
 
 function getBaseUrl() {
-  return process.env.PUBLIC_URL || "";
+  return process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || "";
 }
 const port = process.env.PORT || 3000;
 server.listen(port, () => console.log(`NEXCHAT running on port ${port}`));
