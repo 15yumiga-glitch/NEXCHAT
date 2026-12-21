@@ -192,6 +192,55 @@
     .google-mark{font-size:21px;font-weight:900;color:#4285f4}
     .gate-status{min-height:20px;margin-top:16px;color:#8795b8;font-size:12px;overflow-wrap:anywhere}
 
+  
+/* Discord-inspired NEXCHAT server workspace */
+#discordUI{display:none;position:fixed;inset:0;min-height:100dvh;background:#313338;color:#f2f3f5;font-family:Inter,"Noto Sans KR",sans-serif;grid-template-columns:72px 240px minmax(0,1fr) 220px;overflow:hidden}
+#discordUI *{box-sizing:border-box}
+#nxRail{background:#1e1f22;display:flex;align-items:center;flex-direction:column;gap:9px;padding:12px 10px;overflow-y:auto}
+.nx-rail-btn{width:48px;height:48px;border-radius:50%;background:#313338;color:#dbdee1;display:grid;place-items:center;font-size:21px;font-weight:800;flex:none;transition:.15s}
+.nx-rail-btn:hover,.nx-rail-btn.selected{background:#5865f2;color:white;border-radius:16px}
+.nx-rail-brand{background:linear-gradient(145deg,#7585ff,#5965d9);color:#fff;border-radius:16px;font-size:14px}
+.nx-rail-sep{height:2px;width:30px;background:#3f4147;border-radius:2px;margin:2px}
+#nxChannels{background:#2b2d31;display:flex;flex-direction:column;min-width:0;border-right:1px solid #202126}
+.nx-server-head{height:52px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #202126;font-weight:800;box-shadow:0 1px 3px #0002}
+.nx-server-head button{background:transparent;color:#b5bac1;font-size:20px}
+.nx-channel-empty{padding:24px 17px;color:#949ba4;font-size:13px;line-height:1.7}
+.nx-side-bottom{margin-top:auto;padding:12px;background:#232428;display:flex;align-items:center;gap:9px}
+.nx-user-avatar{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#5865f2;font-weight:800}
+.nx-user-info{min-width:0;flex:1;font-size:12px;font-weight:700}
+.nx-user-info small{display:block;color:#949ba4;font-weight:500;margin-top:3px}
+.nx-icon-btn{background:transparent;color:#b5bac1;padding:6px;border-radius:6px}
+.nx-icon-btn:hover{background:#3f4147;color:#fff}
+#nxMain{display:flex;flex-direction:column;min-width:0;background:#313338}
+.nx-top{height:52px;border-bottom:1px solid #26272c;display:flex;align-items:center;padding:0 18px;gap:10px;font-weight:700;box-shadow:0 1px 3px #0002}
+.nx-top-muted{color:#949ba4;font-weight:500;font-size:13px}
+.nx-empty-main{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:25px}
+.nx-empty-card{max-width:420px}
+.nx-empty-symbol{width:76px;height:76px;border-radius:24px;background:#404249;display:grid;place-items:center;font-size:34px;margin:0 auto 22px;color:#b5bac1}
+.nx-empty-card h1{font-size:23px;letter-spacing:-.5px;margin:0 0 10px}
+.nx-empty-card p{font-size:14px;line-height:1.65;color:#b5bac1;margin:0 0 20px}
+.nx-empty-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.nx-action{border-radius:7px;padding:11px 15px;background:#5865f2;color:#fff;font-size:13px;font-weight:700}
+.nx-action.alt{background:#404249;color:#f2f3f5}
+#nxMembers{background:#2b2d31;border-left:1px solid #26272c;padding:18px 12px}
+.nx-members-title{font-size:11px;letter-spacing:.5px;font-weight:800;color:#949ba4;margin:3px 7px 14px}
+.nx-member-empty{font-size:12px;color:#949ba4;padding:7px}
+.nx-plus{color:#23a559}
+@media(max-width:850px){#discordUI{grid-template-columns:60px 205px minmax(0,1fr)}#nxMembers{display:none}}
+@media(max-width:600px){
+ #discordUI{grid-template-columns:56px minmax(0,1fr)}
+ #nxRail{padding:10px 6px;gap:8px}
+ .nx-rail-btn{width:40px;height:40px;font-size:18px}
+ #nxChannels{display:none}
+ #nxMain{min-width:0}
+ .nx-top{height:54px;padding:0 13px}
+ .nx-empty-main{padding:18px}
+ .nx-empty-card h1{font-size:20px}
+ .nx-empty-card p{font-size:13px}
+ .nx-empty-actions{flex-direction:column}
+ .nx-action{width:100%}
+}
+
   </style>
 </head>
 <body>
@@ -252,6 +301,42 @@
     </section>
   </main>
 </div>
+
+<div id="discordUI">
+  <aside id="nxRail">
+    <button class="nx-rail-btn nx-rail-brand" title="NEXCHAT 홈">NX</button>
+    <div class="nx-rail-sep"></div>
+    <div id="nxServerIcons"></div>
+    <button class="nx-rail-btn nx-plus" id="nxAddServer" title="서버 추가">＋</button>
+    <button class="nx-rail-btn" id="nxDiscover" title="서버 찾기">⌕</button>
+  </aside>
+  <aside id="nxChannels">
+    <div class="nx-server-head"><span id="nxServerName">서버가 없습니다</span><button id="nxServerMenu" title="서버 메뉴">⌄</button></div>
+    <div class="nx-channel-empty" id="nxChannelEmpty">아직 참여 중인 서버가 없어요.<br>서버를 만들거나 초대 링크로 참가해 보세요.</div>
+    <div class="nx-side-bottom">
+      <div class="nx-user-avatar" id="nxProfileAvatar">N</div>
+      <div class="nx-user-info"><span id="nxProfileName">NEXCHAT 사용자</span><small>온라인</small></div>
+      <button class="nx-icon-btn" id="nxSettings" title="사용자 설정">⚙</button>
+      <button class="nx-icon-btn" id="nxSignOut" title="로그아웃">↪</button>
+    </div>
+  </aside>
+  <main id="nxMain">
+    <header class="nx-top"><span>⌂</span><span>친구 및 서버</span><span class="nx-top-muted">/ 아직 서버가 없어요</span></header>
+    <section class="nx-empty-main">
+      <div class="nx-empty-card">
+        <div class="nx-empty-symbol">✦</div>
+        <h1>나만의 공간을 시작하세요</h1>
+        <p>서버를 만들거나 친구가 보낸 초대 링크로 참가하면 이곳에 채널과 대화가 표시됩니다.</p>
+        <div class="nx-empty-actions">
+          <button class="nx-action" id="nxCreateServer">＋ 서버 만들기</button>
+          <button class="nx-action alt" id="nxJoinServer">초대 링크로 참가하기</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <aside id="nxMembers"><div class="nx-members-title">온라인 멤버 — 0</div><div class="nx-member-empty">서버에 참가하면 멤버가 여기에 표시돼요.</div></aside>
+</div>
+
 <div class="modal-backdrop" id="modalBackdrop"><div class="modal"><button class="close" id="closeModal">×</button><h2 id="modalTitle">초대하기</h2><p id="modalText">QR 코드를 친구에게 보여주세요.</p><img id="qr" alt="초대 QR 코드"><div class="invite-url" id="inviteUrl"></div><div class="actions"><button class="btn" id="copyInvite">초대 링크 복사</button><button class="btn secondary" id="doneModal">닫기</button></div></div></div>
 <div class="toast" id="toast"></div>
 
@@ -389,11 +474,13 @@
   const gateButton = document.getElementById("gateGoogleLogin");
   const gateStatus = document.getElementById("gateStatus");
   const app = document.querySelector(".app");
+  const discordUI = document.getElementById("discordUI");
 
   function showUser(user) {
     if (user) {
       gate.style.display = "none";
-      app.style.display = "grid";
+      app.style.display = "none";
+      discordUI.style.display = "grid";
       status.textContent = "Google 로그인 완료 · 이 브라우저에 로그인 상태가 저장됩니다.";
       userBox.hidden = false;
       email.textContent = user.user_metadata?.full_name || user.email || "Google 사용자";
@@ -403,6 +490,7 @@
     } else {
       gate.style.display = "flex";
       app.style.display = "none";
+      discordUI.style.display = "none";
       gateButton.disabled = false;
       gateStatus.textContent = "안전하게 Google 계정으로 시작할 수 있어요.";
       status.textContent = "Google 계정으로 로그인하면 계정이 저장돼요.";
@@ -434,7 +522,36 @@
     logoutButton.disabled = false;
   });
 
-  client.auth.onAuthStateChange((_event, session) => showUser(session?.user || null));
+
+  const profileName = document.getElementById("nxProfileName");
+  const profileAvatar = document.getElementById("nxProfileAvatar");
+  document.getElementById("nxAddServer").addEventListener("click", () => {
+    alert("서버 만들기와 초대 링크 참가 기능을 연결하는 단계예요. 지금 화면은 새 서버 UI의 첫 화면입니다.");
+  });
+  document.getElementById("nxCreateServer").addEventListener("click", () => {
+    alert("서버 생성 기능을 다음 단계에서 실제 데이터베이스와 연결할 예정이에요.");
+  });
+  document.getElementById("nxJoinServer").addEventListener("click", () => {
+    alert("초대 링크 참가 기능을 다음 단계에서 연결할 예정이에요.");
+  });
+  document.getElementById("nxDiscover").addEventListener("click", () => {
+    alert("서버 탐색은 준비 중이에요.");
+  });
+  document.getElementById("nxSettings").addEventListener("click", () => {
+    alert("사용자 설정은 준비 중이에요.");
+  });
+  document.getElementById("nxSignOut").addEventListener("click", async () => {
+    await client.auth.signOut();
+  });
+
+  client.auth.onAuthStateChange((_event, session) => {
+    if (session?.user) {
+      const label = session.user.user_metadata?.full_name || session.user.email || "NEXCHAT 사용자";
+      profileName.textContent = label;
+      profileAvatar.textContent = label.slice(0,1).toUpperCase();
+    }
+    showUser(session?.user || null);
+  });
   client.auth.getSession().then(({ data, error }) => {
     if (error) status.textContent = "로그인 상태 확인 오류: " + error.message;
     showUser(data?.session?.user || null);
