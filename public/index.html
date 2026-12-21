@@ -54,7 +54,7 @@
     .modal-backdrop{position:fixed;inset:0;background:#0009;display:none;align-items:center;justify-content:center;padding:18px;z-index:5}
     .modal{width:min(390px,100%);background:#2b2d31;border:1px solid #454750;border-radius:14px;padding:22px;text-align:center;box-shadow:0 20px 60px #0008}
     .modal h2{margin:0 0 8px;font-size:20px}.modal p{font-size:13px;color:#b5bac1;line-height:1.5}
-    #qr{background:#fff;padding:10px;border-radius:10px;margin:12px auto;display:block}
+    #qr{width:230px;height:230px;object-fit:contain;background:#fff;padding:10px;border-radius:10px;margin:12px auto;display:block}\n    .file-btn{background:#404249;color:#dbdee1;border-radius:7px;padding:9px 12px;font-weight:700;white-space:nowrap}.file-btn:hover{background:#4b4d55}.file-note{font-size:10px;color:#949ba4;margin:5px 2px 0}.file-card{display:inline-flex;align-items:center;gap:8px;margin-top:7px;padding:9px 12px;border-radius:8px;background:#25262b;color:#c9cdfb;text-decoration:none;max-width:min(100%,520px);overflow-wrap:anywhere}
     .invite-url{font-size:11px;color:#b5bac1;overflow-wrap:anywhere;background:#1e1f22;padding:10px;border-radius:7px}
     .close{float:right;background:transparent;color:#b5bac1;font-size:20px}
     .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#111;color:white;padding:11px 16px;border-radius:8px;font-size:13px;display:none;z-index:10}
@@ -91,13 +91,13 @@
     </section>
     <section class="chat-layout" id="chatView">
       <div class="chat-main"><div class="messages" id="messages"></div>
-        <div class="composer-wrap"><form class="composer" id="chatForm"><input id="messageInput" maxlength="500" placeholder="메시지를 입력하세요..." autocomplete="off"><button class="send">보내기</button></form></div>
+        <div class="composer-wrap"><form class="composer" id="chatForm"><input id="messageInput" maxlength="500" placeholder="메시지를 입력하세요..." autocomplete="off"><input id="fileInput" type="file" hidden><button type="button" class="file-btn" id="attachBtn" title="파일 첨부">＋ 파일</button><button class="send">보내기</button></form><div class="file-note">사진·동영상·파일 최대 100MB · 파일을 받은 사람은 다운로드할 수 있어요.</div></div>
       </div>
       <aside class="members"><div class="members-title" id="memberCount">ONLINE — 0</div><div id="memberList"></div></aside>
     </section>
   </main>
 </div>
-<div class="modal-backdrop" id="modalBackdrop"><div class="modal"><button class="close" id="closeModal">×</button><h2 id="modalTitle">초대하기</h2><p id="modalText">QR 코드를 친구에게 보여주세요.</p><canvas id="qr" width="210" height="210"></canvas><div class="invite-url" id="inviteUrl"></div><div class="actions"><button class="btn" id="copyInvite">초대 링크 복사</button><button class="btn secondary" id="doneModal">닫기</button></div></div></div>
+<div class="modal-backdrop" id="modalBackdrop"><div class="modal"><button class="close" id="closeModal">×</button><h2 id="modalTitle">초대하기</h2><p id="modalText">QR 코드를 친구에게 보여주세요.</p><img id="qr" alt="초대 QR 코드"><div class="invite-url" id="inviteUrl"></div><div class="actions"><button class="btn" id="copyInvite">초대 링크 복사</button><button class="btn secondary" id="doneModal">닫기</button></div></div></div>
 <div class="toast" id="toast"></div>
 <script src="/socket.io/socket.io.js"></script>
 <script src="/vendor/qrcode/qrcode.min.js"></script>
@@ -135,6 +135,18 @@
   }
   socket.on("chat:system", m => addSystem(m.text));
   socket.on("chat:message", addMessage);
+  socket.on("chat:file", file => {
+    const wrap = document.createElement("div"); wrap.className = "msg";
+    const avatar = document.createElement("div"); avatar.className = "avatar"; avatar.textContent = (file.name || "F").slice(0,1).toUpperCase();
+    const body = document.createElement("div"); body.style.minWidth = "0";
+    const meta = document.createElement("div"); meta.className = "msg-meta";
+    const who = document.createElement("span"); who.className = "msg-name"; who.textContent = file.userId === socket.id ? "나" : "파일";
+    const time = document.createElement("span"); time.className = "msg-time"; time.textContent = new Date(file.time).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+    const link = document.createElement("a"); link.className = "file-card"; link.textContent = "⬇ " + file.name;
+    const blob = new Blob([file.data], {type:file.type || "application/octet-stream"});
+    link.href = URL.createObjectURL(blob); link.download = file.name || "download";
+    meta.append(who,time); body.append(meta,link); wrap.append(avatar,body); $("messages").appendChild(wrap); scrollBottom();
+  });
   socket.on("room:update", data => {
     $("memberCount").textContent = `ONLINE — ${data.count}`;
     $("memberList").innerHTML = "";
@@ -177,6 +189,21 @@
   }
   $("createBtn").onclick = createRoom; $("newRoomSide").onclick = createRoom;
   $("joinBtn").onclick = askJoin; $("joinSide").onclick = askJoin;
+  $("attachBtn").onclick = () => $("fileInput").click();
+  $("fileInput").addEventListener("change", async () => {
+    const file = $("fileInput").files[0];
+    if (!file) return;
+    if (file.size > 100 * 1024 * 1024) { toast("파일은 100MB 이하만 보낼 수 있어요."); $("fileInput").value = ""; return; }
+    toast("파일 전송 중...");
+    try {
+      const data = new Uint8Array(await file.arrayBuffer());
+      socket.emit("file:send", {name:file.name, type:file.type, data}, result => {
+        if (!result || !result.ok) toast(result?.error || "파일 전송에 실패했어요.");
+        else toast("파일을 전송했어요.");
+      });
+    } catch { toast("파일을 읽지 못했어요."); }
+    $("fileInput").value = "";
+  });
   $("chatForm").addEventListener("submit", e => {
     e.preventDefault(); const text = $("messageInput").value.trim(); if (!text) return;
     socket.emit("chat:send", {text}, result => { if (result && !result.ok) toast(result.error); });
