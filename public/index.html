@@ -142,6 +142,26 @@ body{background:var(--bg);letter-spacing:.05px}
  #workspace{height:calc(100dvh - 12px);border:1px solid #41434b;border-radius:12px;overflow:hidden}
 }
 
+
+/* Make the top navigation and its controls easier to see and tap */
+.top{height:60px;gap:13px;padding:0 20px}
+.top .hash{font-size:26px}
+.top-title{font-size:16px}
+.top-sub{font-size:13px;padding-left:14px}
+.top-action{width:38px;height:38px;font-size:21px}
+.top-feature{font-size:16px;padding:9px 12px;min-height:40px}
+.server-head{height:56px;font-size:16px}
+.server-head button{font-size:23px}
+@media(max-width:680px){
+ .top{height:60px;padding:0 13px;gap:10px}
+ .top .hash{font-size:25px}
+ .top-title{font-size:16px}
+ .top-action{width:38px;height:38px;font-size:21px}
+ .top-feature{font-size:15px;padding:9px 10px;min-height:40px}
+ .server-head{height:56px;font-size:16px}
+ .server-head button{font-size:22px}
+}
+
 </style>
 </head>
 <body>
