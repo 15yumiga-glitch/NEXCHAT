@@ -107,7 +107,7 @@ body{background:var(--bg);letter-spacing:.05px}
 </style>
 </head>
 <body>
-<section id="platformGate"><div class="platform-shell"><div class="platform-logo">NX</div><h1>NEXCHAT</h1><p class="platform-subtitle">Choose your platform · 어디서든 친구들과 연결하세요</p><div class="platform-grid"><button class="platform-card" id="androidDownload" disabled><span class="platform-icon">▣</span><strong>ANDROID</strong><small>Android APK · 준비 중</small></button><button class="platform-card" id="windowsDownload" disabled><span class="platform-icon">▦</span><strong>WINDOWS</strong><small>Windows EXE · 준비 중</small></button><button class="platform-card" id="webLaunch"><span class="platform-icon">◎</span><strong>WEB</strong><small>브라우저에서 바로 실행</small></button></div><div class="platform-status" id="platformStatus">APK와 EXE 설치 파일은 제작 후 이곳에서 다운로드할 수 있어요.</div></div></section>
+<section id="platformGate"><div class="platform-shell"><div class="platform-logo">NX</div><h1>NEXCHAT</h1><p class="platform-subtitle">Choose your platform · 어디서든 친구들과 연결하세요</p><div class="platform-grid"><button class="platform-card" id="androidDownload"><span class="platform-icon">▣</span><strong>ANDROID</strong><small>APK 다운로드</small></button><button class="platform-card" id="windowsDownload"><span class="platform-icon">▦</span><strong>WINDOWS</strong><small>EXE 다운로드</small></button><button class="platform-card" id="webLaunch"><span class="platform-icon">◎</span><strong>WEB</strong><small>브라우저에서 바로 실행</small></button></div><div class="platform-status" id="platformStatus">최신 설치 파일은 GitHub 릴리스에서 제공돼요.</div></div></section>
 <section id="authGate"><div class="auth-card"><div class="logo">NX</div><div class="brand">NEXCHAT</div><h1>다시 연결되는 공간</h1><p>Google 계정으로 로그인하고 친구들과 대화하세요.</p><button class="google" id="googleLogin">Google로 계속하기</button><div class="gate-status" id="gateStatus">안전하게 Google 계정으로 시작할 수 있어요.</div></div></section>
 <div id="workspace">
 <aside id="rail"><button class="rail-btn rail-brand" title="NEXCHAT">NX</button><div class="rail-sep"></div><div class="server-list" id="serverList"></div><button class="rail-btn" id="addServer" title="서버 추가">＋</button><button class="rail-btn" id="discover" title="서버 찾기">⌕</button><div class="rail-spacer"></div></aside>
@@ -147,6 +147,8 @@ body{background:var(--bg);letter-spacing:.05px}
 async function authState(){const {data}=await supabase.auth.getSession();if(data.session?.user){currentUser=data.session.user;paintProfile(currentUser);if(shouldOpenWeb()){showWorkspace();await loadServers();}else showGate();}else showGate();}
 supabase.auth.onAuthStateChange((_e,s)=>{if(s?.user){currentUser=s.user;paintProfile(currentUser);if(shouldOpenWeb()){showWorkspace();loadServers();}else showGate();}else{currentUser=null;current=null;servers.splice(0,servers.length);showGate();}});
  $("webLaunch").onclick=()=>{location.href="https://nexchat-scfk.onrender.com?platform=web";};
+ $("androidDownload").onclick=()=>{location.href="https://github.com/15yumiga-glitch/NEXCHAT/releases/latest/download/NEXCHAT.apk";};
+ $("windowsDownload").onclick=()=>{location.href="https://github.com/15yumiga-glitch/NEXCHAT/releases/latest/download/NEXCHAT-Setup.exe";};
 authState();
  $("logout").onclick=async()=>{await supabase.auth.signOut();};
  $("settings").onclick=()=>toast("계정 설정은 준비 중이에요.");
