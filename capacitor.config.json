@@ -1,0 +1,17 @@
+{
+  "appId": "com.nexchat.app",
+  "appName": "NEXCHAT",
+  "webDir": "public",
+  "server": {
+    "url": "https://nexchat-scfk.onrender.com?platform=web",
+    "cleartext": false,
+    "allowNavigation": [
+      "nexchat-scfk.onrender.com",
+      "*.supabase.co",
+      "accounts.google.com"
+    ]
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
