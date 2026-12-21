@@ -122,7 +122,7 @@ body{background:var(--bg);letter-spacing:.05px}
 <script>
 (() => {
  const $=id=>document.getElementById(id);
- const supabase=window.supabase.createClient("https://cgjpyezbfvwwhazcewgt.supabase.co","sb_publishable_bWMpo_xraFaeAyIMIN-Qfw_BuwFZ7_H");
+ const supabase=window.supabase.createClient("https://cgjpyezbfvwwhazcewgt.supabase.co","sb_publishable_bWMpo_xraFaeAyIMIN-Qfw_BuwFZ7_H",{auth:{storage:window.sessionStorage,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
  let current=null,inviteUrl="",modalMode="create",userLabel="Guest",currentUser=null,currentChannel=null,pendingInviteHandled=false;
  const servers=[];
  const paramsAtStart=new URLSearchParams(location.search);
