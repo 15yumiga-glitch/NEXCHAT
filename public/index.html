@@ -131,6 +131,17 @@ body{background:var(--bg);letter-spacing:.05px}
 .forum-reply{display:flex;gap:8px;margin-top:12px}.forum-reply input{flex:1;min-width:0;background:#1e1f22;border:1px solid #3a3d44;border-radius:7px;padding:10px;color:#fff}
 .onboarding-copy{white-space:pre-wrap;line-height:1.6;background:#2b2d31;border-radius:7px;padding:12px;margin:8px 0;color:#dbdee1}
 @media(max-width:680px){.call-panel{padding:10px}.call-stage{grid-template-columns:1fr 1fr}.call-tile{min-height:110px}}
+
+/* Comfortable outer spacing: keep the app away from screen edges */
+@media(min-width:681px){
+ body{padding:14px;background:#202127}
+ #workspace{height:calc(100dvh - 28px);border:1px solid #41434b;border-radius:14px;overflow:hidden;box-shadow:0 12px 38px #0005}
+}
+@media(max-width:680px){
+ body{padding:6px;background:#202127}
+ #workspace{height:calc(100dvh - 12px);border:1px solid #41434b;border-radius:12px;overflow:hidden}
+}
+
 </style>
 </head>
 <body>
