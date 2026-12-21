@@ -1,0 +1,26 @@
+services:
+  coturn:
+    image: coturn/coturn:4.6.3
+    container_name: nexchat-turn
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - -n
+      - --log-file=stdout
+      - --fingerprint
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SHARED_SECRET:?Set TURN_SHARED_SECRET in .env}
+      - --realm=${TURN_REALM:-turn.nexchat}
+      - --listening-port=3478
+      - --min-port=49160
+      - --max-port=49200
+      - --user-quota=12
+      - --total-quota=600
+      - --no-cli
+      - --no-loopback-peers
+      - --no-multicast-peers
+      - --stale-nonce=600
+      - --no-tls
+      - --no-dtls
+    environment:
+      - TZ=Asia/Seoul
