@@ -173,10 +173,10 @@ function showInvite(){if(!current)return;inviteUrl=inviteUrl||location.origin+lo
  function addSystem(t){const e=document.createElement("div");e.className="system-msg";e.textContent=t;$("messages").append(e);scroll();}
  function addMessage(m){if(m.id&&document.getElementById("message-"+m.id))return;const wrap=document.createElement("div");wrap.className="msg";if(m.id)wrap.id="message-"+m.id;const av=document.createElement("div");av.className="msg-avatar";av.textContent=(m.name||"?").slice(0,1).toUpperCase();const body=document.createElement("div");body.className="msg-body";const meta=document.createElement("div");meta.className="msg-meta";const n=document.createElement("span");n.className="msg-name";n.textContent=m.name;const tm=document.createElement("span");tm.className="msg-time";tm.textContent=new Date(m.time).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});const t=document.createElement("div");t.className="msg-text";t.textContent=m.text;meta.append(n,tm);body.append(meta,t);wrap.append(av,body);$("messages").append(wrap);scroll();}
  function scroll(){$("messages").scrollTop=$("messages").scrollHeight;}
- $("chatForm").onsubmit=e=>{e.preventDefault();const text=$("messageInput").value.trim();if(!text||!current)return;socket.emit("chat:send",{text},r=>{if(r&&!r.ok)toast(r.error);});$("messageInput").value="";};
- $("attach").onclick=()=>$("fileInput").click();
+ $("chatForm").onsubmit=async e=>{e.preventDefault();const text=$("messageInput").value.trim();if(!text||!current||!currentUser)return;if(text.length>500){toast("메시지는 500자까지 보낼 수 있어요.");return;}const input=$("messageInput");input.disabled=true;const {data,error}=await supabase.from("messages").insert({room_id:current.id,sender_id:currentUser.id,content:text}).select("id,sender_id,content,created_at").single();input.disabled=false;if(error){toast("메시지 저장 실패: "+error.message);return;}addMessage({id:data.id,name:userLabel,text:data.content,time:data.created_at});input.value="";input.focus();};
+ $("attach").onclick=()=>toast("파일 공유 기능은 아직 연결 중이에요.");
  $("fileInput").onchange=async()=>{const f=$("fileInput").files[0];if(!f)return;if(f.size>100*1024*1024){toast("파일은 100MB 이하만 보낼 수 있어요.");return;}const data=new Uint8Array(await f.arrayBuffer());socket.emit("file:send",{name:f.name,type:f.type,data},r=>toast(r?.ok?"파일을 전송했어요.":r?.error||"전송 실패"));$("fileInput").value="";};
- const params=new URLSearchParams(location.search),code=params.get("room");if(code){supabase.auth.getSession().then(({data})=>{if(data.session?.user){userLabel=data.session.user.user_metadata?.full_name||data.session.user.email||"Guest";setTimeout(()=>joinServer(code.toUpperCase()),300);}});}
+
 })();
 </script>
 </body></html>
