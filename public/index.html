@@ -478,7 +478,18 @@ function updateCallControls(active){
 function addCallTile(id,label,stream,muted=false){
  const stage=$("callStage");if(!stage)return;
  let tile=document.getElementById("call-tile-"+id);
- if(!tile){tile=document.createElement("div");tile.className="call-tile";tile.id="call-tile-"+id;const video=document.createElement("video");video.autoplay=true;video.playsInline=true;video.muted=muted;const name=document.createElement("span");name.textContent=label;tile.append(video,name);stage.append(tile);}
+ if(!tile){
+  tile=document.createElement("div");tile.className="call-tile";tile.id="call-tile-"+id;
+  const video=document.createElement("video");video.autoplay=true;video.playsInline=true;video.muted=muted;
+  const name=document.createElement("span");name.textContent=label;tile.append(video,name);
+  if(id.startsWith("remote-")){
+   const volume=document.createElement("input");volume.type="range";volume.min="0";volume.max="100";volume.value="100";volume.setAttribute("aria-label",label+" 음량");volume.title="참가자 음량";
+   volume.style.cssText="display:block;width:min(180px,90%);margin:8px auto;accent-color:#5865f2";
+   volume.addEventListener("input",()=>{video.volume=Number(volume.value)/100;});
+   tile.append(volume);
+  }
+  stage.append(tile);
+ }
  const video=tile.querySelector("video");if(stream&&video.srcObject!==stream){video.srcObject=stream;video.play().catch(()=>{});}
 }
 async function startVoiceSession(mode){
@@ -530,6 +541,7 @@ function getCallPeer(key,peer){
  const pc=new RTCPeerConnection({iceServers:callIceServers||[],iceTransportPolicy:"all",bundlePolicy:"max-bundle",rtcpMuxPolicy:"require"});
  entry={pc,peer,stream:new MediaStream(),pendingCandidates:[],iceRestarted:false};callPeers.set(key,entry);
  (localCallStream?.getTracks()||[]).forEach(track=>pc.addTrack(track,localCallStream));
+ const activeScreenTrack=screenCallStream?.getVideoTracks()[0];if(activeScreenTrack)pc.addTrack(activeScreenTrack,screenCallStream);
  pc.onnegotiationneeded=async()=>{
   if(!myCallKey||myCallKey.localeCompare(key)>=0||pc.signalingState!=="stable")return;
   try{const offer=await pc.createOffer();if(pc.signalingState!=="stable")return;await pc.setLocalDescription(offer);await sendCallSignal(key,{description:pc.localDescription});}
@@ -569,20 +581,34 @@ async function handleCallSignal(payload){
  }
 }
 async function shareCallScreen(){
- if(callMode!=="video"){toast("화면 공유를 하려면 먼저 영상으로 참가해 주세요.");return;}if(!callChannel||!navigator.mediaDevices?.getDisplayMedia){toast("이 기기에서는 화면 공유를 지원하지 않아요.");return;}
+ if(!callChannel){toast("먼저 음성 채널에 참가해 주세요.");return;}
+ if(!navigator.mediaDevices?.getDisplayMedia){toast("이 브라우저나 기기에서는 화면 공유를 지원하지 않아요. PC 브라우저에서 시도해 주세요.");return;}
+ if(screenCallStream){await restoreCallCamera();return;}
  try{
-  screenCallStream=await navigator.mediaDevices.getDisplayMedia({video:true});
-  const track=screenCallStream.getVideoTracks()[0];
-  callPeers.forEach(({pc})=>{const sender=pc.getSenders().find(s=>s.track?.kind==="video");if(sender)sender.replaceTrack(track);else pc.addTrack(track,screenCallStream);});
-  addCallTile("local","내 화면 공유",screenCallStream,true);
+  screenCallStream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:15,max:30}},audio:false});
+  const track=screenCallStream.getVideoTracks()[0];if(!track)throw new Error("화면 영상 트랙을 가져오지 못했어요.");
+  for(const {pc} of callPeers){
+   const sender=pc.getSenders().find(s=>s.track?.kind==="video");
+   if(sender)await sender.replaceTrack(track);else pc.addTrack(track,screenCallStream);
+  }
+  addCallTile("local-screen","내 화면 공유",screenCallStream,true);
   track.onended=()=>restoreCallCamera();
+  $("shareScreen").textContent="화면 공유 중지";
   setCallStatus("화면을 공유하고 있어요.");
- }catch(e){setCallStatus("화면 공유를 시작하지 못했어요: "+(e.message||e));}
+ }catch(e){if(screenCallStream){screenCallStream.getTracks().forEach(t=>t.stop());screenCallStream=null;}setCallStatus("화면 공유를 시작하지 못했어요: "+(e.message||e));}
 }
 async function restoreCallCamera(){
- if(!screenCallStream)return;screenCallStream.getTracks().forEach(t=>t.stop());screenCallStream=null;
- const track=localCallStream?.getVideoTracks()[0];
- if(track)callPeers.forEach(({pc})=>{const sender=pc.getSenders().find(s=>s.track?.kind==="video");if(sender)sender.replaceTrack(track);});
+ if(!screenCallStream)return;
+ const oldStream=screenCallStream;screenCallStream=null;
+ oldStream.getTracks().forEach(t=>t.stop());
+ const cameraTrack=localCallStream?.getVideoTracks()[0]||null;
+ for(const {pc} of callPeers){
+  const sender=pc.getSenders().find(s=>s.track?.kind==="video");
+  if(sender)try{await sender.replaceTrack(cameraTrack);}catch{}
+ }
+ const tile=$("call-tile-local-screen");if(tile)tile.remove();
+ if($("shareScreen"))$("shareScreen").textContent="화면 공유";
+ setCallStatus(cameraTrack?"화면 공유를 종료했어요.":"화면 공유를 종료했어요. 음성 통화는 계속됩니다.");
 }
 function toggleCallMic(){const track=localCallStream?.getAudioTracks()[0];if(track){track.enabled=!track.enabled;$("toggleMic").textContent=track.enabled?"마이크 끄기":"마이크 켜기";}}
 function toggleCallCamera(){const track=localCallStream?.getVideoTracks()[0];if(track){track.enabled=!track.enabled;$("toggleCamera").textContent=track.enabled?"카메라 끄기":"카메라 켜기";}}
@@ -590,7 +616,7 @@ async function stopVoiceSession(showStatus=true){
  if(callConnectTimer){clearTimeout(callConnectTimer);callConnectTimer=null;}
  if(callChannel){try{await callChannel.untrack();}catch{}await supabase.removeChannel(callChannel);callChannel=null;}
  callPeers.forEach(({pc})=>pc.close());callPeers.clear();
- [localCallStream,screenCallStream].forEach(s=>s?.getTracks().forEach(t=>t.stop()));localCallStream=null;screenCallStream=null;callMode=null;myCallKey=null;callChannelId=null;callIceServers=null;
+ [localCallStream,screenCallStream].forEach(s=>s?.getTracks().forEach(t=>t.stop()));localCallStream=null;screenCallStream=null;callMode=null;myCallKey=null;callChannelId=null;callIceServers=null;if($("shareScreen"))$("shareScreen").textContent="화면 공유";
  if($("callStage"))$("callStage").innerHTML='<div class="call-tile">통화가 종료되었어요.</div>';
  updateCallControls(false);if(showStatus)setCallStatus("통화에서 나왔어요.");
 }
