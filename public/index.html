@@ -522,7 +522,7 @@ async function syncCallPeers(){
  for(const [key,items] of Object.entries(state)){
   const peer=items?.[0];if(!peer||key===myCallKey||!peer.userId||peer.userId===currentUser.id)continue;
   addCallTile("remote-"+key.replace(/[^a-z0-9]/gi,""),peer.name||"참가자",null);
-  if(myCallKey.localeCompare(key)<0&&!callPeers.has(key))await createCallOffer(key,peer);
+  if(myCallKey.localeCompare(key)<0&&!callPeers.has(key))getCallPeer(key,peer);
  }
 }
 function getCallPeer(key,peer){
@@ -530,6 +530,11 @@ function getCallPeer(key,peer){
  const pc=new RTCPeerConnection({iceServers:callIceServers||[],iceTransportPolicy:"all",bundlePolicy:"max-bundle",rtcpMuxPolicy:"require"});
  entry={pc,peer,stream:new MediaStream(),pendingCandidates:[],iceRestarted:false};callPeers.set(key,entry);
  (localCallStream?.getTracks()||[]).forEach(track=>pc.addTrack(track,localCallStream));
+ pc.onnegotiationneeded=async()=>{
+  if(!myCallKey||myCallKey.localeCompare(key)>=0||pc.signalingState!=="stable")return;
+  try{const offer=await pc.createOffer();if(pc.signalingState!=="stable")return;await pc.setLocalDescription(offer);await sendCallSignal(key,{description:pc.localDescription});}
+  catch(e){setCallStatus("통화 연결 협상 중 문제가 생겼어요: "+(e.message||e));}
+ };
  pc.onicecandidate=e=>{if(e.candidate)sendCallSignal(key,{candidate:e.candidate.toJSON()});};
  pc.ontrack=e=>{const stream=e.streams?.[0]||entry.stream;if(!e.streams?.[0])entry.stream.addTrack(e.track);addCallTile("remote-"+key.replace(/[^a-z0-9]/gi,""),peer?.name||"참가자",stream);};
  pc.oniceconnectionstatechange=()=>{
