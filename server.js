@@ -8,7 +8,7 @@ const path = require("path");
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
-  maxHttpBufferSize: 1e5,
+  maxHttpBufferSize: 105 * 1024 * 1024,
   cors: { origin: true }
 });
 
@@ -16,6 +16,19 @@ app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.static(path.join(__dirname, "public")));
 app.use("/vendor/qrcode", express.static(path.join(__dirname, "node_modules", "qrcode", "build")));
 app.get("/health", (_req, res) => res.json({ ok: true, service: "NEXCHAT" }));
+app.get("/api/qr", async (req, res) => {
+  const value = String(req.query.text || "");
+  if (!value || value.length > 2048) return res.status(400).send("Invalid QR text");
+  try {
+    const png = await require("qrcode").toBuffer(value, {
+      type: "png", width: 320, margin: 2,
+      color: { dark: "#17181c", light: "#ffffff" }
+    });
+    res.type("png").set("Cache-Control", "no-store").send(png);
+  } catch (error) {
+    res.status(500).send("QR generation failed");
+  }
+});
 
 // Rooms and messages live only in memory. Restarting the server clears them.
 const rooms = new Map();
@@ -109,6 +122,26 @@ io.on("connection", socket => {
       userId: socket.id,
       name: socket.data.name || "Guest",
       text: message,
+      time: new Date().toISOString()
+    });
+    reply({ ok: true });
+  });
+
+  socket.on("file:send", ({ name, type, data } = {}, reply = () => {}) => {
+    const code = socket.data.roomCode;
+    if (!code || !rooms.has(code)) return reply({ ok: false, error: "먼저 채팅방에 입장해 주세요." });
+    if (!(data instanceof Uint8Array)) return reply({ ok: false, error: "지원하지 않는 파일 형식이에요." });
+    if (data.byteLength < 1 || data.byteLength > 100 * 1024 * 1024) {
+      return reply({ ok: false, error: "파일은 100MB 이하만 보낼 수 있어요." });
+    }
+    const safeName = String(name || "attachment").replace(/[\\/\\x00-\\x1f]/g, "_").slice(0, 180);
+    const safeType = String(type || "application/octet-stream").slice(0, 120);
+    io.to(code).emit("chat:file", {
+      id: crypto.randomUUID(),
+      userId: socket.id,
+      name: safeName,
+      type: safeType,
+      data,
       time: new Date().toISOString()
     });
     reply({ ok: true });
