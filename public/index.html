@@ -1,563 +1,80 @@
 <!doctype html>
 <html lang="ko">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#232428">
-  <title>NEXCHAT — 친구들과 실시간 채팅</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <style>
-    :root{font-family:Inter,"Noto Sans KR",sans-serif;color:#f2f3f5;background:#313338}
-    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:#313338}
-    button,input{font:inherit}button{cursor:pointer;border:0}
-    .app{min-height:100vh;display:grid;grid-template-columns:72px 250px minmax(0,1fr)}
-    .rail{background:#1e1f22;padding:14px 10px;display:flex;align-items:center;flex-direction:column;gap:12px}
-    .brand{width:48px;height:48px;border-radius:17px;background:linear-gradient(145deg,#5865f2,#8b5cf6);display:grid;place-items:center;font-weight:900;font-size:16px;box-shadow:0 8px 25px #5865f244}
-    .rail-line{width:30px;height:2px;background:#3f4147;border-radius:2px;margin:2px}
-    .rail-dot{width:46px;height:46px;border-radius:16px;background:#35373c;color:#b5bac1;font-size:19px}
-    .rail-dot.active{background:#5865f2;color:white;border-radius:15px}
-    .sidebar{background:#2b2d31;border-right:1px solid #202126;padding:22px 15px;display:flex;flex-direction:column;gap:18px}
-    .side-head{font-weight:800;font-size:19px;letter-spacing:-.5px;padding:2px 7px}
-    .side-label{font-size:11px;font-weight:800;letter-spacing:1px;color:#949ba4;padding:0 8px}
-    .side-action{background:transparent;color:#b5bac1;text-align:left;padding:11px 10px;border-radius:8px;display:flex;gap:10px;align-items:center}
-    .side-action:hover{background:#35373c;color:#fff}
-    .side-action.primary{background:#5865f2;color:white;font-weight:700;justify-content:center;margin:0 2px}
-    .side-action.primary:hover{background:#4752c4}
-    .side-foot{margin-top:auto;color:#949ba4;font-size:11px;line-height:1.6;padding:8px}
-    .main{min-width:0;display:flex;flex-direction:column;min-height:100vh}
-    .topbar{height:62px;border-bottom:1px solid #26272c;display:flex;align-items:center;justify-content:space-between;padding:0 24px;box-shadow:0 1px 4px #0002}
-    .room-title{font-weight:700}.status{font-size:12px;color:#23a559;display:flex;align-items:center;gap:7px}.status:before{content:"";width:8px;height:8px;border-radius:50%;background:#23a559}
-    .content{flex:1;display:flex;align-items:center;justify-content:center;padding:24px}
-    .welcome{width:min(520px,100%);text-align:center}
-    .hero-icon{width:78px;height:78px;border-radius:25px;background:linear-gradient(145deg,#5865f2,#8b5cf6);display:grid;place-items:center;margin:0 auto 22px;font-size:34px;box-shadow:0 14px 35px #5865f244}
-    h1{font-size:32px;margin:0 0 10px;letter-spacing:-1px}.sub{color:#b5bac1;line-height:1.65;margin:0 auto 28px;max-width:390px;font-size:14px}
-    .panel{background:#2b2d31;border:1px solid #3b3d44;border-radius:14px;padding:20px;text-align:left;box-shadow:0 14px 40px #0002}
-    .field-label{display:block;color:#b5bac1;font-size:12px;font-weight:700;margin:0 0 8px}
-    input{width:100%;background:#1e1f22;border:1px solid #1e1f22;border-radius:8px;color:#f2f3f5;padding:13px 14px;outline:none}
-    input:focus{border-color:#5865f2}
-    .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:13px}
-    .btn{padding:12px 14px;border-radius:8px;font-weight:700;background:#5865f2;color:#fff}
-    .btn:hover{background:#4752c4}.btn.secondary{background:#404249;color:#f2f3f5}.btn.secondary:hover{background:#4b4d55}
-
-    .auth-box{margin:0 0 16px;padding:14px;background:#232428;border:1px solid #454750;border-radius:10px}
-    .auth-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#202124;border-radius:8px;padding:12px 14px;font-weight:700}
-    .auth-btn:hover{background:#e9eaee}
-    .auth-status{font-size:12px;color:#b5bac1;line-height:1.5;margin-top:9px;overflow-wrap:anywhere}
-    .auth-user{display:flex;align-items:center;gap:9px;margin-top:9px}
-    .auth-user img{width:30px;height:30px;border-radius:50%;object-fit:cover}
-    .auth-signout{background:#404249;color:#f2f3f5;border-radius:7px;padding:7px 10px;font-size:12px}
-    .tiny{font-size:11px;color:#949ba4;line-height:1.6;margin:14px 2px 0}
-    .chat-layout{display:none;flex:1;min-height:0}
-    .chat-main{display:flex;flex-direction:column;min-width:0;flex:1}
-    .messages{flex:1;overflow:auto;padding:22px 24px 12px;display:flex;flex-direction:column;gap:15px}
-    .msg{display:flex;gap:12px;align-items:flex-start}.avatar{flex:none;width:38px;height:38px;border-radius:50%;background:#5865f2;display:grid;place-items:center;font-weight:800}
-    .msg-meta{display:flex;gap:9px;align-items:baseline;margin:0 0 4px}.msg-name{font-size:14px;font-weight:700}.msg-time{font-size:10px;color:#949ba4}.msg-text{font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;color:#dbdee1}
-    .system{text-align:center;color:#949ba4;font-size:11px;margin:3px 0}
-    .composer-wrap{padding:12px 22px 20px}.composer{background:#383a40;border-radius:9px;display:flex;gap:10px;padding:8px 10px;align-items:center}.composer input{background:transparent;border:0;padding:9px}.send{background:#5865f2;color:#fff;border-radius:7px;padding:9px 14px;font-weight:700}
-    .members{width:205px;background:#2b2d31;border-left:1px solid #26272c;padding:20px 13px;display:none}
-    .members-title{font-size:11px;font-weight:800;letter-spacing:.7px;color:#949ba4;margin:2px 7px 13px}
-    .member{display:flex;align-items:center;gap:9px;padding:7px;border-radius:7px;color:#dbdee1;font-size:12px}.mini-avatar{width:27px;height:27px;border-radius:50%;background:#5865f2;display:grid;place-items:center;font-size:11px;font-weight:700}
-    .modal-backdrop{position:fixed;inset:0;background:#0009;display:none;align-items:center;justify-content:center;padding:18px;z-index:5}
-    .modal{width:min(390px,100%);background:#2b2d31;border:1px solid #454750;border-radius:14px;padding:22px;text-align:center;box-shadow:0 20px 60px #0008}
-    .modal h2{margin:0 0 8px;font-size:20px}.modal p{font-size:13px;color:#b5bac1;line-height:1.5}
-    #qr{width:230px;height:230px;object-fit:contain;background:#fff;padding:10px;border-radius:10px;margin:12px auto;display:block}
-    .file-btn{background:#404249;color:#dbdee1;border-radius:7px;padding:9px 12px;font-weight:700;white-space:nowrap}.file-btn:hover{background:#4b4d55}.file-note{font-size:10px;color:#949ba4;margin:5px 2px 0}.file-card{display:inline-flex;align-items:center;gap:8px;margin-top:7px;padding:9px 12px;border-radius:8px;background:#25262b;color:#c9cdfb;text-decoration:none;max-width:min(100%,520px);overflow-wrap:anywhere}
-    .invite-url{font-size:11px;color:#b5bac1;overflow-wrap:anywhere;background:#1e1f22;padding:10px;border-radius:7px}
-    .close{float:right;background:transparent;color:#b5bac1;font-size:20px}
-    .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#111;color:white;padding:11px 16px;border-radius:8px;font-size:13px;display:none;z-index:10}
-    @media(max-width:760px){.app{grid-template-columns:58px minmax(0,1fr)}.rail{padding:12px 6px}.brand{width:42px;height:42px}.rail-dot{width:40px;height:40px}.sidebar{display:none}.topbar{padding:0 15px}.content{padding:16px}.members{display:none!important}.messages{padding:17px 13px}.composer-wrap{padding:10px 12px 15px}.actions{grid-template-columns:1fr}.welcome h1{font-size:28px}}
-  
-    /* NEXCHAT visual refresh */
-    :root{color-scheme:dark;font-family:Inter,"Noto Sans KR",sans-serif;color:#eef2ff;background:#0b1020}
-    body{background:radial-gradient(ellipse at 15% 0%,#1d2850 0%,#0b1020 48%,#080c18 100%);color:#eef2ff}
-    .app{grid-template-columns:76px 270px minmax(0,1fr);background:transparent}
-    .rail{background:rgba(7,11,24,.88);border-right:1px solid #ffffff12;padding:18px 12px;gap:14px;backdrop-filter:blur(18px)}
-    .brand{width:50px;height:50px;border-radius:17px;background:linear-gradient(145deg,#7c8cff,#5967f5 55%,#a78bfa);box-shadow:0 10px 32px #6475ff55;color:#fff;letter-spacing:-1px}
-    .rail-line{background:#ffffff20;width:34px;margin:5px 0}
-    .rail-dot{width:48px;height:48px;border-radius:16px;background:#ffffff0c;color:#aab5d1;border:1px solid #ffffff0b;transition:.18s}
-    .rail-dot:hover,.rail-dot.active{background:linear-gradient(145deg,#6475ff,#7868e8);color:#fff;box-shadow:0 8px 22px #5967f544;transform:translateY(-1px)}
-    .sidebar{background:rgba(13,19,38,.88);border-right:1px solid #ffffff12;padding:25px 16px;gap:17px;backdrop-filter:blur(18px)}
-    .side-head{font-size:21px;letter-spacing:1.4px;font-weight:900;background:linear-gradient(90deg,#fff,#aebaff);background-clip:text;color:transparent;padding:3px 9px 8px}
-    .side-label{font-size:10px;letter-spacing:1.5px;color:#7885a8;padding:0 10px}
-    .side-action{color:#aeb9d5;border:1px solid transparent;border-radius:11px;padding:12px 12px;transition:.18s}
-    .side-action:hover{background:#ffffff0b;border-color:#ffffff12;color:#fff;transform:translateX(2px)}
-    .side-action.primary{background:linear-gradient(110deg,#6475ff,#7968e9);box-shadow:0 8px 22px #6475ff30;border:0}
-    .side-action.primary:hover{background:linear-gradient(110deg,#7181ff,#8877f5)}
-    .side-foot{color:#657294;border-top:1px solid #ffffff12;padding:14px 9px 5px}
-    .main{background:rgba(12,17,33,.52);backdrop-filter:blur(12px)}
-    .topbar{height:70px;padding:0 28px;border-bottom:1px solid #ffffff12;background:rgba(10,15,30,.52);box-shadow:none}
-    .room-title{font-size:15px;font-weight:800;letter-spacing:.1px}
-    .status{font-size:11px;color:#5ee0ae!important;background:#12382f66;border:1px solid #2ed6a044;border-radius:99px;padding:7px 11px}
-    .status:before{background:#43e0a4;box-shadow:0 0 10px #43e0a4}
-    .content{padding:32px;background:radial-gradient(ellipse at 50% 35%,#26325b40,transparent 58%)}
-    .welcome{width:min(570px,100%)}
-    .hero-icon{width:88px;height:88px;border-radius:28px;background:linear-gradient(145deg,#7385ff,#6658d9 65%,#a78bfa);box-shadow:0 18px 45px #6575ff4a;font-size:38px;border:1px solid #ffffff30}
-    h1{font-size:36px;letter-spacing:-1.5px;font-weight:850}
-    .sub{color:#9eabc9;font-size:14px;line-height:1.8;margin-bottom:30px}
-    .panel{background:linear-gradient(145deg,#18213b,#111a30);border:1px solid #ffffff18;border-radius:20px;padding:22px;box-shadow:0 24px 70px #0006}
-    .auth-box{background:#0d1529;border:1px solid #ffffff16;border-radius:14px;padding:15px;margin-bottom:19px}
-    .auth-btn{border-radius:10px;padding:13px 15px;box-shadow:0 4px 14px #0002;transition:.18s}
-    .auth-btn:hover{background:#f0f2ff;transform:translateY(-1px)}
-    .auth-status{color:#8290b2}
-    .field-label{color:#aeb9d5;font-size:12px;letter-spacing:.2px}
-    input{background:#0b1327;border:1px solid #293653;border-radius:10px;color:#f4f6ff;padding:14px 15px}
-    input:focus{border-color:#8190ff;box-shadow:0 0 0 3px #7182ff22}
-    .actions{gap:11px;margin-top:15px}
-    .btn{border-radius:10px;padding:13px 15px;background:linear-gradient(110deg,#6475ff,#7968e9);box-shadow:0 8px 20px #6475ff25;transition:.18s}
-    .btn:hover{background:linear-gradient(110deg,#7888ff,#8978f3);transform:translateY(-1px)}
-    .btn.secondary{background:#263451;color:#dbe3ff;border:1px solid #ffffff13;box-shadow:none}
-    .btn.secondary:hover{background:#314163}
-    .tiny{color:#7280a2;margin-top:16px}
-    .chat-layout{background:transparent}
-    .chat-main{background:transparent}
-    .messages{padding:28px clamp(16px,4vw,58px) 18px;gap:19px}
-    .msg{gap:13px;padding:2px 0}
-    .avatar{width:40px;height:40px;border-radius:14px;background:linear-gradient(145deg,#7585ff,#6258d7);box-shadow:0 5px 15px #6475ff30}
-    .msg-meta{gap:10px;margin-bottom:6px}
-    .msg-name{font-size:13px;color:#f0f3ff}
-    .msg-time{font-size:10px;color:#7180a2}
-    .msg-text{color:#c9d2e9;font-size:14px;line-height:1.7}
-    .system{color:#8b99bb;background:#18233b;border:1px solid #ffffff0d;border-radius:99px;padding:7px 13px;align-self:center}
-    .composer-wrap{padding:14px clamp(14px,4vw,58px) 24px;background:linear-gradient(transparent,#0b1020aa)}
-    .composer{background:#151f38;border:1px solid #ffffff1a;border-radius:15px;padding:9px 10px 9px 15px;box-shadow:0 12px 35px #0003}
-    .composer input{background:transparent;border:0;box-shadow:none;padding:11px 5px}
-    .composer input:focus{border:0;box-shadow:none}
-    .send{background:linear-gradient(110deg,#6475ff,#7968e9);border-radius:10px;padding:11px 17px;font-weight:800}
-    .file-btn{background:#263451;color:#cbd6f3;border:1px solid #ffffff12;border-radius:10px;padding:10px 12px}
-    .file-btn:hover{background:#344568}
-    .file-note{color:#7382a5;padding:3px 4px}
-    .members{width:225px;background:rgba(13,19,38,.9);border-left:1px solid #ffffff12;padding:23px 14px}
-    .members-title{color:#7887aa;font-size:10px;letter-spacing:1.3px}
-    .member{color:#cbd5ef;border-radius:10px;padding:9px 8px}
-    .member:hover{background:#ffffff09}
-    .mini-avatar{border-radius:10px;background:linear-gradient(145deg,#6475ff,#7968e9)}
-    .modal-backdrop{backdrop-filter:blur(8px)}
-    .modal{background:#141e36;border:1px solid #ffffff20;border-radius:20px}
-    .modal p{color:#9eabc9}
-    .invite-url{background:#0b1327;color:#cbd5ef}
-    .file-card{background:#182544;color:#b9c6ff;border:1px solid #ffffff12;border-radius:10px}
-    .toast{background:#e9edff;color:#17203a;border:1px solid #ffffff50;box-shadow:0 10px 30px #0005;border-radius:12px}
-    @media(max-width:980px){.app{grid-template-columns:66px 230px minmax(0,1fr)}.members{display:none}}
-    @media(max-width:760px){
-      .app{grid-template-columns:56px minmax(0,1fr)}
-      .rail{padding:13px 6px}.brand{width:42px;height:42px;border-radius:14px}.rail-dot{width:40px;height:40px;border-radius:13px}
-      .sidebar{display:none}.topbar{height:60px;padding:0 15px}.content{padding:17px}
-      .hero-icon{width:72px;height:72px;border-radius:23px;font-size:31px;margin-bottom:18px}
-      h1{font-size:29px}.sub{font-size:13px;margin-bottom:22px}
-      .panel{padding:16px;border-radius:17px}.actions{grid-template-columns:1fr}
-      .messages{padding:18px 13px 12px}.composer-wrap{padding:9px 11px 16px}
-      .composer{gap:6px;padding:6px}.composer input{min-width:0;font-size:13px}.send{padding:10px 11px;font-size:12px}.file-btn{padding:9px;font-size:12px}
-    }
-
-  
-    /* NEXCHAT unified launcher */
-    .app{display:none}
-    .portal-shell{min-height:100vh;padding:34px 22px 28px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 0%,#26366b 0%,#10172d 42%,#080c18 100%);color:#eef2ff}
-    .portal-shell:before,.portal-shell:after{content:"";position:absolute;border-radius:50%;filter:blur(2px);pointer-events:none}
-    .portal-shell:before{width:340px;height:340px;top:-190px;left:-110px;background:#6475ff22}
-    .portal-shell:after{width:420px;height:420px;right:-220px;bottom:-260px;background:#9b75ff1c}
-    .portal-top{position:absolute;top:25px;left:30px;display:flex;align-items:center;gap:12px;z-index:1}
-    .portal-logo{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;font-weight:900;background:linear-gradient(145deg,#7c8cff,#5967f5 55%,#a78bfa);box-shadow:0 9px 25px #6475ff44}
-    .portal-brand{font-size:17px;font-weight:900;letter-spacing:1.5px}
-    .portal-version{font-size:10px;color:#91a0c4;border:1px solid #ffffff1b;border-radius:99px;padding:5px 9px;margin-left:3px}
-    .portal-content{width:min(940px,100%);position:relative;z-index:1;text-align:center}
-    .portal-kicker{color:#94a5ff;font-size:11px;letter-spacing:3px;font-weight:800;margin-bottom:17px}
-    .portal-title{font-size:clamp(34px,6vw,58px);line-height:1.12;letter-spacing:-2px;font-weight:900;margin:0 0 16px}
-    .portal-title span{background:linear-gradient(90deg,#9aabff,#c2a5ff);background-clip:text;color:transparent}
-    .portal-desc{color:#9eabc9;font-size:14px;line-height:1.8;max-width:540px;margin:0 auto 38px}
-    .portal-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;text-align:left}
-    .portal-card{min-height:220px;position:relative;display:flex;flex-direction:column;padding:23px 21px;border-radius:19px;background:linear-gradient(150deg,#1b2745,#111a30);border:1px solid #ffffff19;box-shadow:0 18px 45px #0003;transition:transform .18s,border-color .18s,box-shadow .18s}
-    .portal-card.ready{border-color:#7b8cff66;background:linear-gradient(150deg,#26365e,#151f3b)}
-    .portal-card.ready:hover{transform:translateY(-5px);border-color:#a6b0ff;box-shadow:0 24px 55px #536bff2b}
-    .portal-card-icon{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;font-size:23px;margin-bottom:23px;background:#ffffff12;border:1px solid #ffffff12}
-    .portal-card h2{font-size:17px;margin:0 0 8px;letter-spacing:.2px}
-    .portal-card p{font-size:12px;color:#9eabc9;line-height:1.65;margin:0 0 18px}
-    .portal-card button{margin-top:auto;width:100%;padding:11px 13px;border-radius:10px;font-weight:800;font-size:12px;background:linear-gradient(110deg,#6475ff,#7968e9);color:white}
-    .portal-card button:disabled{background:#29334b;color:#7f8ba9;cursor:not-allowed;border:1px solid #ffffff0c}
-    .portal-foot{color:#657394;font-size:11px;margin-top:28px;line-height:1.7}
-    .portal-back{background:#202b46;color:#cbd6f3;border:1px solid #ffffff18;border-radius:8px;padding:8px 11px;font-size:11px;font-weight:700}
-    @media(max-width:700px){.portal-shell{padding:90px 17px 28px}.portal-top{top:20px;left:18px}.portal-options{grid-template-columns:1fr;gap:11px}.portal-card{min-height:0;padding:17px}.portal-card-icon{margin-bottom:13px;width:42px;height:42px}.portal-card p{margin-bottom:13px}.portal-desc{margin-bottom:25px}.portal-title{letter-spacing:-1.4px}.portal-foot{margin-top:20px}}
-
-
-    /* NEXCHAT sign-in gate */
-    .auth-gate{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 20px;text-align:center;background:radial-gradient(ellipse at 50% 0%,#17213c 0%,#090d18 48%,#05070d 100%);color:#f4f6ff}
-    .gate-logo{width:64px;height:64px;border-radius:21px;display:grid;place-items:center;background:linear-gradient(145deg,#7c8cff,#5967f5 55%,#a78bfa);font-size:22px;font-weight:900;box-shadow:0 12px 35px #6475ff44;margin-bottom:17px}
-    .gate-brand{font-size:13px;font-weight:900;letter-spacing:3px;color:#aab7df;margin-bottom:42px}
-    .auth-gate h1{font-size:clamp(25px,5vw,34px);letter-spacing:-1px;margin:0 0 12px}
-    .auth-gate p{font-size:14px;color:#a4afca;margin:0 0 26px}
-    .gate-google{width:min(340px,100%);display:flex;align-items:center;justify-content:center;gap:12px;padding:15px 18px;border-radius:12px;background:#fff;color:#202124;font-weight:800;box-shadow:0 8px 25px #0004}
-    .gate-google:disabled{opacity:.65;cursor:wait}
-    .google-mark{font-size:21px;font-weight:900;color:#4285f4}
-    .gate-status{min-height:20px;margin-top:16px;color:#8795b8;font-size:12px;overflow-wrap:anywhere}
-
-  
-/* Discord-inspired NEXCHAT server workspace */
-#discordUI{display:none;position:fixed;inset:0;min-height:100dvh;background:#313338;color:#f2f3f5;font-family:Inter,"Noto Sans KR",sans-serif;grid-template-columns:72px 240px minmax(0,1fr) 220px;overflow:hidden}
-#discordUI *{box-sizing:border-box}
-#nxRail{background:#1e1f22;display:flex;align-items:center;flex-direction:column;gap:9px;padding:12px 10px;overflow-y:auto}
-.nx-rail-btn{width:48px;height:48px;border-radius:50%;background:#313338;color:#dbdee1;display:grid;place-items:center;font-size:21px;font-weight:800;flex:none;transition:.15s}
-.nx-rail-btn:hover,.nx-rail-btn.selected{background:#5865f2;color:white;border-radius:16px}
-.nx-rail-brand{background:linear-gradient(145deg,#7585ff,#5965d9);color:#fff;border-radius:16px;font-size:14px}
-.nx-rail-sep{height:2px;width:30px;background:#3f4147;border-radius:2px;margin:2px}
-#nxChannels{background:#2b2d31;display:flex;flex-direction:column;min-width:0;border-right:1px solid #202126}
-.nx-server-head{height:52px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #202126;font-weight:800;box-shadow:0 1px 3px #0002}
-.nx-server-head button{background:transparent;color:#b5bac1;font-size:20px}
-.nx-channel-empty{padding:24px 17px;color:#949ba4;font-size:13px;line-height:1.7}
-.nx-side-bottom{margin-top:auto;padding:12px;background:#232428;display:flex;align-items:center;gap:9px}
-.nx-user-avatar{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#5865f2;font-weight:800}
-.nx-user-info{min-width:0;flex:1;font-size:12px;font-weight:700}
-.nx-user-info small{display:block;color:#949ba4;font-weight:500;margin-top:3px}
-.nx-icon-btn{background:transparent;color:#b5bac1;padding:6px;border-radius:6px}
-.nx-icon-btn:hover{background:#3f4147;color:#fff}
-#nxMain{display:flex;flex-direction:column;min-width:0;background:#313338}
-.nx-top{height:52px;border-bottom:1px solid #26272c;display:flex;align-items:center;padding:0 18px;gap:10px;font-weight:700;box-shadow:0 1px 3px #0002}
-.nx-top-muted{color:#949ba4;font-weight:500;font-size:13px}
-.nx-empty-main{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:25px}
-.nx-empty-card{max-width:420px}
-.nx-empty-symbol{width:76px;height:76px;border-radius:24px;background:#404249;display:grid;place-items:center;font-size:34px;margin:0 auto 22px;color:#b5bac1}
-.nx-empty-card h1{font-size:23px;letter-spacing:-.5px;margin:0 0 10px}
-.nx-empty-card p{font-size:14px;line-height:1.65;color:#b5bac1;margin:0 0 20px}
-.nx-empty-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
-.nx-action{border-radius:7px;padding:11px 15px;background:#5865f2;color:#fff;font-size:13px;font-weight:700}
-.nx-action.alt{background:#404249;color:#f2f3f5}
-#nxMembers{background:#2b2d31;border-left:1px solid #26272c;padding:18px 12px}
-.nx-members-title{font-size:11px;letter-spacing:.5px;font-weight:800;color:#949ba4;margin:3px 7px 14px}
-.nx-member-empty{font-size:12px;color:#949ba4;padding:7px}
-.nx-plus{color:#23a559}
-@media(max-width:850px){#discordUI{grid-template-columns:60px 205px minmax(0,1fr)}#nxMembers{display:none}}
-@media(max-width:600px){
- #discordUI{grid-template-columns:56px minmax(0,1fr)}
- #nxRail{padding:10px 6px;gap:8px}
- .nx-rail-btn{width:40px;height:40px;font-size:18px}
- #nxChannels{display:none}
- #nxMain{min-width:0}
- .nx-top{height:54px;padding:0 13px}
- .nx-empty-main{padding:18px}
- .nx-empty-card h1{font-size:20px}
- .nx-empty-card p{font-size:13px}
- .nx-empty-actions{flex-direction:column}
- .nx-action{width:100%}
-}
-
-  </style>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#232428">
+<title>NEXCHAT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{font-family:Inter,"Noto Sans KR",sans-serif;color:#dbdee1;background:#313338;color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#313338}button,input{font:inherit}button{border:0;cursor:pointer;color:inherit}
+#authGate{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(ellipse at 50% 0,#27345c,#11131b 60%,#0b0c10);text-align:center}
+.auth-card{width:min(420px,100%);padding:38px 30px;background:#232428;border:1px solid #3b3d44;border-radius:18px;box-shadow:0 24px 80px #0006}.logo{width:66px;height:66px;border-radius:21px;display:grid;place-items:center;margin:0 auto 18px;background:#5865f2;font-size:22px;font-weight:900;color:white}.brand{font-weight:900;letter-spacing:3px;color:#b5bac1;font-size:12px;margin-bottom:35px}.auth-card h1{font-size:25px;margin:0 0 10px;color:#fff}.auth-card p{color:#b5bac1;font-size:13px;line-height:1.6;margin:0 0 24px}.google{width:100%;padding:13px;border-radius:8px;background:white;color:#202124;font-weight:700}.gate-status{font-size:12px;color:#949ba4;margin-top:15px;min-height:18px}
+#workspace{display:none;height:100dvh;grid-template-columns:72px 240px minmax(0,1fr) 220px;overflow:hidden;background:#313338}
+#rail{background:#1e1f22;display:flex;align-items:center;flex-direction:column;gap:8px;padding:12px 0;overflow-y:auto}
+.rail-btn{width:48px;height:48px;border-radius:50%;background:#313338;color:#dbdee1;font-size:18px;font-weight:700;transition:.15s;flex:none}.rail-btn:hover,.rail-btn.selected{border-radius:16px;background:#5865f2;color:#fff}.rail-brand{border-radius:16px;background:#5865f2;color:#fff}.rail-sep{height:2px;width:30px;background:#35363c;border-radius:4px;margin:2px 0}.server-list{display:flex;flex-direction:column;gap:8px;align-items:center}.server-icon{width:48px;height:48px;border-radius:50%;background:#313338;color:#dbdee1;font-weight:700;font-size:16px}.server-icon.active,.server-icon:hover{border-radius:16px;background:#5865f2;color:#fff}.rail-spacer{flex:1;min-height:10px}
+#channels{background:#2b2d31;display:flex;flex-direction:column;min-width:0;border-right:1px solid #25262a}
+.server-head{height:49px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid #25262a;font-weight:700;color:#f2f3f5;box-shadow:0 1px 3px #0002}.server-head button{background:transparent;color:#b5bac1;font-size:20px}.channel-scroll{padding:18px 9px;overflow:auto;flex:1}.category{display:flex;align-items:center;justify-content:space-between;padding:8px 7px;color:#949ba4;font-size:11px;font-weight:800;letter-spacing:.5px}.category button{background:none;color:#949ba4;font-size:17px}.channel{display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:5px;color:#949ba4;font-size:14px;cursor:pointer}.channel.active,.channel:hover{background:#3f4147;color:#fff}.channel .hash{font-size:19px;color:#777d87}.empty-note{font-size:12px;color:#949ba4;line-height:1.65;padding:8px 9px}.userbar{height:54px;background:#232428;display:flex;align-items:center;gap:9px;padding:7px 9px}.user-avatar{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#5865f2;font-weight:700;color:white;flex:none}.user-info{min-width:0;flex:1;display:flex;flex-direction:column;font-size:12px;font-weight:600;overflow:hidden}.user-info small{font-size:10px;color:#949ba4;font-weight:400}.icon-btn{background:transparent;color:#b5bac1;font-size:17px;padding:6px;border-radius:5px}.icon-btn:hover{background:#3f4147;color:white}
+#main{min-width:0;display:flex;flex-direction:column;background:#313338}.top{height:49px;display:flex;align-items:center;gap:10px;padding:0 17px;border-bottom:1px solid #26272c;box-shadow:0 1px 3px #0002;flex:none}.top .hash{font-size:22px;color:#949ba4}.top-title{font-weight:700;font-size:14px;color:#f2f3f5}.top-sub{font-size:12px;color:#949ba4;border-left:1px solid #4a4c53;padding-left:12px}.top-spacer{flex:1}.top-action{background:transparent;color:#b5bac1;font-size:17px;padding:6px}.top-action:hover{color:#fff}
+#welcome{flex:1;display:flex;align-items:center;justify-content:center;padding:25px;text-align:center}.welcome-inner{max-width:520px}.welcome-mark{width:76px;height:76px;border-radius:24px;margin:0 auto 20px;background:#404249;display:grid;place-items:center;font-size:35px;color:#b5bac1}.welcome-inner h1{font-size:25px;color:#fff;margin:0 0 10px}.welcome-inner p{font-size:14px;color:#b5bac1;line-height:1.7;margin:0 auto 23px}.welcome-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.primary,.secondary{border-radius:5px;padding:11px 16px;font-size:13px;font-weight:700}.primary{background:#5865f2;color:white}.primary:hover{background:#4752c4}.secondary{background:#4e5058;color:#fff}.secondary:hover{background:#5b5e68}
+#chat{display:none;flex:1;min-height:0;flex-direction:column}.messages{flex:1;overflow:auto;padding:22px 24px 12px;display:flex;flex-direction:column;gap:16px}.msg{display:flex;gap:12px}.msg-avatar{width:40px;height:40px;border-radius:50%;background:#5865f2;display:grid;place-items:center;font-weight:700;flex:none}.msg-body{min-width:0}.msg-meta{display:flex;align-items:baseline;gap:8px;margin-bottom:4px}.msg-name{font-weight:700;font-size:14px;color:#f2f3f5}.msg-time{font-size:11px;color:#949ba4}.msg-text{font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.system-msg{align-self:center;color:#949ba4;font-size:12px;padding:5px 10px}.composer-wrap{padding:12px 22px 22px}.composer{display:flex;align-items:center;gap:8px;background:#383a40;border-radius:8px;padding:6px 8px}.composer input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:#fff;padding:10px;font-size:14px}.composer button{background:#5865f2;border-radius:6px;padding:9px 13px;font-weight:700}.attach{background:transparent!important;color:#b5bac1;font-size:20px!important;padding:5px 9px!important}
+#members{background:#2b2d31;border-left:1px solid #26272c;padding:18px 10px;overflow:auto}.members-title{font-size:11px;font-weight:800;color:#949ba4;letter-spacing:.5px;margin:4px 8px 13px}.member{display:flex;align-items:center;gap:9px;padding:7px;border-radius:5px;font-size:12px;color:#dbdee1}.member:hover{background:#35373c}.member-dot{width:29px;height:29px;border-radius:50%;display:grid;place-items:center;background:#5865f2;color:white;font-weight:700}
+#modalWrap{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;padding:18px;z-index:10}.modal{width:min(430px,100%);background:#313338;border-radius:8px;padding:24px;box-shadow:0 15px 50px #0008}.modal h2{margin:0 0 8px;color:#fff;font-size:20px}.modal p{margin:0 0 18px;color:#b5bac1;font-size:13px;line-height:1.5}.modal label{display:block;font-size:11px;font-weight:800;color:#b5bac1;margin:12px 0 7px}.modal input{width:100%;border:0;border-radius:4px;background:#1e1f22;color:#fff;padding:12px;outline:0}.modal input:focus{outline:1px solid #5865f2}.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}.modal-close{float:right;background:none;color:#b5bac1;font-size:22px}.modal-status{font-size:12px;color:#f0b232;min-height:18px;margin-top:10px}.invite-link{background:#1e1f22;border-radius:5px;padding:10px;font-size:12px;overflow-wrap:anywhere;color:#dbdee1;margin-top:10px}
+#mobileMenu{display:none}
+@media(max-width:1000px){#workspace{grid-template-columns:64px 220px minmax(0,1fr)}#members{display:none}}
+@media(max-width:680px){#workspace{grid-template-columns:56px minmax(0,1fr)}#rail{padding:9px 0}.rail-btn,.server-icon{width:40px;height:40px}.rail-sep{width:25px}#channels{display:none}#channels.mobile-open{display:flex;position:fixed;z-index:4;left:56px;top:0;bottom:0;width:min(270px,calc(100vw - 56px));box-shadow:12px 0 35px #0008}#mobileMenu{display:inline-block}.top{height:52px;padding:0 11px}.top-sub{display:none}.messages{padding:16px 12px}.composer-wrap{padding:8px 10px 14px}.composer{gap:4px}.composer input{font-size:13px;padding:9px 4px}.composer button{padding:9px}.welcome-inner h1{font-size:21px}.welcome-inner p{font-size:13px}}
+</style>
 </head>
 <body>
-
-<div class="auth-gate" id="authGate">
-  <div class="gate-logo">NX</div>
-  <div class="gate-brand">NEXCHAT</div>
-  <h1>회원가입하세요</h1>
-  <p>Google 계정으로 가입하거나 로그인하세요.</p>
-  <button class="gate-google" id="gateGoogleLogin" type="button">
-    <span class="google-mark">G</span> Google로 계속하기
-  </button>
-  <div class="gate-status" id="gateStatus">안전하게 Google 계정으로 시작할 수 있어요.</div>
+<section id="authGate"><div class="auth-card"><div class="logo">NX</div><div class="brand">NEXCHAT</div><h1>다시 연결되는 공간</h1><p>Google 계정으로 로그인하고 친구들과 대화하세요.</p><button class="google" id="googleLogin">Google로 계속하기</button><div class="gate-status" id="gateStatus">안전하게 Google 계정으로 시작할 수 있어요.</div></div></section>
+<div id="workspace">
+<aside id="rail"><button class="rail-btn rail-brand" title="NEXCHAT">NX</button><div class="rail-sep"></div><div class="server-list" id="serverList"></div><button class="rail-btn" id="addServer" title="서버 추가">＋</button><button class="rail-btn" id="discover" title="서버 찾기">⌕</button><div class="rail-spacer"></div></aside>
+<aside id="channels"><div class="server-head"><span id="serverTitle">서버가 없습니다</span><button id="serverMenu">⌄</button></div><div class="channel-scroll"><div id="channelContent"><div class="empty-note">서버를 만들거나 초대 링크로 참가하면 채널이 여기에 표시됩니다.</div></div></div><div class="userbar"><div class="user-avatar" id="profileAvatar">N</div><div class="user-info"><span id="profileName">NEXCHAT 사용자</span><small>온라인</small></div><button class="icon-btn" id="settings" title="설정">⚙</button><button class="icon-btn" id="logout" title="로그아웃">↪</button></div></aside>
+<main id="main"><header class="top"><button class="top-action" id="mobileMenu" title="채널 목록">☰</button><span class="hash">#</span><span class="top-title" id="topTitle">시작하기</span><span class="top-sub" id="topSub">친구들과 함께하는 공간</span><span class="top-spacer"></span><button class="top-action" id="inviteButton" title="초대 링크">♧</button></header>
+<section id="welcome"><div class="welcome-inner"><div class="welcome-mark">✦</div><h1>대화할 서버를 선택하세요</h1><p>왼쪽의 ＋ 버튼으로 서버를 만들거나 친구에게 받은 초대 링크로 참가할 수 있어요. 서버가 아직 없다면 여기서 시작하면 됩니다.</p><div class="welcome-actions"><button class="primary" id="createWelcome">＋ 서버 만들기</button><button class="secondary" id="joinWelcome">초대 링크로 참가</button></div></div></section>
+<section id="chat"><div class="messages" id="messages"></div><div class="composer-wrap"><form class="composer" id="chatForm"><input id="messageInput" maxlength="500" autocomplete="off" placeholder="#general에 메시지 보내기"><input id="fileInput" type="file" hidden><button type="button" class="attach" id="attach">＋</button><button type="submit">보내기</button></form></div></section></main>
+<aside id="members"><div class="members-title" id="memberCount">멤버 — 0</div><div id="memberList"><div class="empty-note">서버에 참가하면 멤버가 표시됩니다.</div></div></aside>
 </div>
-
-<div class="app">
-  <aside class="rail">
-    <div class="brand">NX</div><div class="rail-line"></div><button class="rail-dot active" title="NEXCHAT">⌂</button>
-    <button class="rail-dot" title="친구">♧</button>
-  </aside>
-  <aside class="sidebar">
-    <div class="side-head">NEXCHAT</div>
-    <div class="side-label">MESSAGING</div>
-    <button class="side-action" id="newRoomSide">＋ 새 채팅방 만들기</button>
-    <button class="side-action" id="joinSide">↗ 초대 코드로 참가</button>
-    <div class="side-label">YOUR SPACE</div>
-    <div style="color:#949ba4;font-size:12px;padding:0 8px;line-height:1.6">친구들과 함께하는<br>나만의 실시간 채팅 공간</div>
-    <div class="side-foot">NEXCHAT · BETA<br>메시지는 서버 메모리에만 임시 보관됩니다.</div>
-  </aside>
-  <main class="main">
-    <header class="topbar"><button type="button" class="portal-back" id="backPortal">← NEXCHAT 홈</button><div class="room-title" id="topTitle"># 시작하기</div><div class="status" id="connection">연결 중</div></header>
-    <section class="content" id="welcomeView">
-      <div class="welcome">
-        <div class="hero-icon">✦</div><h1>친구들과 연결해 봐.</h1>
-        <p class="sub">방을 만들고 QR 코드나 초대 링크를 공유하면 친구들이 바로 참여할 수 있어요.</p>
-        <div class="panel">
-          <div class="auth-box">
-            <button class="auth-btn" id="googleLoginBtn" type="button"><span style="font-size:18px;font-weight:800">G</span><span>Google로 계속하기</span></button>
-            <div class="auth-status" id="authStatus">Google 계정으로 로그인하면 계정이 저장돼요.</div>
-            <div class="auth-user" id="authUser" hidden>
-              <img id="authAvatar" alt="">
-              <span id="authEmail" style="font-size:12px;min-width:0;overflow-wrap:anywhere;flex:1"></span>
-              <button class="auth-signout" id="googleLogoutBtn" type="button">로그아웃</button>
-            </div>
-          </div>
-
-          <label class="field-label" for="nickname">사용할 닉네임</label><input id="nickname" maxlength="20" placeholder="예: NexUser" autocomplete="nickname">
-          <div class="actions"><button class="btn" id="createBtn">＋ 방 만들기</button><button class="btn secondary" id="joinBtn">초대 코드 입력</button></div>
-          <p class="tiny">실명, 전화번호, 학교, 주소 등 개인정보는 닉네임이나 채팅에 입력하지 마세요.</p>
-        </div>
-      </div>
-    </section>
-    <section class="chat-layout" id="chatView">
-      <div class="chat-main"><div class="messages" id="messages"></div>
-        <div class="composer-wrap"><form class="composer" id="chatForm"><input id="messageInput" maxlength="500" placeholder="메시지를 입력하세요..." autocomplete="off"><input id="fileInput" type="file" hidden><button type="button" class="file-btn" id="attachBtn" title="파일 첨부">＋ 파일</button><button class="send">보내기</button></form><div class="file-note">사진·동영상·파일 최대 100MB · 파일을 받은 사람은 다운로드할 수 있어요.</div></div>
-      </div>
-      <aside class="members"><div class="members-title" id="memberCount">ONLINE — 0</div><div id="memberList"></div></aside>
-    </section>
-  </main>
-</div>
-
-<div id="discordUI">
-  <aside id="nxRail">
-    <button class="nx-rail-btn nx-rail-brand" title="NEXCHAT 홈">NX</button>
-    <div class="nx-rail-sep"></div>
-    <div id="nxServerIcons"></div>
-    <button class="nx-rail-btn nx-plus" id="nxAddServer" title="서버 추가">＋</button>
-    <button class="nx-rail-btn" id="nxDiscover" title="서버 찾기">⌕</button>
-  </aside>
-  <aside id="nxChannels">
-    <div class="nx-server-head"><span id="nxServerName">서버가 없습니다</span><button id="nxServerMenu" title="서버 메뉴">⌄</button></div>
-    <div class="nx-channel-empty" id="nxChannelEmpty">아직 참여 중인 서버가 없어요.<br>서버를 만들거나 초대 링크로 참가해 보세요.</div>
-    <div class="nx-side-bottom">
-      <div class="nx-user-avatar" id="nxProfileAvatar">N</div>
-      <div class="nx-user-info"><span id="nxProfileName">NEXCHAT 사용자</span><small>온라인</small></div>
-      <button class="nx-icon-btn" id="nxSettings" title="사용자 설정">⚙</button>
-      <button class="nx-icon-btn" id="nxSignOut" title="로그아웃">↪</button>
-    </div>
-  </aside>
-  <main id="nxMain">
-    <header class="nx-top"><span>⌂</span><span>친구 및 서버</span><span class="nx-top-muted">/ 아직 서버가 없어요</span></header>
-    <section class="nx-empty-main">
-      <div class="nx-empty-card">
-        <div class="nx-empty-symbol">✦</div>
-        <h1>나만의 공간을 시작하세요</h1>
-        <p>서버를 만들거나 친구가 보낸 초대 링크로 참가하면 이곳에 채널과 대화가 표시됩니다.</p>
-        <div class="nx-empty-actions">
-          <button class="nx-action" id="nxCreateServer">＋ 서버 만들기</button>
-          <button class="nx-action alt" id="nxJoinServer">초대 링크로 참가하기</button>
-        </div>
-      </div>
-    </section>
-  </main>
-  <aside id="nxMembers"><div class="nx-members-title">온라인 멤버 — 0</div><div class="nx-member-empty">서버에 참가하면 멤버가 여기에 표시돼요.</div></aside>
-</div>
-
-<div class="modal-backdrop" id="modalBackdrop"><div class="modal"><button class="close" id="closeModal">×</button><h2 id="modalTitle">초대하기</h2><p id="modalText">QR 코드를 친구에게 보여주세요.</p><img id="qr" alt="초대 QR 코드"><div class="invite-url" id="inviteUrl"></div><div class="actions"><button class="btn" id="copyInvite">초대 링크 복사</button><button class="btn secondary" id="doneModal">닫기</button></div></div></div>
-<div class="toast" id="toast"></div>
-
-<script src="/socket.io/socket.io.js"></script>
+<div id="modalWrap"><div class="modal"><button class="modal-close" id="modalClose">×</button><h2 id="modalTitle">서버 만들기</h2><p id="modalDesc">친구들과 함께할 서버 이름을 정하세요.</p><div id="modalFields"><label for="serverNameInput">서버 이름</label><input id="serverNameInput" maxlength="40" placeholder="예: 우리들의 공간"></div><div id="modalStatus" class="modal-status"></div><div class="modal-actions"><button class="secondary" id="modalCancel">취소</button><button class="primary" id="modalSubmit">서버 만들기</button></div></div></div>
+<script src="/socket.io/socket.io.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
 <script>
 (() => {
-  const socket = io();
-  const $ = id => document.getElementById(id);
-  let currentCode = null, inviteLink = "";
-  const name = () => $("nickname").value.trim() || "Guest";
-  function toast(message) {
-    $("toast").textContent = message; $("toast").style.display = "block";
-    clearTimeout(toast.timer); toast.timer = setTimeout(() => $("toast").style.display = "none", 2600);
-  }
-  socket.on("connect", () => { $("connection").textContent = "서버 연결됨"; $("connection").style.color = "#23a559"; });
-  socket.on("disconnect", () => { $("connection").textContent = "연결 끊김"; $("connection").style.color = "#f0b232"; });
-  function enterRoom(code, invite) {
-    currentCode = code; inviteLink = invite || `${location.origin}${location.pathname}?room=${code}`;
-    $("topTitle").textContent = "# " + code;
-    $("welcomeView").style.display = "none"; $("chatView").style.display = "flex";
-    $("messages").innerHTML = ""; $("messageInput").focus(); showInvite();
-  }
-  function addSystem(text) {
-    const el = document.createElement("div"); el.className = "system"; el.textContent = text; $("messages").appendChild(el); scrollBottom();
-  }
-  function scrollBottom() { $("messages").scrollTop = $("messages").scrollHeight; }
-  function addMessage(m) {
-    const wrap = document.createElement("div"); wrap.className = "msg";
-    const avatar = document.createElement("div"); avatar.className = "avatar"; avatar.textContent = (m.name || "?").slice(0,1).toUpperCase();
-    const body = document.createElement("div"); body.style.minWidth = "0";
-    const meta = document.createElement("div"); meta.className = "msg-meta";
-    const who = document.createElement("span"); who.className = "msg-name"; who.textContent = m.name;
-    const time = document.createElement("span"); time.className = "msg-time"; time.textContent = new Date(m.time).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
-    const content = document.createElement("div"); content.className = "msg-text"; content.textContent = m.text;
-    meta.append(who,time); body.append(meta,content); wrap.append(avatar,body); $("messages").appendChild(wrap); scrollBottom();
-  }
-  socket.on("chat:system", m => addSystem(m.text));
-  socket.on("chat:message", addMessage);
-  socket.on("chat:file", file => {
-    const wrap = document.createElement("div"); wrap.className = "msg";
-    const avatar = document.createElement("div"); avatar.className = "avatar"; avatar.textContent = (file.name || "F").slice(0,1).toUpperCase();
-    const body = document.createElement("div"); body.style.minWidth = "0";
-    const meta = document.createElement("div"); meta.className = "msg-meta";
-    const who = document.createElement("span"); who.className = "msg-name"; who.textContent = file.userId === socket.id ? "나" : "파일";
-    const time = document.createElement("span"); time.className = "msg-time"; time.textContent = new Date(file.time).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
-    const link = document.createElement("a"); link.className = "file-card"; link.textContent = "⬇ " + file.name;
-    const blob = new Blob([file.data], {type:file.type || "application/octet-stream"});
-    link.href = URL.createObjectURL(blob); link.download = file.name || "download";
-    meta.append(who,time); body.append(meta,link); wrap.append(avatar,body); $("messages").appendChild(wrap); scrollBottom();
-  });
-  socket.on("room:update", data => {
-    $("memberCount").textContent = `ONLINE — ${data.count}`;
-    $("memberList").innerHTML = "";
-    data.users.forEach(u => {
-      const row = document.createElement("div"); row.className = "member";
-      const av = document.createElement("div"); av.className = "mini-avatar"; av.textContent = u.name.slice(0,1).toUpperCase();
-      const label = document.createElement("span"); label.textContent = u.name;
-      row.append(av,label); $("memberList").appendChild(row);
-    });
-  });
-  function createRoom() {
-    socket.emit("room:create", {name:name()}, result => {
-      if (!result.ok) return toast(result.error || "방을 만들지 못했어요.");
-      enterRoom(result.code, result.invite || `${location.origin}${location.pathname}?room=${result.code}`);
-    });
-  }
-  function joinRoom(code) {
-    socket.emit("room:join", {code, name:name()}, result => {
-      if (!result.ok) return toast(result.error || "입장할 수 없어요.");
-      enterRoom(result.code, result.invite || `${location.origin}${location.pathname}?room=${result.code}`);
-    });
-  }
-  function showInvite() {
-    $("modalBackdrop").style.display = "flex"; $("modalTitle").textContent = "친구 초대하기";
-    $("modalText").textContent = `방 코드 ${currentCode} · QR을 스캔하거나 링크를 공유하세요.`;
-    $("inviteUrl").textContent = inviteLink;
-    const qr = $("qr");
-    qr.style.display = "block";
-    qr.onerror = () => toast("QR 코드를 불러오지 못했어요. 초대 링크를 복사해 주세요.");
-    qr.src = `/api/qr?text=${encodeURIComponent(inviteLink)}&v=${Date.now()}`;
-  }
-  function askJoin() {
-    const code = prompt("친구에게 받은 7자리 초대 코드를 입력하세요.");
-    if (code) joinRoom(code);
-  }
-  $("createBtn").onclick = createRoom; $("newRoomSide").onclick = createRoom;
-  $("joinBtn").onclick = askJoin; $("joinSide").onclick = askJoin;
-  $("attachBtn").onclick = () => $("fileInput").click();
-  $("fileInput").addEventListener("change", async () => {
-    const file = $("fileInput").files[0];
-    if (!file) return;
-    if (file.size > 100 * 1024 * 1024) { toast("파일은 100MB 이하만 보낼 수 있어요."); $("fileInput").value = ""; return; }
-    toast("파일 전송 중...");
-    try {
-      const data = new Uint8Array(await file.arrayBuffer());
-      socket.emit("file:send", {name:file.name, type:file.type, data}, result => {
-        if (!result || !result.ok) toast(result?.error || "파일 전송에 실패했어요.");
-        else toast("파일을 전송했어요.");
-      });
-    } catch { toast("파일을 읽지 못했어요."); }
-    $("fileInput").value = "";
-  });
-  $("chatForm").addEventListener("submit", e => {
-    e.preventDefault(); const text = $("messageInput").value.trim(); if (!text) return;
-    socket.emit("chat:send", {text}, result => { if (result && !result.ok) toast(result.error); });
-    $("messageInput").value = "";
-  });
-  $("copyInvite").onclick = async () => {
-    try { await navigator.clipboard.writeText(inviteLink); toast("초대 링크를 복사했어요."); }
-    catch { toast("링크를 길게 눌러 복사해 주세요."); }
-  };
-  function closeModal(){ $("modalBackdrop").style.display = "none"; }
-  $("closeModal").onclick = closeModal; $("doneModal").onclick = closeModal;
-  $("modalBackdrop").addEventListener("click", e => { if(e.target === $("modalBackdrop")) closeModal(); });
-  const params = new URLSearchParams(location.search), invited = params.get("room");
-  if (invited) { $("nickname").value = ""; setTimeout(() => { if (confirm(`초대받은 방 ${invited}에 입장할까요?`)) joinRoom(invited); }, 250); }
+ const $=id=>document.getElementById(id), socket=io();
+ const supabase=window.supabase.createClient("https://cgjpyezbfvwwhazcewgt.supabase.co","sb_publishable_bWMpo_xraFaeAyIMIN-Qfw_BuwFZ7_H");
+ let current=null,inviteUrl="",modalMode="create",userLabel="Guest";
+ const servers=[];
+ function showGate(){ $("authGate").style.display="flex";$("workspace").style.display="none"; }
+ function showWorkspace(){ $("authGate").style.display="none";$("workspace").style.display="grid"; }
+ async function login(){ $("googleLogin").disabled=true;$("gateStatus").textContent="Google 로그인 화면으로 이동 중...";const {error}=await supabase.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname}});if(error){$("gateStatus").textContent="로그인 오류: "+error.message;$("googleLogin").disabled=false;} }
+ $("googleLogin").onclick=login;
+ function paintProfile(user){userLabel=user.user_metadata?.full_name||user.email||"NEXCHAT 사용자";$("profileName").textContent=userLabel;$("profileAvatar").textContent=userLabel.slice(0,1).toUpperCase();}
+ async function authState(){const {data}=await supabase.auth.getSession();if(data.session?.user){paintProfile(data.session.user);showWorkspace();}else showGate();}
+ supabase.auth.onAuthStateChange((_e,s)=>{if(s?.user){paintProfile(s.user);showWorkspace();}else showGate();});
+ authState();
+ $("logout").onclick=async()=>{await supabase.auth.signOut();};
+ $("settings").onclick=()=>toast("계정 설정은 준비 중이에요.");
+ $("discover").onclick=()=>toast("공개 서버 탐색은 아직 준비 중이에요.");
+ function toast(msg){$("modalStatus").textContent=msg;if(!$("modalWrap").style.display||$("modalWrap").style.display==="none"){alert(msg);}}
+ function openModal(mode){modalMode=mode;$("modalWrap").style.display="flex";$("modalStatus").textContent="";if(mode==="create"){$("modalTitle").textContent="서버 만들기";$("modalDesc").textContent="친구들과 함께할 서버 이름을 정하세요.";$("modalFields").innerHTML='<label for="serverNameInput">서버 이름</label><input id="serverNameInput" maxlength="40" placeholder="예: 우리들의 공간">';$("modalSubmit").textContent="만들기";}else{$("modalTitle").textContent="서버 참가하기";$("modalDesc").textContent="친구에게 받은 초대 링크 또는 7자리 코드를 입력하세요.";$("modalFields").innerHTML='<label for="inviteInput">초대 링크 또는 코드</label><input id="inviteInput" placeholder="초대 링크 붙여넣기">';$("modalSubmit").textContent="참가하기";} }
+ function closeModal(){$("modalWrap").style.display="none";}
+ $("modalClose").onclick=closeModal;$("modalCancel").onclick=closeModal;$("modalWrap").onclick=e=>{if(e.target===$("modalWrap"))closeModal();};
+ $("addServer").onclick=()=>openModal("create");$("createWelcome").onclick=()=>openModal("create");$("joinWelcome").onclick=()=>openModal("join");$("serverMenu").onclick=()=>current?showInvite():openModal("create");
+ $("modalSubmit").onclick=()=>{if(modalMode==="create"){const n=$("serverNameInput").value.trim();if(!n){$("modalStatus").textContent="서버 이름을 입력해 주세요.";return;}createServer(n);}else{const raw=$("inviteInput").value.trim();if(!raw){$("modalStatus").textContent="초대 링크나 코드를 입력해 주세요.";return;}const match=raw.match(/[A-Z2-9]{7}/i);if(!match){$("modalStatus").textContent="초대 코드를 찾을 수 없어요.";return;}joinServer(match[0].toUpperCase());}};
+ function createServer(label){socket.emit("room:create",{name:userLabel},res=>{if(!res?.ok){$("modalStatus").textContent=res?.error||"서버를 만들지 못했어요.";return;}const item={code:res.code,name:label};servers.push(item);renderServers();selectServer(item,res.invite);closeModal();});}
+ function joinServer(code){socket.emit("room:join",{code,name:userLabel},res=>{if(!res?.ok){$("modalStatus").textContent=res?.error||"참가할 수 없어요.";return;}let item=servers.find(s=>s.code===res.code);if(!item){item={code:res.code,name:"초대받은 서버"};servers.push(item);}renderServers();selectServer(item,res.invite);closeModal();});}
+ function renderServers(){$("serverList").innerHTML="";servers.forEach(s=>{const b=document.createElement("button");b.className="server-icon"+(current?.code===s.code?" active":"");b.title=s.name;b.textContent=s.name.slice(0,2).toUpperCase();b.onclick=()=>selectServer(s);$("serverList").append(b);});}
+ function selectServer(s,invite){current=s;inviteUrl=invite||location.origin+location.pathname+"?room="+s.code;renderServers();$("serverTitle").textContent=s.name;$("channelContent").innerHTML='<div class="category"><span>텍스트 채널</span><span>＋</span></div><div class="channel active"><span class="hash">#</span> general</div><div class="category" style="margin-top:15px"><span>음성 채널</span><span>＋</span></div><div class="channel" style="opacity:.55"><span>◖</span> 음성 채널 <small style="margin-left:auto;font-size:10px">준비 중</small></div>';$("welcome").style.display="none";$("chat").style.display="flex";$("topTitle").textContent="general";$("topSub").textContent=s.name;$("messages").innerHTML="";$("channels").classList.remove("mobile-open");}
+ function showInvite(){if(!current)return;inviteUrl=inviteUrl||location.origin+location.pathname+"?room="+current.code;$("modalTitle").textContent="친구 초대하기";$("modalDesc").textContent="이 링크를 친구에게 보내면 서버에 참가할 수 있어요."; $("modalFields").innerHTML='<div class="invite-link" id="inviteValue"></div><img id="inviteQr" alt="초대 QR 코드" style="display:block;width:190px;height:190px;object-fit:contain;background:#fff;padding:8px;border-radius:8px;margin:14px auto 0">';$("inviteValue").textContent=inviteUrl;$("inviteQr").src="/api/qr?text="+encodeURIComponent(inviteUrl);$("modalStatus").textContent="";$("modalSubmit").textContent="링크 복사";modalMode="invite";$("modalWrap").style.display="flex";$("modalSubmit").onclick=async()=>{try{await navigator.clipboard.writeText(inviteUrl);$("modalStatus").textContent="초대 링크를 복사했어요.";}catch{$("modalStatus").textContent="링크를 길게 눌러 복사해 주세요.";}};}
+ $("inviteButton").onclick=showInvite;
+ $("mobileMenu").onclick=()=>$("channels").classList.toggle("mobile-open");
+ socket.on("chat:system",m=>addSystem(m.text));socket.on("chat:message",addMessage);
+ socket.on("room:update",data=>{if(!current||data.code!==current.code)return;$("memberCount").textContent="멤버 — "+data.count;$("memberList").innerHTML="";data.users.forEach(u=>{const row=document.createElement("div");row.className="member";const av=document.createElement("span");av.className="member-dot";av.textContent=u.name.slice(0,1).toUpperCase();const name=document.createElement("span");name.textContent=u.name;row.append(av,name);$("memberList").append(row);});});
+ function addSystem(t){const e=document.createElement("div");e.className="system-msg";e.textContent=t;$("messages").append(e);scroll();}
+ function addMessage(m){const wrap=document.createElement("div");wrap.className="msg";const av=document.createElement("div");av.className="msg-avatar";av.textContent=(m.name||"?").slice(0,1).toUpperCase();const body=document.createElement("div");body.className="msg-body";const meta=document.createElement("div");meta.className="msg-meta";const n=document.createElement("span");n.className="msg-name";n.textContent=m.name;const tm=document.createElement("span");tm.className="msg-time";tm.textContent=new Date(m.time).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});const t=document.createElement("div");t.className="msg-text";t.textContent=m.text;meta.append(n,tm);body.append(meta,t);wrap.append(av,body);$("messages").append(wrap);scroll();}
+ function scroll(){$("messages").scrollTop=$("messages").scrollHeight;}
+ $("chatForm").onsubmit=e=>{e.preventDefault();const text=$("messageInput").value.trim();if(!text||!current)return;socket.emit("chat:send",{text},r=>{if(r&&!r.ok)toast(r.error);});$("messageInput").value="";};
+ $("attach").onclick=()=>$("fileInput").click();
+ $("fileInput").onchange=async()=>{const f=$("fileInput").files[0];if(!f)return;if(f.size>100*1024*1024){toast("파일은 100MB 이하만 보낼 수 있어요.");return;}const data=new Uint8Array(await f.arrayBuffer());socket.emit("file:send",{name:f.name,type:f.type,data},r=>toast(r?.ok?"파일을 전송했어요.":r?.error||"전송 실패"));$("fileInput").value="";};
+ const params=new URLSearchParams(location.search),code=params.get("room");if(code){supabase.auth.getSession().then(({data})=>{if(data.session?.user){userLabel=data.session.user.user_metadata?.full_name||data.session.user.email||"Guest";setTimeout(()=>joinServer(code.toUpperCase()),300);}});}
 })();
 </script>
-
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
-<script>
-(() => {
-  const client = window.supabase.createClient(
-    "https://cgjpyezbfvwwhazcewgt.supabase.co",
-    "sb_publishable_bWMpo_xraFaeAyIMIN-Qfw_BuwFZ7_H"
-  );
-  const loginButton = document.getElementById("googleLoginBtn");
-  const logoutButton = document.getElementById("googleLogoutBtn");
-  const status = document.getElementById("authStatus");
-  const userBox = document.getElementById("authUser");
-  const email = document.getElementById("authEmail");
-  const avatar = document.getElementById("authAvatar");
-
-  const gate = document.getElementById("authGate");
-  const gateButton = document.getElementById("gateGoogleLogin");
-  const gateStatus = document.getElementById("gateStatus");
-  const app = document.querySelector(".app");
-  const discordUI = document.getElementById("discordUI");
-
-  function showUser(user) {
-    if (user) {
-      gate.style.display = "none";
-      app.style.display = "none";
-      discordUI.style.display = "grid";
-      status.textContent = "Google 로그인 완료 · 이 브라우저에 로그인 상태가 저장됩니다.";
-      userBox.hidden = false;
-      email.textContent = user.user_metadata?.full_name || user.email || "Google 사용자";
-      if (user.user_metadata?.avatar_url) { avatar.src = user.user_metadata.avatar_url; avatar.hidden = false; }
-      else { avatar.hidden = true; }
-      loginButton.hidden = true;
-    } else {
-      gate.style.display = "flex";
-      app.style.display = "none";
-      discordUI.style.display = "none";
-      gateButton.disabled = false;
-      gateStatus.textContent = "안전하게 Google 계정으로 시작할 수 있어요.";
-      status.textContent = "Google 계정으로 로그인하면 계정이 저장돼요.";
-      userBox.hidden = true;
-      loginButton.hidden = false;
-    }
-  }
-
-  async function startGoogleLogin(button, messageTarget) {
-    button.disabled = true;
-    messageTarget.textContent = "Google 로그인 화면으로 이동 중...";
-    const { error } = await client.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: window.location.origin + window.location.pathname }
-    });
-    if (error) {
-      messageTarget.textContent = "로그인 오류: " + error.message;
-      button.disabled = false;
-    }
-  }
-
-  gateButton.addEventListener("click", () => startGoogleLogin(gateButton, gateStatus));
-  loginButton.addEventListener("click", () => startGoogleLogin(loginButton, status));
-
-  logoutButton.addEventListener("click", async () => {
-    logoutButton.disabled = true;
-    const { error } = await client.auth.signOut();
-    if (error) status.textContent = "로그아웃 오류: " + error.message;
-    logoutButton.disabled = false;
-  });
-
-
-  const profileName = document.getElementById("nxProfileName");
-  const profileAvatar = document.getElementById("nxProfileAvatar");
-  document.getElementById("nxAddServer").addEventListener("click", () => {
-    alert("서버 만들기와 초대 링크 참가 기능을 연결하는 단계예요. 지금 화면은 새 서버 UI의 첫 화면입니다.");
-  });
-  document.getElementById("nxCreateServer").addEventListener("click", () => {
-    alert("서버 생성 기능을 다음 단계에서 실제 데이터베이스와 연결할 예정이에요.");
-  });
-  document.getElementById("nxJoinServer").addEventListener("click", () => {
-    alert("초대 링크 참가 기능을 다음 단계에서 연결할 예정이에요.");
-  });
-  document.getElementById("nxDiscover").addEventListener("click", () => {
-    alert("서버 탐색은 준비 중이에요.");
-  });
-  document.getElementById("nxSettings").addEventListener("click", () => {
-    alert("사용자 설정은 준비 중이에요.");
-  });
-  document.getElementById("nxSignOut").addEventListener("click", async () => {
-    await client.auth.signOut();
-  });
-
-  client.auth.onAuthStateChange((_event, session) => {
-    if (session?.user) {
-      const label = session.user.user_metadata?.full_name || session.user.email || "NEXCHAT 사용자";
-      profileName.textContent = label;
-      profileAvatar.textContent = label.slice(0,1).toUpperCase();
-    }
-    showUser(session?.user || null);
-  });
-  client.auth.getSession().then(({ data, error }) => {
-    if (error) status.textContent = "로그인 상태 확인 오류: " + error.message;
-    showUser(data?.session?.user || null);
-  });
-})();
-</script>
-
-</body>
-</html>
+</body></html>
