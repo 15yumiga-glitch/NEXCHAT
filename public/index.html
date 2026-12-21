@@ -22,6 +22,71 @@
 #mobileMenu{display:none}
 @media(max-width:1000px){#workspace{grid-template-columns:64px 220px minmax(0,1fr)}#members{display:none}}
 @media(max-width:680px){#workspace{grid-template-columns:56px minmax(0,1fr)}#rail{padding:9px 0}.rail-btn,.server-icon{width:40px;height:40px}.rail-sep{width:25px}#channels{display:none}#channels.mobile-open{display:flex;position:fixed;z-index:4;left:56px;top:0;bottom:0;width:min(270px,calc(100vw - 56px));box-shadow:12px 0 35px #0008}#mobileMenu{display:inline-block}.top{height:52px;padding:0 11px}.top-sub{display:none}.messages{padding:16px 12px}.composer-wrap{padding:8px 10px 14px}.composer{gap:4px}.composer input{font-size:13px;padding:9px 4px}.composer button{padding:9px}.welcome-inner h1{font-size:21px}.welcome-inner p{font-size:13px}}
+
+/* Discord-inspired visual refinement */
+:root{--bg:#313338;--panel:#2b2d31;--deep:#1e1f22;--line:#25262a;--muted:#949ba4;--white:#f2f3f5;--accent:#5865f2}
+body{background:var(--bg);letter-spacing:.05px}
+#workspace{grid-template-columns:72px 240px minmax(0,1fr) 240px}
+#rail{background:var(--deep);padding-top:12px;gap:9px}
+.rail-brand{box-shadow:0 2px 8px #0003;font-size:19px}
+.server-icon{font-size:15px;box-shadow:0 2px 5px #0002;transition:border-radius .18s,background .18s}
+.server-icon.active:before{content:"";position:absolute;left:0;width:4px;height:30px;background:#fff;border-radius:0 5px 5px 0}
+.server-icon{position:relative}
+#channels{background:var(--panel)}
+.server-head{height:49px;padding:0 16px;border-bottom:1px solid #202126;font-size:15px;letter-spacing:-.2px}
+.server-head button{font-size:19px;transition:color .15s}
+.server-head button:hover{color:#fff}
+.channel-scroll{padding:16px 8px}
+.category{padding:9px 8px 7px;font-size:10px;letter-spacing:.65px;color:#949ba4}
+.category button{opacity:0;transition:opacity .15s}
+.category:hover button{opacity:1}
+.channel{height:34px;padding:0 9px;margin:1px 0;font-size:14px;font-weight:500;transition:background .12s,color .12s}
+.channel .hash{font-size:20px;font-weight:400;color:#80858f}
+.channel.active{background:#404249;color:#fff}
+.channel.active .hash{color:#dbdee1}
+.userbar{background:#232428;height:58px;padding:8px 10px}
+.user-avatar,.member-dot{box-shadow:0 1px 3px #0003}
+.user-info span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.icon-btn{font-size:16px;transition:background .12s}
+#main{background:#313338}
+.top{height:49px;padding:0 18px;background:#313338;border-bottom:1px solid #292a2f}
+.top-title{font-size:14px}
+.top-sub{font-size:12px}
+.top-action{width:30px;height:30px;border-radius:5px;display:grid;place-items:center}
+.top-action:hover{background:#404249}
+#welcome{background:#313338}
+.welcome-inner{max-width:500px}
+.welcome-mark{background:#404249;border:1px solid #4a4c53;box-shadow:0 8px 25px #0002}
+.welcome-inner h1{font-size:24px;letter-spacing:-.5px}
+.welcome-inner p{max-width:430px}
+.primary,.secondary{transition:background .15s,transform .15s}
+.primary:active,.secondary:active{transform:translateY(1px)}
+#chat{background:#313338}
+.messages{padding:22px 24px 14px;gap:17px}
+.msg{align-items:flex-start}
+.msg-avatar{width:40px;height:40px;border:2px solid #313338;box-shadow:0 1px 3px #0002}
+.msg-body{padding-top:1px}
+.msg-meta{gap:9px}
+.msg-name{font-size:14px}
+.msg-text{font-size:14px;color:#dbdee1}
+.composer-wrap{padding:10px 22px 24px}
+.composer{background:#383a40;min-height:46px;padding:4px 8px 4px 10px;box-shadow:0 1px 2px #0002}
+.composer:focus-within{box-shadow:0 0 0 1px #5865f2}
+.composer input::placeholder{color:#8e929b}
+.composer button[type=submit]{min-width:64px}
+#members{background:#2b2d31;border-left:1px solid #25262a;padding:20px 12px}
+.members-title{margin:3px 8px 12px;font-size:11px;letter-spacing:.6px}
+.member{min-height:42px;padding:6px 8px;font-size:13px;color:#b5bac1;transition:background .12s}
+.member-dot{width:30px;height:30px}
+.empty-note{color:#8e929b}
+#modalWrap{backdrop-filter:blur(3px)}
+.modal{border:1px solid #41434b;box-shadow:0 18px 60px #0009}
+.modal h2{letter-spacing:-.3px}
+.modal input{background:#1e1f22;border:1px solid #1e1f22;transition:border .12s}
+.modal input:focus{border-color:#5865f2;outline:0}
+@media(max-width:1000px){#workspace{grid-template-columns:64px 220px minmax(0,1fr)}}
+@media(max-width:680px){#workspace{grid-template-columns:56px minmax(0,1fr)}.top{padding:0 12px}.messages{padding:15px 12px 10px}.composer-wrap{padding:8px 10px 14px}}
+
 </style>
 </head>
 <body>
