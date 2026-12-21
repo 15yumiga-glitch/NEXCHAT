@@ -533,7 +533,10 @@ async function syncCallPeers(){
  for(const [key,items] of Object.entries(state)){
   const peer=items?.[0];if(!peer||key===myCallKey||!peer.userId||peer.userId===currentUser.id)continue;
   addCallTile("remote-"+key.replace(/[^a-z0-9]/gi,""),peer.name||"참가자",null);
-  if(myCallKey.localeCompare(key)<0&&!callPeers.has(key))getCallPeer(key,peer);
+  if(!callPeers.has(key)){
+   getCallPeer(key,peer);
+   if(screenCallStream&&myCallKey.localeCompare(key)>0)sendCallSignal(key,{renegotiate:true});
+  }
  }
 }
 function getCallPeer(key,peer){
@@ -566,7 +569,7 @@ async function sendCallSignal(toKey,data){
 }
 async function createCallOffer(key,peer){
  const entry=getCallPeer(key,peer);
- try{const offer=await entry.pc.createOffer();await entry.pc.setLocalDescription(offer);await sendCallSignal(key,{description:entry.pc.localDescription});}
+ try{if(entry.pc.signalingState!=="stable")return;const offer=await entry.pc.createOffer();if(entry.pc.signalingState!=="stable")return;await entry.pc.setLocalDescription(offer);await sendCallSignal(key,{description:entry.pc.localDescription});}
  catch(e){setCallStatus("통화 연결 협상에 실패했어요: "+(e.message||e));}
 }
 async function handleCallSignal(payload){
@@ -591,10 +594,10 @@ async function shareCallScreen(){
  try{
   screenCallStream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:15,max:30}},audio:false});
   const track=screenCallStream.getVideoTracks()[0];if(!track)throw new Error("화면 영상 트랙을 가져오지 못했어요.");
-  for(const {pc} of callPeers){
+  for(const [key,{pc}] of callPeers){
    const sender=pc.getSenders().find(s=>s.track?.kind==="video");
    if(sender)await sender.replaceTrack(track);
-   else{pc.addTrack(track,screenCallStream);if(myCallKey.localeCompare([...callPeers.entries()].find(([,v])=>v.pc===pc)?.[0]||"")>0){const key=[...callPeers.entries()].find(([,v])=>v.pc===pc)?.[0];if(key)await sendCallSignal(key,{renegotiate:true});}}
+   else{pc.addTrack(track,screenCallStream);if(myCallKey.localeCompare(key)>0)await sendCallSignal(key,{renegotiate:true});}
   }
   addCallTile("local-screen","내 화면 공유",screenCallStream,true);
   track.onended=()=>restoreCallCamera();
