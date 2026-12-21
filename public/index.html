@@ -31,9 +31,9 @@
 #chat{display:none;flex:1;min-height:0;flex-direction:column}.messages{flex:1;overflow:auto;padding:22px 24px 12px;display:flex;flex-direction:column;gap:16px}.msg{display:flex;gap:12px}.msg-avatar{width:40px;height:40px;border-radius:50%;background:#5865f2;display:grid;place-items:center;font-weight:700;flex:none}.msg-body{min-width:0}.msg-meta{display:flex;align-items:baseline;gap:8px;margin-bottom:4px}.msg-name{font-weight:700;font-size:14px;color:#f2f3f5}.msg-time{font-size:11px;color:#949ba4}.msg-text{font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.system-msg{align-self:center;color:#949ba4;font-size:12px;padding:5px 10px}.composer-wrap{padding:12px 22px 22px}.composer{display:flex;align-items:center;gap:8px;background:#383a40;border-radius:8px;padding:6px 8px}.composer input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:#fff;padding:10px;font-size:14px}.composer button{background:#5865f2;border-radius:6px;padding:9px 13px;font-weight:700}.attach{background:transparent!important;color:#b5bac1;font-size:20px!important;padding:5px 9px!important}
 #members{background:#2b2d31;border-left:1px solid #26272c;padding:18px 10px;overflow:auto}.members-title{font-size:11px;font-weight:800;color:#949ba4;letter-spacing:.5px;margin:4px 8px 13px}.member{display:flex;align-items:center;gap:9px;padding:7px;border-radius:5px;font-size:12px;color:#dbdee1}.member:hover{background:#35373c}.member-dot{width:29px;height:29px;border-radius:50%;display:grid;place-items:center;background:#5865f2;color:white;font-weight:700}
 #modalWrap{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;padding:18px;z-index:10}.modal{width:min(430px,100%);background:#313338;border-radius:8px;padding:24px;box-shadow:0 15px 50px #0008}.modal h2{margin:0 0 8px;color:#fff;font-size:20px}.modal p{margin:0 0 18px;color:#b5bac1;font-size:13px;line-height:1.5}.modal label{display:block;font-size:11px;font-weight:800;color:#b5bac1;margin:12px 0 7px}.modal input{width:100%;border:0;border-radius:4px;background:#1e1f22;color:#fff;padding:12px;outline:0}.modal input:focus{outline:1px solid #5865f2}.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}.modal-close{float:right;background:none;color:#b5bac1;font-size:22px}.modal-status{font-size:12px;color:#f0b232;min-height:18px;margin-top:10px}.invite-link{background:#1e1f22;border-radius:5px;padding:10px;font-size:12px;overflow-wrap:anywhere;color:#dbdee1;margin-top:10px}
-#mobileMenu{display:none}
+#mobileMenu{display:none}#mobileBackdrop{display:none}
 @media(max-width:1000px){#workspace{grid-template-columns:64px 220px minmax(0,1fr)}#members{display:none}}
-@media(max-width:680px){#workspace{grid-template-columns:56px minmax(0,1fr)}#rail{padding:9px 0}.rail-btn,.server-icon{width:40px;height:40px}.rail-sep{width:25px}#channels{display:none}#channels.mobile-open{display:flex;position:fixed;z-index:4;left:56px;top:0;bottom:0;width:min(270px,calc(100vw - 56px));box-shadow:12px 0 35px #0008}#mobileMenu{display:inline-block}.top{height:52px;padding:0 11px}.top-sub{display:none}.messages{padding:16px 12px}.composer-wrap{padding:8px 10px 14px}.composer{gap:4px}.composer input{font-size:13px;padding:9px 4px}.composer button{padding:9px}.welcome-inner h1{font-size:21px}.welcome-inner p{font-size:13px}}
+@media(max-width:680px){#workspace{grid-template-columns:56px minmax(0,1fr)}#rail{padding:9px 0;z-index:2}.rail-btn,.server-icon{width:40px;height:40px}.rail-sep{width:25px}#mobileBackdrop{display:block;position:fixed;inset:0;background:#0009;z-index:3;opacity:0;pointer-events:none;transition:opacity .18s}#mobileBackdrop.open{opacity:1;pointer-events:auto}#channels{display:flex;position:fixed;z-index:4;left:56px;top:0;bottom:0;width:min(290px,calc(100vw - 56px));box-shadow:12px 0 35px #0008;transform:translateX(calc(-100% - 56px));transition:transform .2s ease}#channels.mobile-open{transform:translateX(0)}#mobileMenu{display:inline-block}.top{height:52px;padding:0 11px}.top-sub{display:none}.messages{padding:16px 12px}.composer-wrap{padding:8px 10px 14px}.composer{gap:4px}.composer input{font-size:13px;padding:9px 4px}.composer button{padding:9px}.welcome-inner h1{font-size:21px}.welcome-inner p{font-size:13px}}
 
 /* Discord-inspired visual refinement */
 :root{--bg:#313338;--panel:#2b2d31;--deep:#1e1f22;--line:#25262a;--muted:#949ba4;--white:#f2f3f5;--accent:#5865f2}
@@ -110,12 +110,12 @@ body{background:var(--bg);letter-spacing:.05px}
 @media(max-width:680px){.emoji-quickbar{gap:5px;padding-bottom:7px}.emoji-quickbar button{width:32px;height:30px;font-size:18px}}
 
 
-.role-help{font-size:12px;color:#949ba4;line-height:1.55;margin:0 0 12px}.role-list{display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto}.role-item{display:flex;align-items:center;gap:9px;background:#2b2d31;border-radius:6px;padding:8px}.role-item strong{font-size:13px;flex:1}.role-color{width:12px;height:12px;border-radius:50%;display:inline-block;flex:none}.role-add{width:100%;margin-top:12px}.role-delete{color:#ed7777}.role-color-input{height:42px;padding:4px!important}.role-permissions-title{font-size:11px;font-weight:800;color:#b5bac1;margin:15px 0 8px}.role-permissions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.role-permissions label,.role-check-row{display:flex!important;align-items:center;gap:8px;background:#2b2d31;border-radius:5px;padding:9px;margin:0!important;font-size:12px!important;color:#dbdee1!important}.role-permissions input,.role-check-row input{width:auto!important;margin:0}.role-check-row{margin-bottom:7px!important}.member-main{display:flex;flex-direction:column;gap:4px;min-width:0}.member-name{overflow:hidden;text-overflow:ellipsis}.member-role-tags{display:flex;flex-wrap:wrap;gap:4px}.member-role-tag{font-size:9px;border:1px solid;border-radius:9px;padding:1px 5px}
+.channel-tools{display:flex;gap:6px;padding:2px 7px 10px}.channel-tools button{background:#383a40;color:#b5bac1;border-radius:4px;padding:6px 8px;font-size:11px}.channel-tools button:hover{background:#404249;color:#fff}.category-name{background:none;color:#949ba4;text-align:left;font-size:10px;font-weight:800;letter-spacing:.65px;padding:0}.channel{width:100%;text-align:left;background:transparent;border:0}.voice-empty{margin:auto;text-align:center;padding:30px 20px;color:#b5bac1}.voice-symbol{font-size:42px;color:#949ba4}.voice-empty h2{color:#f2f3f5;font-size:22px}.voice-empty p{font-size:13px;line-height:1.6}.role-help{font-size:12px;color:#949ba4;line-height:1.55;margin:0 0 12px}.role-list{display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto}.role-item{display:flex;align-items:center;gap:9px;background:#2b2d31;border-radius:6px;padding:8px}.role-item strong{font-size:13px;flex:1}.role-color{width:12px;height:12px;border-radius:50%;display:inline-block;flex:none}.role-add{width:100%;margin-top:12px}.role-delete{color:#ed7777}.role-color-input{height:42px;padding:4px!important}.role-permissions-title{font-size:11px;font-weight:800;color:#b5bac1;margin:15px 0 8px}.role-permissions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.role-permissions label,.role-check-row{display:flex!important;align-items:center;gap:8px;background:#2b2d31;border-radius:5px;padding:9px;margin:0!important;font-size:12px!important;color:#dbdee1!important}.role-permissions input,.role-check-row input{width:auto!important;margin:0}.role-check-row{margin-bottom:7px!important}.member-main{display:flex;flex-direction:column;gap:4px;min-width:0}.member-name{overflow:hidden;text-overflow:ellipsis}.member-role-tags{display:flex;flex-wrap:wrap;gap:4px}.member-role-tag{font-size:9px;border:1px solid;border-radius:9px;padding:1px 5px}
 </style>
 </head>
 <body>
 <section id="authGate"><div class="auth-card"><div class="logo">NX</div><div class="brand">NEXCHAT</div><h1>다시 연결되는 공간</h1><p>Google 계정으로 로그인하고 친구들과 대화하세요.</p><button class="google" id="googleLogin">Google로 계속하기</button><div class="gate-status" id="gateStatus">안전하게 Google 계정으로 시작할 수 있어요.</div></div></section>
-<div id="workspace">
+<div id="mobileBackdrop"></div><div id="workspace">
 <aside id="rail"><button class="rail-btn rail-brand" title="NEXCHAT">NX</button><div class="rail-sep"></div><div class="server-list" id="serverList"></div><button class="rail-btn" id="addServer" title="서버 추가">＋</button><button class="rail-btn" id="discover" title="서버 찾기">⌕</button><div class="rail-spacer"></div></aside>
 <aside id="channels"><div class="server-head"><span id="serverTitle">서버가 없습니다</span><button id="serverMenu">⌄</button></div><div class="channel-scroll"><div id="channelContent"><div class="empty-note">서버를 만들거나 초대 링크로 참가하면 채널이 여기에 표시됩니다.</div></div></div><div class="userbar"><div class="user-avatar" id="profileAvatar">N</div><div class="user-info"><span id="profileName">NEXCHAT 사용자</span><small>온라인</small></div><button class="icon-btn" id="settings" title="설정">⚙</button><button class="icon-btn" id="logout" title="로그아웃">↪</button></div></aside>
 <main id="main"><header class="top"><button class="top-action" id="mobileMenu" title="채널 목록">☰</button><span class="hash">#</span><span class="top-title" id="topTitle">시작하기</span><span class="top-sub" id="topSub">친구들과 함께하는 공간</span><span class="top-spacer"></span><button class="top-action" id="inviteButton" title="초대 링크">♧</button></header>
@@ -129,7 +129,7 @@ body{background:var(--bg);letter-spacing:.05px}
 (() => {
  const $=id=>document.getElementById(id);
  const supabase=window.supabase.createClient("https://cgjpyezbfvwwhazcewgt.supabase.co","sb_publishable_bWMpo_xraFaeAyIMIN-Qfw_BuwFZ7_H",{auth:{storage:window.sessionStorage,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
- let current=null,inviteUrl="",modalMode="create",userLabel="Guest",currentUser=null,currentChannel=null,pendingInviteHandled=false;
+ let current=null,inviteUrl="",modalMode="create",userLabel="Guest",currentUser=null,currentChannel=null,selectedChannelId=null,selectedChannelType="text",serverChannels=[],serverCategories=[],collapsedCategories=new Set(),pendingInviteHandled=false;
  let historyCursor=null,hasMoreHistory=false,isLoadingOlder=false,historyRoomId=null;
  const HISTORY_PAGE_SIZE=50;
  const servers=[];
@@ -163,31 +163,33 @@ supabase.auth.onAuthStateChange((_e,s)=>{if(s?.user){currentUser=s.user;paintPro
  $("addServer").onclick=()=>openModal("create");$("createWelcome").onclick=()=>openModal("create");$("joinWelcome").onclick=()=>openModal("join");$("serverMenu").onclick=()=>current?(isServerOwner()?openRoleSettings():showInvite()):openModal("create");
  $("modalSubmit").onclick=async()=>{
   if(modalMode==="roleCreate"||modalMode==="roleEdit"){await saveServerRole();return;}
+  if(modalMode==="categoryCreate"||modalMode==="channelCreate"){await saveChannelManagement();return;}
+  if(modalMode==="channelManager"){closeModal();return;}
   if(modalMode==="memberRoles"){await saveMemberRoles();return;}
   if(modalMode==="roles"){closeModal();return;}
   if(modalMode==="invite"){navigator.clipboard.writeText(inviteUrl).then(()=>$("modalStatus").textContent="초대 링크를 복사했어요.").catch(()=>$("modalStatus").textContent="링크를 길게 눌러 복사해 주세요.");return;}
   if(modalMode==="create"){const n=$("serverNameInput").value.trim();if(!n){$("modalStatus").textContent="서버 이름을 입력해 주세요.";return;}createServer(n);}
   else{const raw=$("inviteInput").value.trim();if(!raw){$("modalStatus").textContent="초대 링크나 코드를 입력해 주세요.";return;}let code=raw;try{const parsed=new URL(raw);code=parsed.searchParams.get("room")||raw;}catch{}code=String(code).trim().toLowerCase().replace(/[^a-f0-9]/g,"");if(!/^[a-f0-9]{18}$/.test(code)){$("modalStatus").textContent="올바른 NEXCHAT 초대 링크를 입력해 주세요.";return;}joinServer(code);}
 };
- async function createServer(label){if(!currentUser){$("modalStatus").textContent="먼저 로그인해 주세요.";return;}const {data,error}=await supabase.from("rooms").insert({name:label,owner_id:currentUser.id}).select("id,name,invite_code").single();if(error){$("modalStatus").textContent="서버 생성 실패: "+error.message;return;}const item={...data,role:"owner"};servers.push(item);renderServers();await selectServer(item);closeModal();}
+ async function createServer(label){if(!currentUser){$("modalStatus").textContent="먼저 로그인해 주세요.";return;}const {data,error}=await supabase.from("rooms").insert({name:label,owner_id:currentUser.id}).select("id,name,invite_code").single();if(error){$("modalStatus").textContent="서버 생성 실패: "+error.message;return;}const cat=await supabase.from("server_categories").insert({room_id:data.id,name:"텍스트 채널",position:0}).select("id").single();if(cat.error){$("modalStatus").textContent="서버는 만들어졌지만 카테고리 생성에 실패했어요: "+cat.error.message;return;}const ch=await supabase.from("server_channels").insert({room_id:data.id,category_id:cat.data.id,name:"general",type:"text",position:0}).select("id").single();if(ch.error){$("modalStatus").textContent="서버는 만들어졌지만 기본 채널 생성에 실패했어요: "+ch.error.message;return;}const item={...data,role:"owner"};servers.push(item);renderServers();await selectServer(item);closeModal();}
  async function joinServer(code){const {data:roomId,error}=await supabase.rpc("join_room_by_invite",{p_invite_code:code});if(error){$("modalStatus").textContent="참가 실패: "+error.message;return;}const {data,error:roomError}=await supabase.from("rooms").select("id,name,invite_code").eq("id",roomId).single();if(roomError){$("modalStatus").textContent="서버 정보를 불러오지 못했어요: "+roomError.message;return;}let item=servers.find(s=>s.id===room.id);if(!item){item={...room,role:"member"};servers.push(item);}else Object.assign(item,room);renderServers();await selectServer(item);closeModal();}
  function renderServers(){$("serverList").innerHTML="";servers.forEach(s=>{const b=document.createElement("button");b.className="server-icon"+(current?.id===s.id?" active":"");b.title=s.name;b.textContent=s.name.slice(0,2).toUpperCase();b.onclick=()=>selectServer(s);$("serverList").append(b);});}
  async function selectServer(s){
-  current=s;inviteUrl=location.origin+location.pathname+"?room="+s.invite_code;renderServers();
+  current=s;selectedChannelId=null;selectedChannelType="text";inviteUrl=location.origin+location.pathname+"?room="+s.invite_code;renderServers();
   $("serverTitle").textContent=s.name;
-  $("channelContent").innerHTML='<div class="category"><span>텍스트 채널</span><span>＋</span></div><div class="channel active"><span class="hash">#</span> general</div><div class="category" style="margin-top:15px"><span>음성 채널</span><span>＋</span></div><div class="channel" style="opacity:.55"><span>◖</span> 음성 채널 <small style="margin-left:auto;font-size:10px">준비 중</small></div>';
-  $("welcome").style.display="none";$("chat").style.display="flex";$("topTitle").textContent="general";$("topSub").textContent=s.name;$("messages").innerHTML="";$("channels").classList.remove("mobile-open");
+  $("welcome").style.display="none";$("chat").style.display="flex";$("topTitle").textContent="general";$("topSub").textContent=s.name;$("messages").innerHTML="";$("channels").classList.remove("mobile-open");$("mobileBackdrop").classList.remove("open");
   historyCursor=null;hasMoreHistory=false;isLoadingOlder=false;historyRoomId=s.id;
   if(currentChannel)await supabase.removeChannel(currentChannel);
   currentChannel=supabase.channel("nexchat-messages-"+s.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"room_id=eq."+s.id},async payload=>{
-    const m=payload.new;let displayName=m.sender_id===currentUser?.id?userLabel:"NEXCHAT 사용자";
+    const m=payload.new;if(m.channel_id!==selectedChannelId)return;let displayName=m.sender_id===currentUser?.id?userLabel:"NEXCHAT 사용자";
     if(m.sender_id!==currentUser?.id){const {data:p}=await supabase.from("profiles").select("display_name").eq("id",m.sender_id).maybeSingle();if(p?.display_name)displayName=p.display_name;}
     addMessage({id:m.id,name:displayName,text:m.content,time:m.created_at});
   }).subscribe();
-  await loadHistory(s.id);await loadMembers(s.id);
+  await loadServerChannels(s.id);await loadMembers(s.id);
 }
 async function loadHistory(roomId){
-  const {data,error}=await supabase.from("messages").select("id,sender_id,content,created_at").eq("room_id",roomId).is("deleted_at",null).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(HISTORY_PAGE_SIZE);
+  if(!selectedChannelId)return;
+  const {data,error}=await supabase.from("messages").select("id,sender_id,content,created_at").eq("room_id",roomId).eq("channel_id",selectedChannelId).is("deleted_at",null).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(HISTORY_PAGE_SIZE);
   if(error){addSystem("이전 대화를 불러오지 못했어요: "+error.message);return;}
   const rows=data||[];
   hasMoreHistory=rows.length===HISTORY_PAGE_SIZE;
@@ -198,10 +200,10 @@ async function loadHistory(roomId){
   scroll();
 }
 async function loadOlderMessages(){
-  if(!current||historyRoomId!==current.id||!historyCursor||!hasMoreHistory||isLoadingOlder)return;
+  if(selectedChannelType!=="text"||!selectedChannelId||!current||historyRoomId!==current.id||!historyCursor||!hasMoreHistory||isLoadingOlder)return;
   isLoadingOlder=true;
   const box=$("messages"),oldHeight=box.scrollHeight,oldTop=box.scrollTop,cursor=historyCursor;
-  const {data,error}=await supabase.from("messages").select("id,sender_id,content,created_at").eq("room_id",current.id).is("deleted_at",null).or("created_at.lt."+cursor.created_at+",and(created_at.eq."+cursor.created_at+",id.lt."+cursor.id+")").order("created_at",{ascending:false}).order("id",{ascending:false}).limit(HISTORY_PAGE_SIZE);
+  const {data,error}=await supabase.from("messages").select("id,sender_id,content,created_at").eq("room_id",current.id).eq("channel_id",selectedChannelId).is("deleted_at",null).or("created_at.lt."+cursor.created_at+",and(created_at.eq."+cursor.created_at+",id.lt."+cursor.id+")").order("created_at",{ascending:false}).order("id",{ascending:false}).limit(HISTORY_PAGE_SIZE);
   if(error){addSystem("오래된 대화를 불러오지 못했어요: "+error.message);isLoadingOlder=false;return;}
   const rows=data||[];
   hasMoreHistory=rows.length===HISTORY_PAGE_SIZE;
@@ -213,6 +215,85 @@ async function loadOlderMessages(){
   isLoadingOlder=false;
 }
 function isServerOwner(){return !!current&&current.role==="owner";}
+async function loadServerChannels(roomId){
+  const [cats,chs]=await Promise.all([
+    supabase.from("server_categories").select("id,name,position").eq("room_id",roomId).order("position"),
+    supabase.from("server_channels").select("id,name,type,category_id,position").eq("room_id",roomId).order("position")
+  ]);
+  if(cats.error||chs.error){addSystem("채널 목록을 불러오지 못했어요: "+(cats.error||chs.error).message);return;}
+  serverCategories=cats.data||[];serverChannels=chs.data||[];
+  if(!serverChannels.length){$("channelContent").innerHTML='<div class="empty-note">아직 채널이 없어요. 서버 관리자가 채널을 추가할 수 있어요.</div>';return;}
+  renderChannels();
+  const first=serverChannels.find(ch=>ch.type==="text")||serverChannels[0];
+  await selectChannel(first);
+}
+function renderChannels(){
+  const root=$("channelContent");root.innerHTML="";
+  if(isServerOwner()){
+    const tools=document.createElement("div");tools.className="channel-tools";
+    const addCat=document.createElement("button");addCat.type="button";addCat.textContent="＋ 카테고리";addCat.onclick=openCategoryModal;
+    const addCh=document.createElement("button");addCh.type="button";addCh.textContent="＋ 채널";addCh.onclick=()=>openChannelModal();
+    tools.append(addCat,addCh);root.append(tools);
+  }
+  serverCategories.forEach(cat=>{
+    const head=document.createElement("div");head.className="category";
+    const title=document.createElement("button");title.type="button";title.className="category-name";title.textContent=(collapsedCategories.has(cat.id)?"▸ ":"▾ ")+cat.name;title.onclick=()=>{collapsedCategories.has(cat.id)?collapsedCategories.delete(cat.id):collapsedCategories.add(cat.id);renderChannels();};
+    head.append(title);
+    if(isServerOwner()){const plus=document.createElement("button");plus.type="button";plus.textContent="＋";plus.title="이 카테고리에 채널 추가";plus.onclick=()=>openChannelModal(cat.id);head.append(plus);}
+    root.append(head);
+    if(!collapsedCategories.has(cat.id))serverChannels.filter(ch=>ch.category_id===cat.id).forEach(ch=>root.append(channelNode(ch)));
+  });
+  const uncategorized=serverChannels.filter(ch=>!ch.category_id);
+  if(uncategorized.length){const head=document.createElement("div");head.className="category";head.textContent="기타 채널";root.append(head);uncategorized.forEach(ch=>root.append(channelNode(ch)));}
+}
+function channelNode(ch){
+  const b=document.createElement("button");b.type="button";b.className="channel"+(selectedChannelId===ch.id?" active":"");
+  const ico=document.createElement("span");ico.className="hash";ico.textContent=ch.type==="voice"?"◖":"#";
+  const label=document.createElement("span");label.textContent=ch.name;b.append(ico,label);b.onclick=()=>selectChannel(ch);return b;
+}
+async function selectChannel(ch){
+  selectedChannelId=ch.id;selectedChannelType=ch.type;renderChannels();
+  $("channels").classList.remove("mobile-open");$("mobileBackdrop").classList.remove("open");
+  $("topTitle").textContent=(ch.type==="voice"?"◖ ":"# ")+ch.name;$("topSub").textContent=current?.name||"";
+  $("messageInput").placeholder=ch.type==="text"?"#"+ch.name+"에 메시지 보내기":"음성 채널";
+  $("chat").style.display="flex";$("messages").innerHTML="";
+  historyCursor=null;hasMoreHistory=false;isLoadingOlder=false;historyRoomId=current.id;
+  if(ch.type==="voice"){
+    $("messages").innerHTML='<div class="voice-empty"><div class="voice-symbol">◖</div><h2>'+escapeHtml(ch.name)+'</h2><p>이 음성 채널은 서버에 저장되어 있어요. 실시간 음성 연결 기능은 아직 개발 중입니다.</p></div>';
+    $("chatForm").style.display="none";$("emojiQuickbar").style.display="none";return;
+  }
+  $("chatForm").style.display="flex";$("emojiQuickbar").style.display="flex";await loadHistory(current.id);
+}
+function escapeHtml(v){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function openCategoryModal(){
+  if(!isServerOwner())return;modalMode="categoryCreate";$("modalTitle").textContent="카테고리 만들기";$("modalDesc").textContent="채널을 정리할 카테고리 이름을 입력하세요.";
+  $("modalFields").innerHTML='<label for="categoryNameInput">카테고리 이름</label><input id="categoryNameInput" maxlength="40" placeholder="예: 일반">';
+  $("modalSubmit").textContent="만들기";$("modalStatus").textContent="";$("modalWrap").style.display="flex";
+}
+function openChannelModal(categoryId=null){
+  if(!isServerOwner())return;modalMode="channelCreate";$("modalTitle").textContent="채널 만들기";$("modalDesc").textContent="텍스트 또는 음성 채널을 만들 수 있어요.";
+  const options=serverCategories.map(c=>'<option value="'+c.id+'" '+(c.id===categoryId?'selected':'')+'>'+escapeHtml(c.name)+'</option>').join("");
+  $("modalFields").innerHTML='<label for="channelNameInput">채널 이름</label><input id="channelNameInput" maxlength="80" placeholder="예: 공지사항"><label for="channelTypeInput">채널 유형</label><select id="channelTypeInput"><option value="text">텍스트 채널</option><option value="voice">음성 채널</option></select><label for="channelCategoryInput">카테고리</label><select id="channelCategoryInput"><option value="">카테고리 없음</option>'+options+'</select>';
+  if(categoryId)$("channelCategoryInput").value=categoryId;
+  $("modalSubmit").textContent="채널 만들기";$("modalStatus").textContent="";$("modalWrap").style.display="flex";
+}
+async function saveChannelManagement(){
+  if(!isServerOwner())return;
+  if(modalMode==="categoryCreate"){
+    const name=$("categoryNameInput").value.trim();if(!name){$("modalStatus").textContent="카테고리 이름을 입력해 주세요.";return;}
+    const {error}=await supabase.from("server_categories").insert({room_id:current.id,name,position:serverCategories.length});
+    if(error){$("modalStatus").textContent="카테고리 생성 실패: "+error.message;return;}
+  }else if(modalMode==="channelCreate"){
+    const name=$("channelNameInput").value.trim(),type=$("channelTypeInput").value,category_id=$("channelCategoryInput").value||null;
+    if(!name){$("modalStatus").textContent="채널 이름을 입력해 주세요.";return;}
+    const {data,error}=await supabase.from("server_channels").insert({room_id:current.id,name,type,category_id,position:serverChannels.length}).select("id,name,type,category_id,position").single();
+    if(error){$("modalStatus").textContent="채널 생성 실패: "+error.message;return;}
+    await loadServerChannels(current.id);const created=serverChannels.find(x=>x.id===data.id);if(created)await selectChannel(created);closeModal();return;
+  }
+  await loadServerChannels(current.id);closeModal();
+}
+function openChannelManager(){if(!isServerOwner())return;modalMode="channelManager";$("modalTitle").textContent="서버 채널 관리";$("modalDesc").textContent="카테고리와 채널을 서버에 맞게 구성하세요."; $("modalFields").innerHTML='<div class="role-help">서버 소유자는 카테고리와 텍스트·음성 채널을 추가할 수 있습니다.</div><button type="button" class="secondary role-add" id="managerAddCategory">＋ 카테고리 만들기</button><button type="button" class="secondary role-add" id="managerAddChannel">＋ 채널 만들기</button>'; $("modalSubmit").textContent="완료";$("modalStatus").textContent="";$("modalWrap").style.display="flex";$("managerAddCategory").onclick=openCategoryModal;$("managerAddChannel").onclick=()=>openChannelModal();}
+
 async function openRoleSettings(){
   if(!current||!isServerOwner())return;
   modalMode="roles";$("modalTitle").textContent="서버 역할 관리";$("modalDesc").textContent="이 서버에서 사용할 역할을 만들고 관리하세요.";
@@ -324,12 +405,13 @@ async function loadMembers(roomId){
 }
 function showInvite(){if(!current)return;inviteUrl=inviteUrl||location.origin+location.pathname+"?room="+current.invite_code;$("modalTitle").textContent="친구 초대하기";$("modalDesc").textContent="이 링크를 친구에게 보내면 서버에 참가할 수 있어요."; $("modalFields").innerHTML='<div class="invite-link" id="inviteValue"></div><img id="inviteQr" alt="초대 QR 코드" style="display:block;width:190px;height:190px;object-fit:contain;background:#fff;padding:8px;border-radius:8px;margin:14px auto 0">';$("inviteValue").textContent=inviteUrl;$("inviteQr").src="/api/qr?text="+encodeURIComponent(inviteUrl);$("modalStatus").textContent="";$("modalSubmit").textContent="링크 복사";modalMode="invite";$("modalWrap").style.display="flex";}
  $("inviteButton").onclick=showInvite;
- $("mobileMenu").onclick=()=>$("channels").classList.toggle("mobile-open");
+ $("serverTitle").addEventListener("click",()=>{if(current&&isServerOwner())openChannelManager();});
+ $("mobileMenu").onclick=()=>{const open=$("channels").classList.toggle("mobile-open");$("mobileBackdrop").classList.toggle("open",open);};$("mobileBackdrop").onclick=()=>{$("channels").classList.remove("mobile-open");$("mobileBackdrop").classList.remove("open");};
  function addSystem(t){const e=document.createElement("div");e.className="system-msg";e.textContent=t;$("messages").append(e);scroll();}
  function addMessage(m,prepend=false,shouldScroll=true){if(m.id&&document.getElementById("message-"+m.id))return;const wrap=document.createElement("div");wrap.className="msg";if(m.id)wrap.id="message-"+m.id;const av=document.createElement("div");av.className="msg-avatar";av.textContent=(m.name||"?").slice(0,1).toUpperCase();const body=document.createElement("div");body.className="msg-body";const meta=document.createElement("div");meta.className="msg-meta";const n=document.createElement("span");n.className="msg-name";n.textContent=m.name;const tm=document.createElement("span");tm.className="msg-time";tm.textContent=new Date(m.time).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});const t=document.createElement("div");t.className="msg-text";t.textContent=m.text;meta.append(n,tm);body.append(meta,t);wrap.append(av,body);if(prepend)$("messages").prepend(wrap);else $("messages").append(wrap);if(shouldScroll)scroll();}
  function scroll(){$("messages").scrollTop=$("messages").scrollHeight;}
 
- $("messages").addEventListener("scroll",()=>{if($("messages").scrollTop<90)loadOlderMessages();});
+ $("messages").addEventListener("scroll",()=>{if(selectedChannelType==="text"&&$("messages").scrollTop<90)loadOlderMessages();});
  $("emojiQuickbar").addEventListener("click",e=>{
   const button=e.target.closest("button[data-emoji]");
   if(!button)return;
@@ -342,7 +424,7 @@ function showInvite(){if(!current)return;inviteUrl=inviteUrl||location.origin+lo
   input.focus();
   input.setSelectionRange(caret,caret);
  });
- $("chatForm").onsubmit=async e=>{e.preventDefault();const text=$("messageInput").value.trim();if(!text||!current||!currentUser)return;if(text.length>500){toast("메시지는 500자까지 보낼 수 있어요.");return;}const input=$("messageInput");input.disabled=true;const {data,error}=await supabase.from("messages").insert({room_id:current.id,sender_id:currentUser.id,content:text}).select("id,sender_id,content,created_at").single();input.disabled=false;if(error){toast("메시지 저장 실패: "+error.message);return;}addMessage({id:data.id,name:userLabel,text:data.content,time:data.created_at});input.value="";input.focus();};
+ $("chatForm").onsubmit=async e=>{e.preventDefault();const text=$("messageInput").value.trim();if(!text||!current||!currentUser||selectedChannelType!=="text"||!selectedChannelId)return;if(text.length>500){toast("메시지는 500자까지 보낼 수 있어요.");return;}const input=$("messageInput");input.disabled=true;const {data,error}=await supabase.from("messages").insert({room_id:current.id,channel_id:selectedChannelId,sender_id:currentUser.id,content:text}).select("id,sender_id,content,created_at").single();input.disabled=false;if(error){toast("메시지 저장 실패: "+error.message);return;}addMessage({id:data.id,name:userLabel,text:data.content,time:data.created_at});input.value="";input.focus();};
  $("attach").onclick=()=>toast("파일 공유 기능은 아직 연결 중이에요.");
 
 
