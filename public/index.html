@@ -305,7 +305,7 @@ async function loadMembers(roomId){
     supabase.from("server_roles").select("id,name,color").eq("room_id",roomId).order("position")
   ]);
   (roles||[]).forEach(r=>roleNames[r.id]=r);
-  const byUser={};(assignments||[]).forEach(a=>{(byUser[a.user_id]||(byUser[a.user_id]=[])).push(roleNames[a.role_id]).filter(Boolean);});
+  const byUser={};(assignments||[]).forEach(a=>{if(roleNames[a.role_id])(byUser[a.user_id]||(byUser[a.user_id]=[])).push(roleNames[a.role_id]);});
   $("memberCount").textContent="멤버 — "+ids.length;$("memberList").innerHTML="";
   (data||[]).forEach(m=>{
     const name=names[m.user_id]||(m.user_id===currentUser?.id?userLabel:"사용자");
