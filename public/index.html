@@ -503,6 +503,8 @@ async function startVoiceSession(mode){
 async function syncCallPeers(){
  if(!callChannel)return;
  const state=callChannel.presenceState();
+ const activeKeys=new Set(Object.keys(state).filter(key=>key!==myCallKey));
+ for(const [key,entry] of callPeers){if(!activeKeys.has(key)){entry.pc.close();callPeers.delete(key);const tile=$("call-tile-remote-"+key.replace(/[^a-z0-9]/gi,""));if(tile)tile.remove();}}
  for(const [key,items] of Object.entries(state)){
   const peer=items?.[0];if(!peer||key===myCallKey||!peer.userId||peer.userId===currentUser.id)continue;
   addCallTile("remote-"+key.replace(/[^a-z0-9]/gi,""),peer.name||"참가자",null);
@@ -562,6 +564,7 @@ async function stopVoiceSession(showStatus=true){
  updateCallControls(false);if(showStatus)setCallStatus("통화에서 나왔어요.");
 }
 async function loadForumPosts(channelId){
+ $("chatForm").style.display="none";$("emojiQuickbar").style.display="none";
  const {data,error}=await supabase.from("server_forum_posts").select("id,title,content,author_id,is_pinned,created_at").eq("channel_id",channelId).order("is_pinned",{ascending:false}).order("created_at",{ascending:false});
  if(error){$("messages").textContent="포럼을 불러오지 못했어요: "+error.message;return;}
  $("messages").innerHTML="";
