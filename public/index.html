@@ -104,6 +104,16 @@ body{background:var(--bg);letter-spacing:.05px}
 .platform-status{min-height:20px;margin-top:20px;color:#9299a8;font-size:12px}
 @media(max-width:620px){.platform-grid{grid-template-columns:1fr;gap:11px}.platform-card{min-height:112px;display:grid;grid-template-columns:58px 1fr;grid-template-rows:auto auto;justify-items:start;text-align:left;padding:16px 18px;column-gap:15px}.platform-icon{width:54px;height:54px;grid-row:1/3;border-radius:15px}.platform-card strong{align-self:end}.platform-card small{align-self:start}.platform-subtitle{margin-bottom:22px}}
 
+
+/* Quick emoji row above the message composer */
+.emoji-quickbar{display:flex;align-items:center;gap:6px;padding:0 2px 9px;overflow-x:auto;scrollbar-width:none}
+.emoji-quickbar::-webkit-scrollbar{display:none}
+.emoji-quickbar button{flex:none;width:34px;height:32px;border-radius:8px;background:#383a40;color:#fff;font-size:19px;transition:background .12s,transform .12s}
+.emoji-quickbar button:hover{background:#4a4d56;transform:translateY(-2px)}
+.emoji-quickbar button:active{transform:scale(.94)}
+.emoji-quickbar .emoji-hint{font-size:11px;color:#8e929b;margin-left:4px;white-space:nowrap}
+@media(max-width:680px){.emoji-quickbar{gap:5px;padding-bottom:7px}.emoji-quickbar button{width:32px;height:30px;font-size:18px}}
+
 </style>
 </head>
 <body>
@@ -114,7 +124,7 @@ body{background:var(--bg);letter-spacing:.05px}
 <aside id="channels"><div class="server-head"><span id="serverTitle">서버가 없습니다</span><button id="serverMenu">⌄</button></div><div class="channel-scroll"><div id="channelContent"><div class="empty-note">서버를 만들거나 초대 링크로 참가하면 채널이 여기에 표시됩니다.</div></div></div><div class="userbar"><div class="user-avatar" id="profileAvatar">N</div><div class="user-info"><span id="profileName">NEXCHAT 사용자</span><small>온라인</small></div><button class="icon-btn" id="settings" title="설정">⚙</button><button class="icon-btn" id="logout" title="로그아웃">↪</button></div></aside>
 <main id="main"><header class="top"><button class="top-action" id="mobileMenu" title="채널 목록">☰</button><span class="hash">#</span><span class="top-title" id="topTitle">시작하기</span><span class="top-sub" id="topSub">친구들과 함께하는 공간</span><span class="top-spacer"></span><button class="top-action" id="inviteButton" title="초대 링크">♧</button></header>
 <section id="welcome"><div class="welcome-inner"><div class="welcome-mark">✦</div><h1>대화할 서버를 선택하세요</h1><p>왼쪽의 ＋ 버튼으로 서버를 만들거나 친구에게 받은 초대 링크로 참가할 수 있어요. 서버가 아직 없다면 여기서 시작하면 됩니다.</p><div class="welcome-actions"><button class="primary" id="createWelcome">＋ 서버 만들기</button><button class="secondary" id="joinWelcome">초대 링크로 참가</button></div></div></section>
-<section id="chat"><div class="messages" id="messages"></div><div class="composer-wrap"><form class="composer" id="chatForm"><input id="messageInput" maxlength="500" autocomplete="off" placeholder="#general에 메시지 보내기"><input id="fileInput" type="file" hidden><button type="button" class="attach" id="attach">＋</button><button type="submit">보내기</button></form></div></section></main>
+<section id="chat"><div class="messages" id="messages"></div><div class="composer-wrap"><div class="emoji-quickbar" id="emojiQuickbar" aria-label="빠른 이모지"><button type="button" data-emoji="😂" aria-label="웃음">😂</button><button type="button" data-emoji="❤️" aria-label="하트">❤️</button><button type="button" data-emoji="🔥" aria-label="불꽃">🔥</button><button type="button" data-emoji="👍" aria-label="좋아요">👍</button><button type="button" data-emoji="😎" aria-label="멋져요">😎</button><button type="button" data-emoji="🎉" aria-label="축하">🎉</button><button type="button" data-emoji="😭" aria-label="울음">😭</button><button type="button" data-emoji="🥰" aria-label="사랑스러움">🥰</button><span class="emoji-hint">눌러서 메시지에 추가</span></div><form class="composer" id="chatForm"><input id="messageInput" maxlength="500" autocomplete="off" placeholder="#general에 메시지 보내기"><input id="fileInput" type="file" hidden><button type="button" class="attach" id="attach">＋</button><button type="submit">보내기</button></form></div></section></main>
 <aside id="members"><div class="members-title" id="memberCount">멤버 — 0</div><div id="memberList"><div class="empty-note">서버에 참가하면 멤버가 표시됩니다.</div></div></aside>
 </div>
 <div id="modalWrap"><div class="modal"><button class="modal-close" id="modalClose">×</button><h2 id="modalTitle">서버 만들기</h2><p id="modalDesc">친구들과 함께할 서버 이름을 정하세요.</p><div id="modalFields"><label for="serverNameInput">서버 이름</label><input id="serverNameInput" maxlength="40" placeholder="예: 우리들의 공간"></div><div id="modalStatus" class="modal-status"></div><div class="modal-actions"><button class="secondary" id="modalCancel">취소</button><button class="primary" id="modalSubmit">서버 만들기</button></div></div></div>
@@ -196,6 +206,19 @@ function showInvite(){if(!current)return;inviteUrl=inviteUrl||location.origin+lo
  function addSystem(t){const e=document.createElement("div");e.className="system-msg";e.textContent=t;$("messages").append(e);scroll();}
  function addMessage(m){if(m.id&&document.getElementById("message-"+m.id))return;const wrap=document.createElement("div");wrap.className="msg";if(m.id)wrap.id="message-"+m.id;const av=document.createElement("div");av.className="msg-avatar";av.textContent=(m.name||"?").slice(0,1).toUpperCase();const body=document.createElement("div");body.className="msg-body";const meta=document.createElement("div");meta.className="msg-meta";const n=document.createElement("span");n.className="msg-name";n.textContent=m.name;const tm=document.createElement("span");tm.className="msg-time";tm.textContent=new Date(m.time).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});const t=document.createElement("div");t.className="msg-text";t.textContent=m.text;meta.append(n,tm);body.append(meta,t);wrap.append(av,body);$("messages").append(wrap);scroll();}
  function scroll(){$("messages").scrollTop=$("messages").scrollHeight;}
+
+ $("emojiQuickbar").addEventListener("click",e=>{
+  const button=e.target.closest("button[data-emoji]");
+  if(!button)return;
+  const input=$("messageInput");
+  const emoji=button.dataset.emoji;
+  const start=input.selectionStart??input.value.length;
+  const end=input.selectionEnd??input.value.length;
+  input.value=input.value.slice(0,start)+emoji+input.value.slice(end);
+  const caret=start+emoji.length;
+  input.focus();
+  input.setSelectionRange(caret,caret);
+ });
  $("chatForm").onsubmit=async e=>{e.preventDefault();const text=$("messageInput").value.trim();if(!text||!current||!currentUser)return;if(text.length>500){toast("메시지는 500자까지 보낼 수 있어요.");return;}const input=$("messageInput");input.disabled=true;const {data,error}=await supabase.from("messages").insert({room_id:current.id,sender_id:currentUser.id,content:text}).select("id,sender_id,content,created_at").single();input.disabled=false;if(error){toast("메시지 저장 실패: "+error.message);return;}addMessage({id:data.id,name:userLabel,text:data.content,time:data.created_at});input.value="";input.focus();};
  $("attach").onclick=()=>toast("파일 공유 기능은 아직 연결 중이에요.");
 
