@@ -100,7 +100,7 @@
 <div class="modal-backdrop" id="modalBackdrop"><div class="modal"><button class="close" id="closeModal">×</button><h2 id="modalTitle">초대하기</h2><p id="modalText">QR 코드를 친구에게 보여주세요.</p><canvas id="qr" width="210" height="210"></canvas><div class="invite-url" id="inviteUrl"></div><div class="actions"><button class="btn" id="copyInvite">초대 링크 복사</button><button class="btn secondary" id="doneModal">닫기</button></div></div></div>
 <div class="toast" id="toast"></div>
 <script src="/socket.io/socket.io.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+<script src="/vendor/qrcode/qrcode.min.js"></script>
 <script>
 (() => {
   const socket = io();
@@ -161,8 +161,15 @@
     $("modalBackdrop").style.display = "flex"; $("modalTitle").textContent = "친구 초대하기";
     $("modalText").textContent = `방 코드 ${currentCode} · QR을 스캔하거나 링크를 공유하세요.`;
     $("inviteUrl").textContent = inviteLink;
-    if (window.QRCode) QRCode.toCanvas($("qr"), inviteLink, {width:210,margin:1,color:{dark:"#17181c",light:"#ffffff"}}, err => { if(err) toast("QR 생성에 실패했어요."); });
-    else $("qr").replaceWith(Object.assign(document.createElement("div"), {id:"qr",textContent:"QR 라이브러리를 불러오지 못했어요."}));
+    const canvas = $("qr");
+    canvas.style.display = "block";
+    if (!window.QRCode || typeof QRCode.toCanvas !== "function") {
+      toast("QR 생성 기능을 불러오지 못했어요. 페이지를 새로고침해 주세요.");
+      return;
+    }
+    QRCode.toCanvas(canvas, inviteLink, {width:210,margin:1,color:{dark:"#17181c",light:"#ffffff"}}, err => {
+      if (err) toast("QR 생성에 실패했어요. 초대 링크를 복사해 주세요.");
+    });
   }
   function askJoin() {
     const code = prompt("친구에게 받은 7자리 초대 코드를 입력하세요.");
