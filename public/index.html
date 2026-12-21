@@ -54,7 +54,8 @@
     .modal-backdrop{position:fixed;inset:0;background:#0009;display:none;align-items:center;justify-content:center;padding:18px;z-index:5}
     .modal{width:min(390px,100%);background:#2b2d31;border:1px solid #454750;border-radius:14px;padding:22px;text-align:center;box-shadow:0 20px 60px #0008}
     .modal h2{margin:0 0 8px;font-size:20px}.modal p{font-size:13px;color:#b5bac1;line-height:1.5}
-    #qr{width:230px;height:230px;object-fit:contain;background:#fff;padding:10px;border-radius:10px;margin:12px auto;display:block}\n    .file-btn{background:#404249;color:#dbdee1;border-radius:7px;padding:9px 12px;font-weight:700;white-space:nowrap}.file-btn:hover{background:#4b4d55}.file-note{font-size:10px;color:#949ba4;margin:5px 2px 0}.file-card{display:inline-flex;align-items:center;gap:8px;margin-top:7px;padding:9px 12px;border-radius:8px;background:#25262b;color:#c9cdfb;text-decoration:none;max-width:min(100%,520px);overflow-wrap:anywhere}
+    #qr{width:230px;height:230px;object-fit:contain;background:#fff;padding:10px;border-radius:10px;margin:12px auto;display:block}
+    .file-btn{background:#404249;color:#dbdee1;border-radius:7px;padding:9px 12px;font-weight:700;white-space:nowrap}.file-btn:hover{background:#4b4d55}.file-note{font-size:10px;color:#949ba4;margin:5px 2px 0}.file-card{display:inline-flex;align-items:center;gap:8px;margin-top:7px;padding:9px 12px;border-radius:8px;background:#25262b;color:#c9cdfb;text-decoration:none;max-width:min(100%,520px);overflow-wrap:anywhere}
     .invite-url{font-size:11px;color:#b5bac1;overflow-wrap:anywhere;background:#1e1f22;padding:10px;border-radius:7px}
     .close{float:right;background:transparent;color:#b5bac1;font-size:20px}
     .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#111;color:white;padding:11px 16px;border-radius:8px;font-size:13px;display:none;z-index:10}
@@ -100,7 +101,6 @@
 <div class="modal-backdrop" id="modalBackdrop"><div class="modal"><button class="close" id="closeModal">×</button><h2 id="modalTitle">초대하기</h2><p id="modalText">QR 코드를 친구에게 보여주세요.</p><img id="qr" alt="초대 QR 코드"><div class="invite-url" id="inviteUrl"></div><div class="actions"><button class="btn" id="copyInvite">초대 링크 복사</button><button class="btn secondary" id="doneModal">닫기</button></div></div></div>
 <div class="toast" id="toast"></div>
 <script src="/socket.io/socket.io.js"></script>
-<script src="/vendor/qrcode/qrcode.min.js"></script>
 <script>
 (() => {
   const socket = io();
@@ -173,15 +173,10 @@
     $("modalBackdrop").style.display = "flex"; $("modalTitle").textContent = "친구 초대하기";
     $("modalText").textContent = `방 코드 ${currentCode} · QR을 스캔하거나 링크를 공유하세요.`;
     $("inviteUrl").textContent = inviteLink;
-    const canvas = $("qr");
-    canvas.style.display = "block";
-    if (!window.QRCode || typeof QRCode.toCanvas !== "function") {
-      toast("QR 생성 기능을 불러오지 못했어요. 페이지를 새로고침해 주세요.");
-      return;
-    }
-    QRCode.toCanvas(canvas, inviteLink, {width:210,margin:1,color:{dark:"#17181c",light:"#ffffff"}}, err => {
-      if (err) toast("QR 생성에 실패했어요. 초대 링크를 복사해 주세요.");
-    });
+    const qr = $("qr");
+    qr.style.display = "block";
+    qr.onerror = () => toast("QR 코드를 불러오지 못했어요. 초대 링크를 복사해 주세요.");
+    qr.src = `/api/qr?text=${encodeURIComponent(inviteLink)}&v=${Date.now()}`;
   }
   function askJoin() {
     const code = prompt("친구에게 받은 7자리 초대 코드를 입력하세요.");
