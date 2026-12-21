@@ -180,35 +180,31 @@
     .portal-back{background:#202b46;color:#cbd6f3;border:1px solid #ffffff18;border-radius:8px;padding:8px 11px;font-size:11px;font-weight:700}
     @media(max-width:700px){.portal-shell{padding:90px 17px 28px}.portal-top{top:20px;left:18px}.portal-options{grid-template-columns:1fr;gap:11px}.portal-card{min-height:0;padding:17px}.portal-card-icon{margin-bottom:13px;width:42px;height:42px}.portal-card p{margin-bottom:13px}.portal-desc{margin-bottom:25px}.portal-title{letter-spacing:-1.4px}.portal-foot{margin-top:20px}}
 
+
+    /* NEXCHAT sign-in gate */
+    .auth-gate{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 20px;text-align:center;background:radial-gradient(ellipse at 50% 0%,#17213c 0%,#090d18 48%,#05070d 100%);color:#f4f6ff}
+    .gate-logo{width:64px;height:64px;border-radius:21px;display:grid;place-items:center;background:linear-gradient(145deg,#7c8cff,#5967f5 55%,#a78bfa);font-size:22px;font-weight:900;box-shadow:0 12px 35px #6475ff44;margin-bottom:17px}
+    .gate-brand{font-size:13px;font-weight:900;letter-spacing:3px;color:#aab7df;margin-bottom:42px}
+    .auth-gate h1{font-size:clamp(25px,5vw,34px);letter-spacing:-1px;margin:0 0 12px}
+    .auth-gate p{font-size:14px;color:#a4afca;margin:0 0 26px}
+    .gate-google{width:min(340px,100%);display:flex;align-items:center;justify-content:center;gap:12px;padding:15px 18px;border-radius:12px;background:#fff;color:#202124;font-weight:800;box-shadow:0 8px 25px #0004}
+    .gate-google:disabled{opacity:.65;cursor:wait}
+    .google-mark{font-size:21px;font-weight:900;color:#4285f4}
+    .gate-status{min-height:20px;margin-top:16px;color:#8795b8;font-size:12px;overflow-wrap:anywhere}
+
   </style>
 </head>
 <body>
 
-<div class="portal-shell" id="portalView">
-  <div class="portal-top"><div class="portal-logo">NX</div><div class="portal-brand">NEXCHAT</div><span class="portal-version">ONE ACCOUNT · ONE COMMUNITY</span></div>
-  <main class="portal-content">
-    <div class="portal-kicker">YOUR SPACE, EVERYWHERE</div>
-    <h1 class="portal-title">Connect with your<br><span>community.</span></h1>
-    <p class="portal-desc">하나의 NEXCHAT 계정으로 친구와 서버에 연결하세요.<br>사용할 기기를 선택해 시작할 수 있습니다.</p>
-    <section class="portal-options" aria-label="NEXCHAT 플랫폼 선택">
-      <article class="portal-card">
-        <div class="portal-card-icon">▣</div><h2>ANDROID APK</h2>
-        <p>안드로이드 스마트폰과 태블릿에서 사용하는 NEXCHAT 앱입니다.</p>
-        <button type="button" disabled title="APK 빌드 후 다운로드를 연결할 예정입니다">APK 준비 중</button>
-      </article>
-      <article class="portal-card">
-        <div class="portal-card-icon">▱</div><h2>WINDOWS EXE</h2>
-        <p>Windows PC에서 독립 실행하는 NEXCHAT 데스크톱 앱입니다.</p>
-        <button type="button" disabled title="Windows 앱 빌드 후 다운로드를 연결할 예정입니다">EXE 준비 중</button>
-      </article>
-      <article class="portal-card ready">
-        <div class="portal-card-icon">⌘</div><h2>WEB BROWSER</h2>
-        <p>설치 없이 브라우저에서 NEXCHAT을 바로 실행합니다.</p>
-        <button type="button" id="openWebClient">브라우저에서 실행하기　→</button>
-      </article>
-    </section>
-    <div class="portal-foot">NEXCHAT · 하나의 계정과 서버를 공유하는 통합 플랫폼<br>APK와 EXE는 실제 설치 파일이 준비되면 다운로드가 활성화됩니다.</div>
-  </main>
+<div class="auth-gate" id="authGate">
+  <div class="gate-logo">NX</div>
+  <div class="gate-brand">NEXCHAT</div>
+  <h1>회원가입하세요</h1>
+  <p>Google 계정으로 가입하거나 로그인하세요.</p>
+  <button class="gate-google" id="gateGoogleLogin" type="button">
+    <span class="google-mark">G</span> Google로 계속하기
+  </button>
+  <div class="gate-status" id="gateStatus">안전하게 Google 계정으로 시작할 수 있어요.</div>
 </div>
 
 <div class="app">
@@ -258,21 +254,6 @@
 </div>
 <div class="modal-backdrop" id="modalBackdrop"><div class="modal"><button class="close" id="closeModal">×</button><h2 id="modalTitle">초대하기</h2><p id="modalText">QR 코드를 친구에게 보여주세요.</p><img id="qr" alt="초대 QR 코드"><div class="invite-url" id="inviteUrl"></div><div class="actions"><button class="btn" id="copyInvite">초대 링크 복사</button><button class="btn secondary" id="doneModal">닫기</button></div></div></div>
 <div class="toast" id="toast"></div>
-
-<script>
-(() => {
-  const portal = document.getElementById("portalView");
-  const app = document.querySelector(".app");
-  document.getElementById("openWebClient").addEventListener("click", () => {
-    portal.style.display = "none";
-    app.style.display = "grid";
-  });
-  document.getElementById("backPortal").addEventListener("click", () => {
-    app.style.display = "none";
-    portal.style.display = "flex";
-  });
-})();
-</script>
 
 <script src="/socket.io/socket.io.js"></script>
 <script>
@@ -404,8 +385,15 @@
   const email = document.getElementById("authEmail");
   const avatar = document.getElementById("authAvatar");
 
+  const gate = document.getElementById("authGate");
+  const gateButton = document.getElementById("gateGoogleLogin");
+  const gateStatus = document.getElementById("gateStatus");
+  const app = document.querySelector(".app");
+
   function showUser(user) {
     if (user) {
+      gate.style.display = "none";
+      app.style.display = "grid";
       status.textContent = "Google 로그인 완료 · 이 브라우저에 로그인 상태가 저장됩니다.";
       userBox.hidden = false;
       email.textContent = user.user_metadata?.full_name || user.email || "Google 사용자";
@@ -413,21 +401,31 @@
       else { avatar.hidden = true; }
       loginButton.hidden = true;
     } else {
+      gate.style.display = "flex";
+      app.style.display = "none";
+      gateButton.disabled = false;
+      gateStatus.textContent = "안전하게 Google 계정으로 시작할 수 있어요.";
       status.textContent = "Google 계정으로 로그인하면 계정이 저장돼요.";
       userBox.hidden = true;
       loginButton.hidden = false;
     }
   }
 
-  loginButton.addEventListener("click", async () => {
-    loginButton.disabled = true;
-    status.textContent = "Google 로그인 화면으로 이동 중...";
+  async function startGoogleLogin(button, messageTarget) {
+    button.disabled = true;
+    messageTarget.textContent = "Google 로그인 화면으로 이동 중...";
     const { error } = await client.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: window.location.origin + window.location.pathname }
     });
-    if (error) { status.textContent = "로그인 오류: " + error.message; loginButton.disabled = false; }
-  });
+    if (error) {
+      messageTarget.textContent = "로그인 오류: " + error.message;
+      button.disabled = false;
+    }
+  }
+
+  gateButton.addEventListener("click", () => startGoogleLogin(gateButton, gateStatus));
+  loginButton.addEventListener("click", () => startGoogleLogin(loginButton, status));
 
   logoutButton.addEventListener("click", async () => {
     logoutButton.disabled = true;
