@@ -40,6 +40,14 @@
     .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:13px}
     .btn{padding:12px 14px;border-radius:8px;font-weight:700;background:#5865f2;color:#fff}
     .btn:hover{background:#4752c4}.btn.secondary{background:#404249;color:#f2f3f5}.btn.secondary:hover{background:#4b4d55}
+
+    .auth-box{margin:0 0 16px;padding:14px;background:#232428;border:1px solid #454750;border-radius:10px}
+    .auth-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#202124;border-radius:8px;padding:12px 14px;font-weight:700}
+    .auth-btn:hover{background:#e9eaee}
+    .auth-status{font-size:12px;color:#b5bac1;line-height:1.5;margin-top:9px;overflow-wrap:anywhere}
+    .auth-user{display:flex;align-items:center;gap:9px;margin-top:9px}
+    .auth-user img{width:30px;height:30px;border-radius:50%;object-fit:cover}
+    .auth-signout{background:#404249;color:#f2f3f5;border-radius:7px;padding:7px 10px;font-size:12px}
     .tiny{font-size:11px;color:#949ba4;line-height:1.6;margin:14px 2px 0}
     .chat-layout{display:none;flex:1;min-height:0}
     .chat-main{display:flex;flex-direction:column;min-width:0;flex:1}
@@ -84,6 +92,16 @@
         <div class="hero-icon">✦</div><h1>친구들과 연결해 봐.</h1>
         <p class="sub">방을 만들고 QR 코드나 초대 링크를 공유하면 친구들이 바로 참여할 수 있어요.</p>
         <div class="panel">
+          <div class="auth-box">
+            <button class="auth-btn" id="googleLoginBtn" type="button"><span style="font-size:18px;font-weight:800">G</span><span>Google로 계속하기</span></button>
+            <div class="auth-status" id="authStatus">Google 계정으로 로그인하면 계정이 저장돼요.</div>
+            <div class="auth-user" id="authUser" hidden>
+              <img id="authAvatar" alt="">
+              <span id="authEmail" style="font-size:12px;min-width:0;overflow-wrap:anywhere;flex:1"></span>
+              <button class="auth-signout" id="googleLogoutBtn" type="button">로그아웃</button>
+            </div>
+          </div>
+
           <label class="field-label" for="nickname">사용할 닉네임</label><input id="nickname" maxlength="20" placeholder="예: NexUser" autocomplete="nickname">
           <div class="actions"><button class="btn" id="createBtn">＋ 방 만들기</button><button class="btn secondary" id="joinBtn">초대 코드 입력</button></div>
           <p class="tiny">실명, 전화번호, 학교, 주소 등 개인정보는 닉네임이나 채팅에 입력하지 마세요.</p>
@@ -215,5 +233,60 @@
   if (invited) { $("nickname").value = ""; setTimeout(() => { if (confirm(`초대받은 방 ${invited}에 입장할까요?`)) joinRoom(invited); }, 250); }
 })();
 </script>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
+<script>
+(() => {
+  const client = window.supabase.createClient(
+    "https://cgjpyezbfvwwhazcewgt.supabase.co",
+    "sb_publishable_bWMpo_xraFaeAyIMIN-Qfw_BuwFZ7_H"
+  );
+  const loginButton = document.getElementById("googleLoginBtn");
+  const logoutButton = document.getElementById("googleLogoutBtn");
+  const status = document.getElementById("authStatus");
+  const userBox = document.getElementById("authUser");
+  const email = document.getElementById("authEmail");
+  const avatar = document.getElementById("authAvatar");
+
+  function showUser(user) {
+    if (user) {
+      status.textContent = "Google 로그인 완료 · 이 브라우저에 로그인 상태가 저장됩니다.";
+      userBox.hidden = false;
+      email.textContent = user.user_metadata?.full_name || user.email || "Google 사용자";
+      if (user.user_metadata?.avatar_url) { avatar.src = user.user_metadata.avatar_url; avatar.hidden = false; }
+      else { avatar.hidden = true; }
+      loginButton.hidden = true;
+    } else {
+      status.textContent = "Google 계정으로 로그인하면 계정이 저장돼요.";
+      userBox.hidden = true;
+      loginButton.hidden = false;
+    }
+  }
+
+  loginButton.addEventListener("click", async () => {
+    loginButton.disabled = true;
+    status.textContent = "Google 로그인 화면으로 이동 중...";
+    const { error } = await client.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: window.location.origin + window.location.pathname }
+    });
+    if (error) { status.textContent = "로그인 오류: " + error.message; loginButton.disabled = false; }
+  });
+
+  logoutButton.addEventListener("click", async () => {
+    logoutButton.disabled = true;
+    const { error } = await client.auth.signOut();
+    if (error) status.textContent = "로그아웃 오류: " + error.message;
+    logoutButton.disabled = false;
+  });
+
+  client.auth.onAuthStateChange((_event, session) => showUser(session?.user || null));
+  client.auth.getSession().then(({ data, error }) => {
+    if (error) status.textContent = "로그인 상태 확인 오류: " + error.message;
+    showUser(data?.session?.user || null);
+  });
+})();
+</script>
+
 </body>
 </html>
