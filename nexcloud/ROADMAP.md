@@ -27,6 +27,9 @@ billable resource while working through this roadmap.
 
 - [x] Design a private NEX DATA object bucket with user-folder RLS isolation.
 - [x] Build the dashboard file manager for upload, listing, short-lived download links, and deletion.
+- [x] Allow the pinned Supabase SDK and project API/WebSocket endpoints through a strict dashboard CSP.
+- [x] Synchronize drive access with NEXCHAT sign-in/sign-out events.
+- [x] Preserve operation errors and show actionable upload, permission, and network feedback.
 - [ ] Review and apply the private Storage bucket and RLS SQL after checking quota.
 - [ ] Verify the file manager using two separate test accounts to confirm cross-account isolation.
 - [ ] Map existing NEXCHAT chat and room data before changing schemas.
