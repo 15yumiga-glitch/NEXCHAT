@@ -173,7 +173,9 @@
       link.href = data.signedUrl;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
+      document.body.append(link);
       link.click();
+      link.remove();
     } catch (error) {
       showError(error);
     }
@@ -219,13 +221,5 @@
     if (file) uploadFile(file);
   });
   refreshButton.addEventListener("click", listFiles);
-  supabase?.auth.onAuthStateChange((_event, session) => {
-    if (session?.user) {
-      currentUser = session.user;
-      listFiles();
-    } else {
-      showSignedOut();
-    }
-  });
   initialize();
 })();
