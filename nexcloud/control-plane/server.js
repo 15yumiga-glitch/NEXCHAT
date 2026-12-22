@@ -8,7 +8,11 @@ const PORT = Number(process.env.PORT || 8787);
 const REGION = process.env.NEXCLOUD_REGION || "kr-seoul";
 const SERVICE_NAME = "NEXCLOUD";
 const STARTED_AT = new Date().toISOString();
-const DASHBOARD_PATH = path.join(__dirname, "public", "index.html");
+const PUBLIC_DIR = path.join(__dirname, "public");
+const ASSETS = {
+  "/app.js": { file: "app.js", type: "text/javascript; charset=utf-8" },
+  "/styles.css": { file: "styles.css", type: "text/css; charset=utf-8" }
+};
 
 function sendJson(res, status, body) {
   res.writeHead(status, {
@@ -54,23 +58,33 @@ function createServer(options = {}) {
   const region = options.region || REGION;
   const startedAt = options.startedAt || STARTED_AT;
   const env = options.env || process.env;
-  const inventory = () => serviceInventory(env);
 
   return http.createServer((req, res) => {
     const url = new URL(req.url || "/", "http://localhost");
 
     if (req.method === "GET" && url.pathname === "/") {
-      if (!fs.existsSync(DASHBOARD_PATH)) {
-        return sendJson(res, 503, { error: "DASHBOARD_NOT_BUILT" });
-      }
+      const file = path.join(PUBLIC_DIR, "index.html");
+      if (!fs.existsSync(file)) return sendJson(res, 503, { error: "DASHBOARD_NOT_BUILT" });
       res.writeHead(200, {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
         "x-content-type-options": "nosniff",
         "referrer-policy": "no-referrer",
-        "content-security-policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'"
+        "content-security-policy": "default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'"
       });
-      return fs.createReadStream(DASHBOARD_PATH).pipe(res);
+      return fs.createReadStream(file).pipe(res);
+    }
+
+    if (req.method === "GET" && Object.hasOwn(ASSETS, url.pathname)) {
+      const asset = ASSETS[url.pathname];
+      const file = path.join(PUBLIC_DIR, asset.file);
+      if (!fs.existsSync(file)) return sendJson(res, 404, { error: "ASSET_NOT_FOUND" });
+      res.writeHead(200, {
+        "content-type": asset.type,
+        "cache-control": "public, max-age=300",
+        "x-content-type-options": "nosniff"
+      });
+      return fs.createReadStream(file).pipe(res);
     }
 
     if (req.method === "GET" && url.pathname === "/health") {
@@ -110,7 +124,7 @@ function createServer(options = {}) {
           country: "KR",
           name: "South Korea"
         },
-        services: inventory(),
+        services: serviceInventory(env),
         checkedAt: new Date().toISOString()
       });
     }
