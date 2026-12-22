@@ -10,22 +10,25 @@ Korea (region identifier: `kr-seoul`).
 - **NEX DATA**: durable chat/file storage (to be implemented separately).
 - **NEX SECURITY**: authentication and short-lived service credentials.
 
-## What exists now
+## Control-plane starter
 
-The control-plane starter is in `control-plane/`:
+Located in `control-plane/`:
 
 - `GET /health` — process health.
-- `GET /v1/region` — reports the configured region and provisioning status.
+- `GET /v1/region` — region metadata and explicit service provisioning status.
+- Unknown routes return a JSON 404.
 
 Run locally:
 
 ```sh
 cd nexcloud/control-plane
+npm test
 npm start
 ```
 
 The default port is 8787. Set `PORT` and `NEXCLOUD_REGION` as environment
-variables when hosting.
+variables when hosting. The test suite uses Node's built-in test runner and
+does not require third-party packages.
 
 ## Honest deployment status
 
