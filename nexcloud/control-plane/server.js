@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const PORT = Number(process.env.PORT || 8787);
-const REGION = process.env.NEXCLOUD_REGION || "kr-seoul";
+const REGION = normalizeRegion(process.env.NEXCLOUD_REGION);
 const SERVICE_NAME = "NEXCLOUD";
 const STARTED_AT = new Date().toISOString();
 const PUBLIC_DIR = path.join(__dirname, "public");
@@ -14,7 +14,7 @@ const ASSETS = {
   "/styles.css": { file: "styles.css", type: "text/css; charset=utf-8" }
 };
 
-function sendJson(res, status, body) {
+function normalizeRegion(value) {\n  const candidate = String(value || "kr-seoul").trim().toLowerCase();\n  return /^kr-[a-z0-9-]{2,30}$/.test(candidate) ? candidate : "kr-seoul";\n}\n\nfunction sendJson(res, status, body) {
   res.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store",
@@ -55,7 +55,7 @@ function serviceInventory(env = process.env) {
 }
 
 function createServer(options = {}) {
-  const region = options.region || REGION;
+  const region = normalizeRegion(options.region || REGION);
   const startedAt = options.startedAt || STARTED_AT;
   const env = options.env || process.env;
 
@@ -159,4 +159,4 @@ if (require.main === module) {
   process.on("SIGINT", shutdown);
 }
 
-module.exports = { createServer, serviceInventory };
+module.exports = { createServer, serviceInventory, normalizeRegion };
