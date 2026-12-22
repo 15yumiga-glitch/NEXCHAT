@@ -110,7 +110,8 @@ test("dashboard serves HTML with a restrictive content security policy", async (
     assert.match(response.headers.get("content-type"), /text\/html/);
     assert.match(response.headers.get("content-security-policy"), /frame-ancestors 'none'/);
     assert.match(html, /NEXCLOUD Console/);
-    assert.match(html, /src="\/app.js"/);\n    assert.match(html, /href="\/styles.css"/);
+    assert.match(html, /src="\/app.js"/);
+    assert.match(html, /href="\/styles.css"/);
   });
 });
 
