@@ -37,7 +37,7 @@ test("standalone page provides independent sign-in, sign-up, and sign-out contro
 
 test("all client object paths are rooted in the authenticated user's UUID", () => {
   assert.match(script, /currentUser\.id\s*\+\s*"\//);
-  assert.match(script, /storage\.from\(BUCKET\)\.list\(currentUser\.id/);
+  assert.match(script, /storage\.from\(BUCKET\)\.list\(requestUser\.id/);
   assert.match(sql, /storage\.foldername\(name\)\)\[1\]\s*=\s*\(select auth\.uid\(\)\)::text/);
 });
 
