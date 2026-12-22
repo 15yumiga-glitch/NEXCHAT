@@ -69,10 +69,18 @@ test("configured dependencies are never reported as verified", () => {
     TURN_URLS: "turn:example.invalid:3478",
     TURN_SHARED_SECRET: "test-only",
     SUPABASE_URL: "https://example.supabase.co",
-    SUPABASE_SERVICE_ROLE_KEY: "test-only"
+    SUPABASE_ANON_KEY: "test-only"
   });
   assert.equal(services.find(item => item.id === "turnRelay").state, "configured-not-verified");
   assert.equal(services.find(item => item.id === "storage").state, "configured-not-verified");
+});
+
+test("status response never includes secret values", async () => {
+  await withServer(async base => {
+    const response = await fetch(`${base}/v1/status`);
+    const raw = await response.text();
+    assert.equal(raw.includes("test-secret"), false);
+  }, { env: { TURN_URLS: "turn:example.invalid", TURN_SHARED_SECRET: "test-secret" } });
 });
 
 test("unknown routes return a JSON 404", async () => {
