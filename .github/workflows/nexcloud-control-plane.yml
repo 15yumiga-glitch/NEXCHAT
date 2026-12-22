@@ -60,7 +60,7 @@ jobs:
       - name: Run NEXCHAT bridge and TURN configuration tests
         run: node --test ../bridge.test.js ../../turn-server/config.test.js
       - name: Run TURN Edge Function security tests
-        run: deno test ../../supabase/functions/webrtc-ice/index.test.ts
+        run: deno test --node-modules-dir=auto ../../supabase/functions/webrtc-ice/index.test.ts
       - name: Check TURN Edge Function source structure
         run: |
           test -s ../../supabase/functions/webrtc-ice/index.ts
