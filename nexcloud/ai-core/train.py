@@ -1,4 +1,4 @@
-"""Train NEX AI from random initialization using its trained BPE tokenizer."""
+"""Train or resume NEX AI from random initialization using its fixed BPE tokenizer."""
 import argparse, json, random
 from pathlib import Path
 import torch
@@ -23,11 +23,12 @@ def evaluate(model, train, valid, args, device):
     model.train(); return result
 
 def main():
-    p = argparse.ArgumentParser(description="Train the original NEX AI model")
+    p = argparse.ArgumentParser(description="Train or continue the original NEX AI model")
     p.add_argument("--data", required=True, help="UTF-8 text corpus")
-    p.add_argument("--tokenizer", required=True, help="BPE tokenizer JSON from train_tokenizer.py")
+    p.add_argument("--tokenizer", required=True, help="Fixed BPE tokenizer JSON")
     p.add_argument("--out", default="checkpoints/nex-ai-0.2.pt")
-    p.add_argument("--steps", type=int, default=500)
+    p.add_argument("--resume", action="store_true", help="Continue from --out if it exists")
+    p.add_argument("--steps", type=int, default=500, help="Additional optimizer steps")
     p.add_argument("--batch-size", type=int, default=8)
     p.add_argument("--eval-interval", type=int, default=100)
     p.add_argument("--seed", type=int, default=24)
@@ -45,20 +46,42 @@ def main():
     split = int(len(ids)*0.9); train, valid = ids[:split], ids[split:]
     config = ModelConfig(vocab_size=tokenizer.vocab_size)
     if min(len(train),len(valid)) <= config.block_size+1: p.error("Corpus too small for separate train and validation windows.")
+    out = Path(a.out)
     model = NEXLanguageModel(config).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=3e-4)
-    print(json.dumps({"model":"NEX AI 0.2","weights":"random initialization","parameters":sum(x.numel() for x in model.parameters()),"vocab_size":tokenizer.vocab_size,"device":device}, ensure_ascii=False))
-    for step in range(1,a.steps+1):
+    completed = 0
+    if a.resume and out.exists():
+        # Only load checkpoints created locally by this NEX AI training code.
+        checkpoint = torch.load(out, map_location=device, weights_only=False)
+        if checkpoint.get("config") != config.to_dict():
+            p.error("Checkpoint architecture does not match the current tokenizer/model config.")
+        if checkpoint.get("tokenizer") != {"format":"nex-bpe-v1","merges":tokenizer.merges}:
+            p.error("Checkpoint tokenizer differs. Keep the tokenizer fixed when resuming.")
+        model.load_state_dict(checkpoint["model"])
+        if "optimizer" in checkpoint: optimizer.load_state_dict(checkpoint["optimizer"])
+        completed = int(checkpoint.get("step",0))
+    elif a.resume:
+        p.error("--resume requested but checkpoint does not exist.")
+    print(json.dumps({"model":"NEX AI 0.2","weights":"continued" if completed else "random initialization",
+                      "previous_steps":completed,"additional_steps":a.steps,
+                      "parameters":sum(x.numel() for x in model.parameters()),
+                      "vocab_size":tokenizer.vocab_size,"device":device}, ensure_ascii=False))
+    for local_step in range(1,a.steps+1):
         x,y = batch(train,a.batch_size,config.block_size,device)
         _,loss = model(x,y); optimizer.zero_grad(set_to_none=True); loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(),1.0); optimizer.step()
-        if step == 1 or step % a.eval_interval == 0 or step == a.steps:
-            metrics = evaluate(model,train,valid,a,device); print(json.dumps({"step":step,**metrics}))
-            if not all(torch.isfinite(torch.tensor(v)) for v in metrics.values()): raise RuntimeError("Non-finite loss")
-    out = Path(a.out); out.parent.mkdir(parents=True,exist_ok=True)
-    torch.save({"model":model.state_dict(),"config":config.to_dict(),"step":a.steps,
+        if local_step == 1 or local_step % a.eval_interval == 0 or local_step == a.steps:
+            metrics = evaluate(model,train,valid,a,device)
+            print(json.dumps({"step":completed+local_step,**metrics}))
+            if not all(torch.isfinite(torch.tensor(v)) for v in metrics.values()):
+                raise RuntimeError("Non-finite loss")
+    out.parent.mkdir(parents=True,exist_ok=True)
+    temp = out.with_suffix(out.suffix + ".tmp")
+    torch.save({"model":model.state_dict(),"optimizer":optimizer.state_dict(),
+                "config":config.to_dict(),"step":completed+a.steps,
                 "tokenizer":{"format":"nex-bpe-v1","merges":tokenizer.merges},
-                "trained_from_scratch":True},out)
+                "trained_from_scratch":True},temp)
+    temp.replace(out)
     print("Saved checkpoint:",out)
 
 if __name__ == "__main__": main()
