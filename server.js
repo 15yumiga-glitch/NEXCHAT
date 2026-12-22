@@ -5,6 +5,7 @@ const { Server } = require("socket.io");
 const crypto = require("crypto");
 const path = require("path");
 const { getNexcloudStatus } = require("./nexcloud/bridge");
+const { createServer: createNexcloudServer } = require("./nexcloud/control-plane/server");
 
 const app = express();
 const server = http.createServer(app);
@@ -18,6 +19,8 @@ app.get(["/download", "/download/"], (_req, res) => {
   res.sendFile(path.join(__dirname, "public", "download", "index.html"));
 });
 app.use(express.static(path.join(__dirname, "public")));
+const nexcloudServer = createNexcloudServer();
+app.use("/nexcloud", (req, res) => nexcloudServer.emit("request", req, res));
 app.use("/vendor/qrcode", express.static(path.join(__dirname, "node_modules", "qrcode", "build")));
 app.get("/health", (_req, res) => res.json({ ok: true, service: "NEXCHAT" }));
 app.get("/api/nexcloud/status", async (_req, res) => {
