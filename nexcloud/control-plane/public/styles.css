@@ -128,3 +128,22 @@ footer span:last-child { text-align: right; }
 
 .drive-load-more { display: block; margin: 14px auto 0; }
 .drive-load-more[hidden] { display: none; }
+
+
+/* Independent NEXCLOUD account access */
+.auth-panel { margin: 0 0 18px; padding: 17px; border: 1px solid #2a4261; border-radius: 11px; background: #0d192b; }
+.auth-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.auth-heading strong, .auth-heading small { display: block; }
+.auth-heading strong { color: #e7f0fc; font-size: 13px; }
+.auth-heading small { margin-top: 5px; color: #8192aa; font-size: 10px; }
+.auth-account { color: #8fc4ff; font-size: 10px; overflow-wrap: anywhere; }
+.auth-form { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 12px; margin-top: 14px; }
+.auth-form label { display: grid; gap: 6px; color: #a8bad0; font-size: 10px; }
+.auth-form input { width: 100%; min-height: 39px; border: 1px solid #304762; border-radius: 7px; padding: 9px 11px; outline: none; color: #edf4ff; background: #111f33; font: inherit; font-size: 12px; }
+.auth-form input:focus { border-color: #6ba9ed; box-shadow: 0 0 0 3px #477db533; }
+.auth-actions { display: flex; flex-wrap: wrap; gap: 8px; grid-column: 1 / -1; }
+.auth-message { margin: 11px 0 0; color: #93a9c5; font-size: 10px; line-height: 1.7; }
+.auth-message[data-kind="success"] { color: #7ce0ba; }
+.auth-message[data-kind="error"] { color: #ffaaa9; }
+.auth-message[hidden], .auth-account[hidden], #auth-signout[hidden] { display: none; }
+@media(max-width:760px) { .auth-form { grid-template-columns: 1fr; }.auth-actions { grid-column: auto; }.auth-actions button { flex: 1; } }
