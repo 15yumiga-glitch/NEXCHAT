@@ -25,6 +25,10 @@ billable resource while working through this roadmap.
 
 ## Phase 2 — NEX DATA
 
+- [x] Design a private NEX DATA object bucket with user-folder RLS isolation.
+- [x] Build the dashboard file manager for upload, listing, short-lived download links, and deletion.
+- [ ] Review and apply the private Storage bucket and RLS SQL after checking quota.
+- [ ] Verify the file manager using two separate test accounts to confirm cross-account isolation.
 - [ ] Map existing NEXCHAT chat and room data before changing schemas.
 - [ ] Use the existing Supabase project and free allowance where possible.
 - [ ] Design row-level security around room membership and ownership.
@@ -47,7 +51,7 @@ billable resource while working through this roadmap.
 
 ## Current reality
 
-The current control plane is development code in the GitHub feature branch.
+The current control plane and private-drive client are development code in the GitHub feature branch. The Storage bucket SQL is staged but not applied.
 It is not deployed, and the kr-seoul value is a region label only. There is
 no NEXCLOUD-owned Korean server, active TURN relay, or independent cloud storage
 service yet.
