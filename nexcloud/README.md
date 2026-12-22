@@ -12,8 +12,9 @@ Located in `control-plane/`. It uses only Node.js built-in modules.
 - `GET /health` — process liveness.
 - `GET /ready` — control-plane process readiness only.
 - `GET /v1/region` — region metadata.
-- `GET /v1/status` — current dependency configuration states.
+- `GET /v1/status` — dependency configuration states, without secrets.
 - Unknown routes return JSON 404; non-GET methods return JSON 405.
+- API contract: `control-plane/openapi.yaml`.
 
 Run locally:
 
