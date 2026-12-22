@@ -56,3 +56,11 @@ test("file names are normalized and rendered as text, not injected HTML", () => 
   assert.match(script, /node\.textContent\s*=\s*String\(value\)/);
   assert.doesNotMatch(script, /innerHTML\s*=/);
 });
+
+test("drive responds to NEXCHAT sign-out and account changes", () => {
+  assert.match(script, /auth\.onAuthStateChange/);
+  assert.match(script, /event === "SIGNED_OUT"/);
+  assert.match(script, /showSignedOut\(\)/);
+  assert.match(script, /event === "SIGNED_IN"/);
+  assert.match(script, /currentUser\.id !== session\.user\.id/);
+});
