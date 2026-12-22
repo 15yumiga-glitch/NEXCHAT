@@ -18,10 +18,21 @@ test("dashboard loads the private drive module and pinned Supabase SDK", () => {
   assert.match(html, /id="drive-load-more"/);
 });
 
-test("browser client reuses same-tab auth storage and exposes only a publishable key", () => {
+test("standalone browser client owns its session and exposes only a publishable key", () => {
   assert.match(script, /storage:\s*window\.sessionStorage/);
+  assert.match(script, /signInWithPassword/);
+  assert.match(script, /auth\.signUp/);
+  assert.match(script, /emailRedirectTo: window\.location\.origin/);
   assert.match(script, /sb_publishable_/);
   assert.doesNotMatch(script, /service_role|sb_secret_/i);
+});
+
+test("standalone page provides independent sign-in, sign-up, and sign-out controls", () => {
+  for (const id of ["auth-form", "auth-email", "auth-password", "auth-submit", "auth-signup", "auth-signout", "auth-message"]) {
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  assert.match(script, /signInWithPassword/);
+  assert.match(script, /auth\.signOut/);
 });
 
 test("all client object paths are rooted in the authenticated user's UUID", () => {
@@ -62,8 +73,8 @@ test("file names are normalized and rendered as text, not injected HTML", () => 
 test("drive responds to standalone account sign-out and account changes", () => {
   assert.match(script, /auth\.onAuthStateChange/);
   assert.match(script, /event === "SIGNED_OUT"/);
-  assert.match(script, /showSignedOut\(\)/);
-  assert.match(script, /event === "SIGNED_IN"/);
+  assert.match(script, /updateAccount\(null\)/);
+  assert.match(script, /session\?\.user/);
   assert.match(script, /currentUser\.id !== session\.user\.id/);
 });
 
