@@ -11,7 +11,8 @@ const STARTED_AT = new Date().toISOString();
 const PUBLIC_DIR = path.join(__dirname, "public");
 const ASSETS = {
   "/app.js": { file: "app.js", type: "text/javascript; charset=utf-8" },
-  "/styles.css": { file: "styles.css", type: "text/css; charset=utf-8" }
+  "/styles.css": { file: "styles.css", type: "text/css; charset=utf-8" },
+  "/drive.js": { file: "drive.js", type: "text/javascript; charset=utf-8" }
 };
 
 function normalizeRegion(value) {
