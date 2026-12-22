@@ -46,6 +46,7 @@ test("RLS grants only authenticated own-folder select, insert, and delete", () =
 test("client uses private bucket, non-overwriting uploads, signed downloads, and deletion", () => {
   assert.match(script, /storage\.from\(BUCKET\)/);
   assert.match(script, /upsert:\s*false/);
+  assert.match(script, /crypto\?\.randomUUID\?\.\(\)/);
   assert.match(script, /createSignedUrl/);
   assert.match(script, /storage\.from\(BUCKET\)\.remove/);
   assert.doesNotMatch(script, /getPublicUrl/);
