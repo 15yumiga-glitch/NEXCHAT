@@ -16,10 +16,12 @@ billable resource while working through this roadmap.
 
 ## Phase 1 — Connect NEXCHAT to NEXCLOUD
 
-- [ ] Decide which NEXCHAT requests should use the NEXCLOUD gateway.
-- [ ] Add a configurable API base URL with a safe fallback.
-- [ ] Test login, room creation, messaging, and reconnect behavior.
-- [ ] Keep the existing NEXCHAT production path unchanged until tests pass.
+- [x] Mount the NEXCLOUD control plane inside the existing NEXCHAT Node.js service.
+- [x] Add a same-origin, read-only NEXCHAT status endpoint and settings panel.
+- [x] Add a local loopback bridge with strict URL validation, short timeouts, and redirect rejection.
+- [x] Keep authentication, Supabase data, Realtime, and WebRTC paths unchanged.
+- [ ] Deploy the reviewed feature branch and verify the panel on the live NEXCHAT site.
+- [ ] Test login, room creation, messaging, and reconnect behavior after deployment.
 
 ## Phase 2 — NEX DATA
 
