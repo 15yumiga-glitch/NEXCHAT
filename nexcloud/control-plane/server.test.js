@@ -101,3 +101,15 @@ test("non-GET methods are rejected", async () => {
     assert.equal(body.error, "METHOD_NOT_ALLOWED");
   });
 });
+
+test("dashboard serves HTML with a restrictive content security policy", async () => {
+  await withServer(async base => {
+    const response = await fetch(`${base}/`);
+    const html = await response.text();
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("content-type"), /text\/html/);
+    assert.match(response.headers.get("content-security-policy"), /frame-ancestors 'none'/);
+    assert.match(html, /NEXCLOUD Console/);
+    assert.match(html, /\/v1\/status/);
+  });
+});
