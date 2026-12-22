@@ -47,10 +47,10 @@ jobs:
         uses: denoland/setup-deno@v2
       - name: Check JavaScript syntax
         run: |
-          node --check server.js
+          node --check server.js\n          node --check ai-service.js\n          node --check ai-service.test.js
           node --check server.test.js
           node --check public/app.js
-          node --check public/drive.js
+          node --check public/drive.js\n          node --check public/ai.js
           node --check ../bridge.js
           node --check ../../server.js
       - name: Run control-plane tests
