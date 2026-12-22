@@ -45,18 +45,24 @@ and router restrictions.
 
 Set these as server-side secrets for `webrtc-ice`:
 
+- `NEXCHAT_APP_ORIGINS`: optional comma-separated exact browser origins allowed to call the function. Defaults to `https://nexchat-scfk.onrender.com` plus localhost development origins. Do not add wildcard origins or URLs with paths.
+
 - `TURN_SHARED_SECRET`: exactly the same secret as Coturn's `.env`.
 - `TURN_URLS`: comma-separated public URLs, e.g.
   `turn:turn.example.net:3478?transport=udp,turn:turn.example.net:3478?transport=tcp`.
 - `TURN_CREDENTIAL_TTL`: optional lifetime in seconds; defaults to 3600.
 
 The Edge Function validates TURN URLs, verifies the Supabase user, checks
-membership in the requested room, and returns only temporary credentials.
+membership in the requested room, limits JSON request bodies to 4 KiB, and
+returns only temporary credentials. Browser origins are checked against the
+allow-list before CORS headers are returned; origin-less native app requests
+remain supported. The shared secret must never be sent to the browser.
 The shared secret must never be sent to the browser.
 
 ## Verification
 
-From the repository root, run:
+GitHub Actions also runs Deno unit tests for the Edge Function's CORS allow-list
+and bounded JSON reader. From the repository root, run:
 
 ```sh
 npm test
