@@ -15,6 +15,7 @@ test("dashboard loads the private drive module and pinned Supabase SDK", () => {
   assert.match(html, /src="drive\.js"/);
   assert.match(html, /id="drive"/);
   assert.match(html, /id="drive-file-input"/);
+  assert.match(html, /id="drive-load-more"/);
 });
 
 test("browser client reuses same-tab auth storage and exposes only a publishable key", () => {
@@ -71,4 +72,12 @@ test("failed upload and delete operations keep their error feedback visible", ()
   assert.match(script, /let deleted = false/);
   assert.match(script, /if \(deleted && currentUser\) await listFiles\(\)/);
   assert.match(script, /네트워크 연결을 확인/);
+});
+
+test("drive paginates private file listings instead of silently stopping at the first 100", () => {
+  assert.match(script, /const PAGE_SIZE = 100/);
+  assert.match(script, /offset: nextOffset/);
+  assert.match(script, /nextOffset \+= page\.length/);
+  assert.match(script, /loadMoreButton\.addEventListener/);
+  assert.match(script, /displayedCount \+= files\.length/);
 });
