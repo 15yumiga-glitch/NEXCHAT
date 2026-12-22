@@ -57,7 +57,6 @@ membership in the requested room, limits JSON request bodies to 4 KiB, and
 returns only temporary credentials. Browser origins are checked against the
 allow-list before CORS headers are returned; origin-less native app requests
 remain supported. The shared secret must never be sent to the browser.
-The shared secret must never be sent to the browser.
 
 ## Verification
 
