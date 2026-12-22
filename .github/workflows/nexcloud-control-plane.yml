@@ -48,10 +48,13 @@ jobs:
           node --check server.js
           node --check server.test.js
           node --check public/app.js
+          node --check public/drive.js
           node --check ../bridge.js
           node --check ../../server.js
       - name: Run control-plane tests
         run: npm test
+      - name: Run NEX DATA storage security tests
+        run: node --test ../storage/storage.test.js
       - name: Run NEXCHAT bridge and TURN configuration tests
         run: node --test ../bridge.test.js ../../turn-server/config.test.js
       - name: Check TURN Edge Function source structure
