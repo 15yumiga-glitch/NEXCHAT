@@ -134,3 +134,14 @@ test("region identifiers are restricted to the Korea namespace", () => {
   assert.equal(normalizeRegion("us-west"), "kr-seoul");
   assert.equal(normalizeRegion("../private"), "kr-seoul");
 });
+
+test("dashboard refreshes status periodically only while visible", async () => {
+  await withServer(async base => {
+    const response = await fetch(`${base}/app.js`);
+    const script = await response.text();
+    assert.equal(response.status, 200);
+    assert.match(script, /setInterval/);
+    assert.match(script, /30000/);
+    assert.match(script, /document\.visibilityState === "visible"/);
+  });
+});
