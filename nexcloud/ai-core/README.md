@@ -14,6 +14,7 @@ Use Python 3.10+ and install dependencies:
 
     python -m pip install -r requirements.txt
     python smoke_test.py
+    python pipeline_test.py  # end-to-end tokenizer, training, and checkpoint-resume test
 
 First prepare a UTF-8 corpus containing only text you created, have permission to use, or that is clearly licensed for model training. Fit the tokenizer once and keep it fixed for subsequent resumed training:
 
