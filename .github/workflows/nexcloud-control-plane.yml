@@ -14,7 +14,10 @@ on:
       - main
       - "feature/nexcloud-korea-foundation"
     paths:
-      - "nexcloud/control-plane/**"
+      - "nexcloud/**"
+      - "server.js"
+      - "package.json"
+      - "public/index.html"
       - ".github/workflows/nexcloud-control-plane.yml"
 
 concurrency:
