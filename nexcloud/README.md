@@ -9,11 +9,13 @@ small development control plane, not a provisioned cloud region.
 Located in `control-plane/`. It uses only Node.js built-in modules.
 
 - `GET /` — service status dashboard.
+- `GET /app.js` and `GET /styles.css` — allowlisted dashboard assets.
 - `GET /health` — process liveness.
 - `GET /ready` — control-plane process readiness only.
 - `GET /v1/region` — region metadata.
 - `GET /v1/status` — dependency configuration states, without secrets.
 - Unknown routes return JSON 404; non-GET methods return JSON 405.
+- Dashboard assets are served from a fixed allowlist with a restrictive CSP.
 - API contract: `control-plane/openapi.yaml`.
 
 Run locally:
@@ -31,7 +33,7 @@ packages.
 ## Service status meanings
 
 - `available`: only the control-plane process itself is responding.
-- `not-configured`: required server-side settings are absent.
+- `not-configured`: required settings are absent.
 - `configured-not-verified`: settings are present, but real connectivity and
   service health have not been tested.
 
@@ -53,8 +55,8 @@ firewall rules, monitoring, and an operator responsible for availability and
 bandwidth costs.
 
 The existing repository `/turn-server` folder contains Coturn configuration.
-It still needs a suitable public host with inbound UDP/TCP and Supabase server
-secrets. An HTTP-only app host cannot replace that network requirement.
+It still needs a suitable public host with inbound UDP/TCP. An HTTP-only app
+host cannot replace that network requirement.
 
 ## Cost and safety rules
 
