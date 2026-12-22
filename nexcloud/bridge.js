@@ -33,8 +33,6 @@ function parseControlPlaneUrl(value) {
       hostname.endsWith(".local") || hostname.endsWith(".internal") || isIP(hostname))) {
     throw new Error("NEXCLOUD URL must use a public HTTPS hostname.");
   }
-    throw new Error("NEXCLOUD URL must use a public HTTPS hostname.");
-  }
 
   return url.origin + (url.pathname === "/nexcloud" ? "/nexcloud" : "");
 }
