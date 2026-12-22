@@ -4,6 +4,7 @@ import {
   getCorsHeaders,
   readJsonBody,
   RequestBodyError,
+  isValidTurnUrl,
 } from "./index.ts";
 
 Deno.test("default browser origins are restricted to NEXCHAT and local development", () => {
@@ -78,4 +79,15 @@ Deno.test("bounded JSON reader rejects malformed JSON", async () => {
     RequestBodyError,
     "JSON 요청 형식이 올바르지 않습니다.",
   );
+});
+
+Deno.test("TURN URL validation accepts public relay URLs and rejects local or malformed targets", () => {
+  assert(isValidTurnUrl("turn:relay.example.net:3478?transport=udp"));
+  assert(isValidTurnUrl("turns:relay.example.net:5349?transport=tcp"));
+  assert(isValidTurnUrl("turn:203.0.113.10:3478"));
+  assert(!isValidTurnUrl("turn:localhost:3478"));
+  assert(!isValidTurnUrl("turn:192.168.1.10:3478"));
+  assert(!isValidTurnUrl("turn:10.0.0.2:3478"));
+  assert(!isValidTurnUrl("turn:relay.example.net:70000"));
+  assert(!isValidTurnUrl("https://relay.example.net"));
 });
