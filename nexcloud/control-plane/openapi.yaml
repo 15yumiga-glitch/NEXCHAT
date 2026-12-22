@@ -30,21 +30,130 @@ paths:
       responses:
         "200":
           description: The control-plane process is responding.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
   /ready:
     get:
       summary: Process readiness
       responses:
         "200":
           description: The control-plane process is ready. Dependent services are not certified.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadinessResponse"
   /v1/region:
     get:
       summary: Region metadata
       responses:
         "200":
           description: Development region metadata. Does not prove physical infrastructure exists.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegionResponse"
   /v1/status:
     get:
       summary: Service configuration status
       responses:
         "200":
           description: Reports configuration states without returning secret values.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusResponse"
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required: [ok, service, region, status, startedAt]
+      properties:
+        ok:
+          type: boolean
+          const: true
+        service:
+          type: string
+          const: NEXCLOUD
+        region:
+          type: string
+        status:
+          type: string
+          const: control-plane-online
+        startedAt:
+          type: string
+          format: date-time
+    ReadinessResponse:
+      type: object
+      required: [ready, service, note]
+      properties:
+        ready:
+          type: boolean
+          const: true
+        service:
+          type: string
+          const: NEXCLOUD
+        note:
+          type: string
+    RegionResponse:
+      type: object
+      required: [id, country, name, status, note]
+      properties:
+        id:
+          type: string
+          pattern: "^kr-[a-z0-9-]{2,30}$"
+        country:
+          type: string
+          const: KR
+        name:
+          type: string
+          const: South Korea
+        status:
+          type: string
+          const: development
+        note:
+          type: string
+    ServiceStatus:
+      type: object
+      required: [id, name, state, detail]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        state:
+          type: string
+          enum: [available, not-configured, configured-not-verified]
+        detail:
+          type: string
+    StatusResponse:
+      type: object
+      required: [service, environment, region, services, checkedAt]
+      properties:
+        service:
+          type: string
+          const: NEXCLOUD
+        environment:
+          type: string
+          const: development
+        region:
+          type: object
+          required: [id, country, name]
+          properties:
+            id:
+              type: string
+              pattern: "^kr-[a-z0-9-]{2,30}$"
+            country:
+              type: string
+              const: KR
+            name:
+              type: string
+              const: South Korea
+        services:
+          type: array
+          items:
+            $ref: "#/components/schemas/ServiceStatus"
+        checkedAt:
+          type: string
+          format: date-time
