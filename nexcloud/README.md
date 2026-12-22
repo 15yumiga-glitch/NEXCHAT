@@ -44,9 +44,9 @@ until a user explicitly creates the Blueprint in Render.
 
 ## NEX DATA private drive
 
-The console includes a first private file-drive interface backed by the existing NEXCHAT Supabase Storage project. It supports listing, uploading (up to 25 MiB per file), short-lived signed downloads, and deleting files in the signed-in user's own folder. The browser uses the existing NEXCHAT same-tab session and a publishable key; it never uses a service-role key.
+The standalone console now includes its own email/password sign-in, account creation, and sign-out flow using the existing Supabase Auth user pool. Its browser session is scoped to the NEXCLOUD website origin; it does not read or depend on NEXCHAT's sessionStorage. After login, the private file drive supports listing, uploading (up to 25 MiB per file), short-lived signed downloads, and deleting files in the signed-in user's own UUID folder. The browser uses only the publishable key and the user's JWT; it never uses a service-role key.
 
-The private bucket and RLS policies are defined in `storage/setup.sql`. That SQL is staged in the repository only and has **not** been applied to the live project. Until the bucket exists, the drive correctly reports that setup is pending. Supabase remains the underlying provider in this phase, with its own free quotas and usage limits; this is not independent NEXCLOUD object storage or a Korean storage region.
+The private bucket and per-user RLS policies from `storage/setup.sql` have been applied to the live Supabase project and verified. Once the final Render URL exists, add that exact HTTPS URL to Supabase Authentication → URL Configuration → Redirect URLs so email-confirmation links return to NEXCLOUD. Supabase remains the underlying provider in this phase, with its own quotas and usage limits; this is not independent NEXCLOUD object storage or a Korean storage region.
 
 ## Control plane
 
