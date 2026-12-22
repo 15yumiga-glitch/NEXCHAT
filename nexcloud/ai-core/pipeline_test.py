@@ -1,5 +1,6 @@
 """End-to-end CPU test for tokenizer fitting, training, checkpointing, and resume."""
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -9,7 +10,10 @@ from tokenizer import NEXTokenizer
 
 
 def run(*args):
-    subprocess.run([sys.executable, *map(str, args)], check=True, timeout=180)
+    env = os.environ.copy()
+    # Tiny CPU smoke models are faster and more deterministic without thread oversubscription.
+    env.update({"OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1"})
+    subprocess.run([sys.executable, *map(str, args)], check=True, timeout=180, env=env)
 
 
 def main():
