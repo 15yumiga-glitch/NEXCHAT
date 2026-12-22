@@ -36,6 +36,9 @@ billable resource while working through this roadmap.
 
 ## Phase 3 — NEX TURN
 
+- [x] Restrict Edge Function browser origins with an explicit CORS allow-list.
+- [x] Limit credential requests to small JSON payloads and validate TURN URLs.
+- [x] Add automated Deno tests for origin policy, payload limits, and relay URL validation.
 - [ ] Find a host that supports public inbound UDP and TCP.
 - [ ] Confirm monthly traffic limits and overage behavior.
 - [ ] Configure Coturn and short-lived credentials.
