@@ -47,6 +47,9 @@ test("accepts public HTTPS and local development URLs only", () => {
     "https://example.com/path",
     "https://example.com/?token=x",
     "https://127.0.0.1",
+    "https://[::1]",
+    "https://[fd00::1]",
+    "https://169.254.169.254",
     "https://service.internal"
   ]) {
     assert.throws(() => parseControlPlaneUrl(value));
