@@ -125,3 +125,6 @@ footer span:last-child { text-align: right; }
 .drive-empty { margin: 0; padding: 14px 4px; color: #8395ae; font-size: 11px; line-height: 1.7; }
 .drive-login-link { color: #8fc4ff; }
 @media(max-width:760px) { .drive-toolbar { align-items: flex-start; flex-direction: column; }.drive-file { align-items: flex-start; flex-direction: column; }.drive-file-actions { width: 100%; }.drive-action { flex: 1; } }
+
+.drive-load-more { display: block; margin: 14px auto 0; }
+.drive-load-more[hidden] { display: none; }
