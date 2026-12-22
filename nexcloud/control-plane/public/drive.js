@@ -174,7 +174,8 @@
     uploadButton.disabled = true;
     refreshButton.disabled = true;
     setStatus("파일을 안전하게 업로드하는 중...");
-    const path = currentUser.id + "/" + Date.now() + "-" + safeFileName(file.name);
+    const uploadId = window.crypto?.randomUUID?.() || String(Math.random()).slice(2);
+    const path = currentUser.id + "/" + Date.now() + "-" + uploadId + "-" + safeFileName(file.name);
     let uploaded = false;
     try {
       const { error } = await supabase.storage.from(BUCKET).upload(path, file, {
