@@ -10,21 +10,22 @@ const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const script = fs.readFileSync(path.join(root, "drive.js"), "utf8");
 const sql = fs.readFileSync(path.join(__dirname, "setup.sql"), "utf8");
 
-test("NEXCLOUD dashboard loads the private drive module and Supabase SDK", () => {
+test("dashboard loads the private drive module and pinned Supabase SDK", () => {
   assert.match(html, /supabase-js@2\.120\.1/);
   assert.match(html, /src="drive\.js"/);
   assert.match(html, /id="drive"/);
   assert.match(html, /id="drive-file-input"/);
 });
 
-test("drive reuses the same-tab NEXCHAT session and publishable key only", () => {
+test("browser client reuses same-tab auth storage and exposes only a publishable key", () => {
   assert.match(script, /storage:\s*window\.sessionStorage/);
   assert.match(script, /sb_publishable_/);
   assert.doesNotMatch(script, /service_role|sb_secret_/i);
 });
 
-test("file paths are scoped to the authenticated user's UUID", () => {
-  assert.match(script, /user\.id\s*\+\s*"\//);
+test("all client object paths are rooted in the authenticated user's UUID", () => {
+  assert.match(script, /currentUser\.id\s*\+\s*"\//);
+  assert.match(script, /storage\.from\(BUCKET\)\.list\(currentUser\.id/);
   assert.match(sql, /storage\.foldername\(name\)\)\[1\]\s*=\s*\(select auth\.uid\(\)\)::text/);
 });
 
@@ -33,17 +34,25 @@ test("bucket is private and enforces a 25 MiB object size limit", () => {
   assert.doesNotMatch(sql, /public\s*=\s*true/i);
 });
 
-test("storage policies limit select, insert, and delete to authenticated own-folder paths", () => {
-  assert.match(sql, /for select\s+to authenticated/i);
-  assert.match(sql, /for insert\s+to authenticated/i);
-  assert.match(sql, /for delete\s+to authenticated/i);
+test("RLS grants only authenticated own-folder select, insert, and delete", () => {
+  for (const operation of ["select", "insert", "delete"]) {
+    assert.match(sql, new RegExp("for " + operation + "\\s+to authenticated", "i"));
+  }
   assert.equal((sql.match(/bucket_id = 'nexcloud-files'/g) || []).length, 3);
+  assert.equal((sql.match(/storage\.foldername\(name\)\)\[1\]/g) || []).length, 3);
 });
 
-test("client uses private bucket and does not overwrite existing objects", () => {
-  assert.match(script, /from\("nexcloud-files"\)/);
+test("client uses private bucket, non-overwriting uploads, signed downloads, and deletion", () => {
+  assert.match(script, /storage\.from\(BUCKET\)/);
   assert.match(script, /upsert:\s*false/);
   assert.match(script, /createSignedUrl/);
-  assert.match(script, /\.remove\(/);
+  assert.match(script, /storage\.from\(BUCKET\)\.remove/);
   assert.doesNotMatch(script, /getPublicUrl/);
+});
+
+test("file names are normalized and rendered as text, not injected HTML", () => {
+  assert.match(script, /function safeFileName/);
+  assert.match(script, /\.normalize\("NFKC"\)/);
+  assert.match(script, /node\.textContent\s*=\s*String\(value\)/);
+  assert.doesNotMatch(script, /innerHTML\s*=/);
 });
