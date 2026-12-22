@@ -31,7 +31,10 @@ billable resource while working through this roadmap.
 - [x] Synchronize drive access with NEXCHAT sign-in/sign-out events.
 - [x] Preserve operation errors and show actionable upload, permission, and network feedback.
 - [x] Add paginated file listing (100 items per page) and collision-resistant object names.
-- [ ] Review and apply the private Storage bucket and RLS SQL after checking quota.
+- [x] Apply and verify the private Storage bucket and per-user RLS policies.
+- [x] Add independent NEXCLOUD email/password login, account creation, and sign-out.
+- [x] Isolate NEXCLOUD browser sessions from NEXCHAT sessionStorage.
+- [ ] Add the final standalone website URL to Supabase Auth Redirect URLs after Render assigns it.
 - [ ] Verify the file manager using two separate test accounts to confirm cross-account isolation.
 - [ ] Map existing NEXCHAT chat and room data before changing schemas.
 - [ ] Use the existing Supabase project and free allowance where possible.
