@@ -12,7 +12,7 @@ function escapeHtml(value) {
   }[ch]));
 }
 
-async function refreshStatus() {
+let refreshInFlight = false;\n\nasync function refreshStatus() {\n  if (refreshInFlight) return;\n  refreshInFlight = true;
   const button = document.getElementById("refresh");
   button.disabled = true;
   button.textContent = "확인 중…";
@@ -45,3 +45,12 @@ async function refreshStatus() {
 
 document.getElementById("refresh").addEventListener("click", refreshStatus);
 refreshStatus();
+
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") refreshStatus();
+});
+
+setInterval(() => {
+  if (document.visibilityState === "visible") refreshStatus();
+}, 30000);
