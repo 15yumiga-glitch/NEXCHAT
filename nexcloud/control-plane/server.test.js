@@ -118,7 +118,10 @@ test("dashboard serves HTML with a restrictive content security policy", async (
     assert.equal(csp.includes("connect-src *"), false);
     assert.match(html, /NEXCLOUD Console/);
     assert.match(html, /src="app.js"/);
-    assert.match(html, /src="drive.js"/);\n    assert.match(html, /src="ai.js"/);\n    assert.match(html, /NEX AI/);\n    assert.match(html, /AI CODER/);
+    assert.match(html, /src="drive.js"/);
+    assert.match(html, /src="ai.js"/);
+    assert.match(html, /NEX AI/);
+    assert.match(html, /AI CODER/);
     assert.match(html, /supabase-js@2.120.1/);
     assert.match(html, /href="styles.css"/);
     assert.match(html, /시스템 요약/);
@@ -149,7 +152,8 @@ test("dashboard assets are served only from the explicit allowlist", async () =>
     assert.equal(script.status, 200);
     assert.match(script.headers.get("content-type"), /javascript/);
     assert.equal(style.status, 200);
-    assert.equal(drive.status, 200);\n    assert.equal(ai.status, 200);\n    assert.match(ai.headers.get("content-type"), /javascript/);
+    assert.equal(drive.status, 200);
+    assert.equal(ai.status, 200);\n    assert.match(ai.headers.get("content-type"), /javascript/);
     assert.match(drive.headers.get("content-type"), /javascript/);
     assert.match(style.headers.get("content-type"), /text\/css/);
     assert.equal(traversal.status, 404);
