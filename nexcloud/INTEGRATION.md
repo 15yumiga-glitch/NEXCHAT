@@ -1,32 +1,36 @@
 # NEXCHAT ↔ NEXCLOUD integration
 
-This bridge is intentionally optional. NEXCHAT authentication, Supabase data,
-Realtime, and WebRTC signaling continue to use their existing paths.
+NEXCLOUD's read-only control plane is mounted inside the existing NEXCHAT
+Node.js service at `/nexcloud`. This reuses the current web host and does not
+create another paid service or require a separate deployment.
 
-## Configure
+## Endpoints
 
-Set the following environment variable on the NEXCHAT Node.js host only after
-the NEXCLOUD control plane has actually been deployed:
+- `GET /nexcloud/` — NEXCLOUD status dashboard.
+- `GET /nexcloud/health` — control-plane liveness.
+- `GET /nexcloud/ready` — control-plane readiness.
+- `GET /nexcloud/v1/region` — Korea target-region metadata.
+- `GET /nexcloud/v1/status` — dependency configuration states.
+- `GET /api/nexcloud/status` — NEXCHAT's same-origin status panel API.
 
-`NEXCLOUD_CONTROL_PLANE_URL=https://your-real-nexcloud-host.example`
+The NEXCHAT server calls the mounted control plane through loopback by default.
+To point it at a separately deployed public control plane later, set
+`NEXCLOUD_CONTROL_PLANE_URL` to a public HTTPS origin or the `/nexcloud`
+base path. Do not include credentials, query strings, or fragments.
 
-The value must be a public HTTPS origin (no path, query, fragment, username,
-or password). Plain HTTP is accepted only for localhost development.
+The bridge requests only the three read-only GET endpoints, rejects redirects,
+and uses short timeouts. Upstream errors and credentials are never returned to
+browsers.
 
-If the variable is absent, the bridge reports "not configured" and performs
-no outbound request. No secret is needed for the read-only status endpoints.
+## Important limits
 
-## Endpoint
-
-- `GET /api/nexcloud/status` — NEXCHAT's same-origin, read-only status view.
-- The bridge requests only `/health`, `/v1/status`, and `/v1/region`.
-- Requests use GET, reject redirects, and have a short timeout.
-- Upstream error details and credentials are never returned to browsers.
-- The response distinguishes "not configured", "configured but unreachable",
-  and "connected". Connected means the control-plane API answered; it does
-  not prove a TURN relay, storage service, or physical Korea server is online.
+Mounting the control plane in NEXCHAT is a zero-additional-host development
+integration. It does **not** mean the existing web host is physically in
+South Korea. The `kr-seoul` value is a target-region label, not proof of a
+Korean server. TURN relay, durable cloud storage, and a real Korea network node
+remain separate work.
 
 ## Test
 
-Run `npm test` in the repository root. The bridge tests use mocked responses
-and do not require a deployed NEXCLOUD host or paid service.
+Run `npm test` in the repository root. The tests use mock responses and a
+local in-process control-plane server; no paid service is needed.
