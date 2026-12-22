@@ -111,6 +111,8 @@ test("dashboard serves HTML with a restrictive content security policy", async (
     assert.match(response.headers.get("content-security-policy"), /frame-ancestors 'none'/);
     assert.match(html, /NEXCLOUD Console/);
     assert.match(html, /src="app.js"/);
+    assert.match(html, /src="drive.js"/);
+    assert.match(html, /supabase-js@2.120.1/);
     assert.match(html, /href="styles.css"/);
     assert.match(html, /시스템 요약/);
     assert.match(html, /서비스 상태/);
@@ -122,10 +124,13 @@ test("dashboard assets are served only from the explicit allowlist", async () =>
   await withServer(async base => {
     const script = await fetch(`${base}/app.js`);
     const style = await fetch(`${base}/styles.css`);
+    const drive = await fetch(`${base}/drive.js`);
     const traversal = await fetch(`${base}/../server.js`);
     assert.equal(script.status, 200);
     assert.match(script.headers.get("content-type"), /javascript/);
     assert.equal(style.status, 200);
+    assert.equal(drive.status, 200);
+    assert.match(drive.headers.get("content-type"), /javascript/);
     assert.match(style.headers.get("content-type"), /text\/css/);
     assert.equal(traversal.status, 404);
   });
