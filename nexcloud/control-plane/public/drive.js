@@ -11,8 +11,9 @@
   const uploadButton = $("drive-upload-button");
   const fileInput = $("drive-file-input");
   const refreshButton = $("drive-refresh-button");
+  const loadMoreButton = $("drive-load-more");
 
-  if (!status || !list || !uploadButton || !fileInput || !refreshButton) return;
+  if (!status || !list || !uploadButton || !fileInput || !refreshButton || !loadMoreButton) return;
 
   const supabase = window.supabase?.createClient
     ? window.supabase.createClient(PROJECT_URL, PUBLISHABLE_KEY, {
@@ -27,6 +28,10 @@
 
   let currentUser = null;
   let busy = false;
+  const PAGE_SIZE = 100;
+  let nextOffset = 0;
+  let displayedCount = 0;
+  let hasMore = false;
 
   function element(tag, className, value) {
     const node = document.createElement(tag);
@@ -70,6 +75,7 @@
     list.append(message);
     uploadButton.disabled = true;
     refreshButton.disabled = true;
+    loadMoreButton.hidden = true;
     setStatus("로그인이 필요합니다.", "wait");
   }
 
@@ -77,6 +83,7 @@
     list.replaceChildren(element("p", "drive-empty", message));
     uploadButton.disabled = true;
     refreshButton.disabled = true;
+    loadMoreButton.hidden = true;
     setStatus("저장소 설정 대기", "wait");
   }
 
@@ -97,20 +104,29 @@
     }
   }
 
-  async function listFiles() {
+  async function listFiles(append = false) {
     if (!supabase || !currentUser || busy) return;
+    if (!append) {
+      nextOffset = 0;
+      displayedCount = 0;
+      list.replaceChildren();
+    }
     busy = true;
     refreshButton.disabled = true;
-    setStatus("파일 목록을 불러오는 중...");
+    loadMoreButton.disabled = true;
+    setStatus(append ? "이전 파일 다음 목록을 불러오는 중..." : "파일 목록을 불러오는 중...");
     try {
       const { data, error } = await supabase.storage.from(BUCKET).list(currentUser.id, {
-        limit: 100,
+        limit: PAGE_SIZE,
+        offset: nextOffset,
         sortBy: { column: "created_at", order: "desc" }
       });
       if (error) throw error;
-      list.replaceChildren();
-      const files = (data || []).filter(item => item.id && item.name);
-      if (!files.length) {
+      const page = data || [];
+      nextOffset += page.length;
+      hasMore = page.length === PAGE_SIZE;
+      const files = page.filter(item => item.id && item.name);
+      if (!append && !files.length && !hasMore) {
         list.append(element("p", "drive-empty", "아직 저장된 파일이 없습니다. 파일을 올려 보세요."));
       }
       for (const file of files) {
@@ -131,14 +147,20 @@
         row.append(meta, actions);
         list.append(row);
       }
-      setStatus(files.length + "개 파일 · 내 계정의 비공개 파일");
+      displayedCount += files.length;
+      loadMoreButton.hidden = !hasMore;
+      loadMoreButton.disabled = !hasMore;
+      setStatus(displayedCount + "개 파일 표시 · 내 계정의 비공개 파일" + (hasMore ? " · 더 많은 파일이 있습니다." : ""));
       uploadButton.disabled = false;
       refreshButton.disabled = false;
     } catch (error) {
       showError(error);
     } finally {
       busy = false;
-      if (currentUser) refreshButton.disabled = false;
+      if (currentUser) {
+        refreshButton.disabled = false;
+        loadMoreButton.disabled = !hasMore;
+      }
     }
   }
 
@@ -234,7 +256,8 @@
     const file = fileInput.files?.[0];
     if (file) uploadFile(file);
   });
-  refreshButton.addEventListener("click", listFiles);
+  refreshButton.addEventListener("click", () => listFiles());
+  loadMoreButton.addEventListener("click", () => listFiles(true));
 
   // Keep the drive locked immediately when the user signs out of NEXCHAT.
   // Do not await Supabase calls inside this auth callback.
