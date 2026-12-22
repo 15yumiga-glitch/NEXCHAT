@@ -4,7 +4,10 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - "nexcloud/control-plane/**"
+      - "nexcloud/**"
+      - "server.js"
+      - "package.json"
+      - "public/index.html"
       - ".github/workflows/nexcloud-control-plane.yml"
   push:
     branches:
@@ -36,6 +39,8 @@ jobs:
           node --check server.js
           node --check server.test.js
           node --check public/app.js
+          node --check ../bridge.js
+          node --check ../../server.js
       - name: Run tests
         run: npm test
       - name: Test NEXCHAT bridge
