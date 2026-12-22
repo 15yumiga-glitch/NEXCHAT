@@ -5,7 +5,7 @@ NEX AI is a small decoder-only Transformer initialized with random weights. It d
 ## Included
 - Causal Transformer with configurable vocabulary size.
 - Byte-level BPE tokenizer trained from an approved corpus.
-- Training with validation metrics, gradient clipping, and resumable checkpoints (including optimizer state).
+- Training with validation metrics, gradient clipping, atomic periodic checkpoints (including optimizer state), and resumable training after interruption.
 - Guarded self-training worker that notices revisions to a human-approved dataset manifest and continues training automatically.
 - Smoke tests for Korean/English tokenizer round-trip, tokenizer save/load, model forward/loss, generation, and approved-data safeguards.
 
@@ -19,7 +19,7 @@ Use Python 3.10+ and install dependencies:
 First prepare a UTF-8 corpus containing only text you created, have permission to use, or that is clearly licensed for model training. Fit the tokenizer once and keep it fixed for subsequent resumed training:
 
     python train_tokenizer.py --data ./initial-approved-corpus.txt --out ./tokenizer.json --vocab-size 512
-    python train.py --data ./initial-approved-corpus.txt --tokenizer ./tokenizer.json --steps 500
+    python train.py --data ./initial-approved-corpus.txt --tokenizer ./tokenizer.json --steps 500 --save-interval 25
 
 To enable guarded automatic training cycles, create `data/approved/manifest.json`:
 
