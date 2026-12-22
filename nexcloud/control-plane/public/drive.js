@@ -343,9 +343,15 @@
   authSignout.addEventListener("click", async () => {
     if (!supabase) return;
     authSignout.disabled = true;
-    const { error } = await supabase.auth.signOut();
-    authSignout.disabled = false;
-    if (error) setAuthMessage("로그아웃에 실패했습니다. 다시 시도해 주세요.", "error");
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      setAuthMessage("로그아웃했습니다.", "success");
+    } catch {
+      setAuthMessage("로그아웃에 실패했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.", "error");
+    } finally {
+      authSignout.disabled = false;
+    }
   });
   uploadButton.addEventListener("click", () => fileInput.click());
   fileInput.addEventListener("change", () => {
@@ -362,7 +368,8 @@
     }
     if (session?.user && (!currentUser || currentUser.id !== session.user.id)) {
       updateAccount(session);
-      void listFiles();
+      // Defer network work until Supabase has finished its auth-state callback.
+      window.setTimeout(() => { void listFiles(); }, 0);
     }
   });
 
