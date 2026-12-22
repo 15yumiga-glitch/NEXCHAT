@@ -42,6 +42,12 @@ This creates a separate website for the NEXCLOUD dashboard only. It does not
 provision a TURN relay, database, or Korean cloud region. No service is created
 until a user explicitly creates the Blueprint in Render.
 
+## NEX DATA private drive
+
+The console includes a first private file-drive interface backed by the existing NEXCHAT Supabase Storage project. It supports listing, uploading (up to 25 MiB per file), short-lived signed downloads, and deleting files in the signed-in user's own folder. The browser uses the existing NEXCHAT same-tab session and a publishable key; it never uses a service-role key.
+
+The private bucket and RLS policies are defined in `storage/setup.sql`. That SQL is staged in the repository only and has **not** been applied to the live project. Until the bucket exists, the drive correctly reports that setup is pending. Supabase remains the underlying provider in this phase, with its own free quotas and usage limits; this is not independent NEXCLOUD object storage or a Korean storage region.
+
 ## Control plane
 
 Located in `control-plane/`. It uses only Node.js built-in modules. When
