@@ -27,7 +27,7 @@ function parseControlPlaneUrl(value) {
   }
   if (url.username || url.password || url.search || url.hash ||
       !["", "/", "/nexcloud"].includes(url.pathname)) {
-    throw new Error("NEXCLOUD URL must be an origin without credentials, path, query, or fragment.");
+    throw new Error("NEXCLOUD URL must not contain credentials, a query, a fragment, or an unsupported path.");
   }
   if (!localHttp && (hostname.endsWith(".localhost") ||
       hostname.endsWith(".local") || hostname.endsWith(".internal") || isIP(hostname))) {
@@ -53,8 +53,8 @@ async function readJson(fetchImpl, url, timeoutMs) {
 }
 
 async function getNexcloudStatus(options = {}) {
-  const configuredUrl = options.baseUrl ?? process.env.NEXCLOUD_CONTROL_PLANE_URL ??
-    `http://127.0.0.1:${process.env.PORT || 3000}/nexcloud`;
+  const configuredUrl = options.baseUrl !== undefined ? options.baseUrl :
+    (process.env.NEXCLOUD_CONTROL_PLANE_URL || `http://127.0.0.1:${process.env.PORT || 3000}/nexcloud`);
   if (!configuredUrl) {
     return {
       configured: false,
