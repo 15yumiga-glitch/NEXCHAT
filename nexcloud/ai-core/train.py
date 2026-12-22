@@ -31,10 +31,11 @@ def main():
     p.add_argument("--steps", type=int, default=500, help="Additional optimizer steps")
     p.add_argument("--batch-size", type=int, default=8)
     p.add_argument("--eval-interval", type=int, default=100)
+    p.add_argument("--save-interval", type=int, default=100, help="Save resumable checkpoints every N optimizer steps")
     p.add_argument("--seed", type=int, default=24)
     p.add_argument("--device", choices=("auto","cpu","cuda","mps"), default="auto")
     a = p.parse_args()
-    if min(a.steps, a.batch_size, a.eval_interval) < 1: p.error("training counts must be positive")
+    if min(a.steps, a.batch_size, a.eval_interval, a.save_interval) < 1: p.error("training counts must be positive")
     random.seed(a.seed); torch.manual_seed(a.seed)
     device = a.device
     if device == "auto": device = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu")
@@ -62,6 +63,16 @@ def main():
         completed = int(checkpoint.get("step",0))
     elif a.resume:
         p.error("--resume requested but checkpoint does not exist.")
+    def save_checkpoint(step):
+        out.parent.mkdir(parents=True, exist_ok=True)
+        temp = out.with_suffix(out.suffix + ".tmp")
+        torch.save({"model":model.state_dict(),"optimizer":optimizer.state_dict(),
+                    "config":config.to_dict(),"step":step,
+                    "tokenizer":{"format":"nex-bpe-v1","merges":tokenizer.merges},
+                    "trained_from_scratch":True}, temp)
+        temp.replace(out)
+        print("Saved checkpoint:", out, "step:", step)
+
     print(json.dumps({"model":"NEX AI 0.2","weights":"continued" if completed else "random initialization",
                       "previous_steps":completed,"additional_steps":a.steps,
                       "parameters":sum(x.numel() for x in model.parameters()),
@@ -75,13 +86,7 @@ def main():
             print(json.dumps({"step":completed+local_step,**metrics}))
             if not all(torch.isfinite(torch.tensor(v)) for v in metrics.values()):
                 raise RuntimeError("Non-finite loss")
-    out.parent.mkdir(parents=True,exist_ok=True)
-    temp = out.with_suffix(out.suffix + ".tmp")
-    torch.save({"model":model.state_dict(),"optimizer":optimizer.state_dict(),
-                "config":config.to_dict(),"step":completed+a.steps,
-                "tokenizer":{"format":"nex-bpe-v1","merges":tokenizer.merges},
-                "trained_from_scratch":True},temp)
-    temp.replace(out)
-    print("Saved checkpoint:",out)
+        if local_step % a.save_interval == 0 or local_step == a.steps:
+            save_checkpoint(completed + local_step)
 
 if __name__ == "__main__": main()
