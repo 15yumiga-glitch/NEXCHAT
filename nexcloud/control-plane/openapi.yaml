@@ -1,0 +1,38 @@
+openapi: 3.1.0
+info:
+  title: NEXCLOUD Control Plane API
+  version: 0.2.0
+  description: Development API for the Korea-first NEXCLOUD foundation.
+servers:
+  - url: http://localhost:8787
+paths:
+  /health:
+    get:
+      summary: Process liveness
+      responses:
+        "200":
+          description: The control-plane process is responding.
+  /ready:
+    get:
+      summary: Process readiness
+      responses:
+        "200":
+          description: The control-plane process is ready. Dependent services are not certified.
+  /v1/region:
+    get:
+      summary: Region metadata
+      responses:
+        "200":
+          description: Development region metadata. Does not prove physical infrastructure exists.
+  /v1/status:
+    get:
+      summary: Service configuration status
+      responses:
+        "200":
+          description: Reports configuration states without returning secret values.
+  /:
+    get:
+      summary: NEXCLOUD status dashboard
+      responses:
+        "200":
+          description: HTML status dashboard.
