@@ -6,6 +6,24 @@ info:
 servers:
   - url: http://localhost:8787
 paths:
+  /:
+    get:
+      summary: NEXCLOUD status dashboard
+      responses:
+        "200":
+          description: HTML dashboard.
+  /app.js:
+    get:
+      summary: Dashboard client script
+      responses:
+        "200":
+          description: JavaScript served from the explicit static asset allowlist.
+  /styles.css:
+    get:
+      summary: Dashboard stylesheet
+      responses:
+        "200":
+          description: CSS served from the explicit static asset allowlist.
   /health:
     get:
       summary: Process liveness
@@ -30,9 +48,3 @@ paths:
       responses:
         "200":
           description: Reports configuration states without returning secret values.
-  /:
-    get:
-      summary: NEXCLOUD status dashboard
-      responses:
-        "200":
-          description: HTML status dashboard.
