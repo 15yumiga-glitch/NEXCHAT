@@ -30,6 +30,7 @@ billable resource while working through this roadmap.
 - [x] Allow the pinned Supabase SDK and project API/WebSocket endpoints through a strict dashboard CSP.
 - [x] Synchronize drive access with NEXCHAT sign-in/sign-out events.
 - [x] Preserve operation errors and show actionable upload, permission, and network feedback.
+- [x] Add paginated file listing (100 items per page) and collision-resistant object names.
 - [ ] Review and apply the private Storage bucket and RLS SQL after checking quota.
 - [ ] Verify the file manager using two separate test accounts to confirm cross-account isolation.
 - [ ] Map existing NEXCHAT chat and room data before changing schemas.
