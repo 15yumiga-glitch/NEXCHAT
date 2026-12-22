@@ -12,9 +12,20 @@
   const fileInput = $("drive-file-input");
   const refreshButton = $("drive-refresh-button");
   const loadMoreButton = $("drive-load-more");
+  const authForm = $("auth-form");
+  const authEmail = $("auth-email");
+  const authPassword = $("auth-password");
+  const authSignup = $("auth-signup");
+  const authSignout = $("auth-signout");
+  const authSubmit = $("auth-submit");
+  const authMessage = $("auth-message");
+  const authAccount = $("auth-account");
 
-  if (!status || !list || !uploadButton || !fileInput || !refreshButton || !loadMoreButton) return;
+  if (!status || !list || !uploadButton || !fileInput || !refreshButton ||
+      !loadMoreButton || !authForm || !authEmail || !authPassword ||
+      !authSignup || !authSignout || !authSubmit || !authMessage || !authAccount) return;
 
+  // This origin owns its own session. It does not depend on NEXCHAT's tab storage.
   const supabase = window.supabase?.createClient
     ? window.supabase.createClient(PROJECT_URL, PUBLISHABLE_KEY, {
         auth: {
@@ -28,6 +39,7 @@
 
   let currentUser = null;
   let busy = false;
+  let authBusy = false;
   const PAGE_SIZE = 100;
   let nextOffset = 0;
   let displayedCount = 0;
@@ -43,6 +55,11 @@
   function setStatus(message, kind = "info") {
     status.textContent = message;
     status.dataset.kind = kind;
+  }
+
+  function setAuthMessage(message, kind = "info") {
+    authMessage.textContent = message;
+    authMessage.dataset.kind = kind;
   }
 
   function safeFileName(value) {
@@ -64,19 +81,22 @@
     return (size / (1024 * 1024)).toFixed(1) + " MB";
   }
 
-  function showSignedOut() {
-    currentUser = null;
-    list.replaceChildren();
-    const message = element("p", "drive-empty", "NEXCHAT에 로그인한 뒤 같은 탭에서 /nexcloud/를 다시 열어 주세요.");
-    const link = element("a", "drive-login-link", "NEXCHAT 로그인으로 이동");
-    link.href = "https://nexchat-scfk.onrender.com/";
-    message.append(document.createTextNode(" 로그인 후 같은 탭에서 NEXCHAT의 /nexcloud/로 다시 들어오세요. "));
-    message.append(link);
-    list.append(message);
-    uploadButton.disabled = true;
-    refreshButton.disabled = true;
-    loadMoreButton.hidden = true;
-    setStatus("로그인이 필요합니다.", "wait");
+  function updateAccount(session) {
+    currentUser = session?.user || null;
+    const signedIn = Boolean(currentUser);
+    authForm.hidden = signedIn;
+    authSignout.hidden = !signedIn;
+    authAccount.hidden = !signedIn;
+    authAccount.textContent = signedIn ? "로그인: " + currentUser.email : "";
+    uploadButton.disabled = !signedIn;
+    refreshButton.disabled = !signedIn;
+    if (!signedIn) {
+      list.replaceChildren(element("p", "drive-empty", "NEXCLOUD 계정으로 로그인하면 내 비공개 파일을 볼 수 있습니다."));
+      loadMoreButton.hidden = true;
+      setStatus("로그인이 필요합니다.", "wait");
+    } else {
+      setAuthMessage("독립 NEXCLOUD 계정으로 연결되었습니다.", "success");
+    }
   }
 
   function showSetupNeeded(message) {
@@ -84,19 +104,19 @@
     uploadButton.disabled = true;
     refreshButton.disabled = true;
     loadMoreButton.hidden = true;
-    setStatus("저장소 설정 대기", "wait");
+    setStatus("저장소 설정 확인 필요", "wait");
   }
 
   function showError(error) {
     const message = String(error?.message || "");
     if (/bucket not found|not found|does not exist/i.test(message)) {
-      showSetupNeeded("NEX DATA 버킷이 아직 생성되지 않았습니다. 저장소 설정 SQL이 적용되면 파일 관리가 활성화됩니다.");
+      showSetupNeeded("NEX DATA 저장소를 찾지 못했습니다. 관리자 설정을 확인해 주세요.");
     } else if (/too large|payload.*large|file.*size/i.test(message)) {
       setStatus("파일이 저장소의 25MB 제한을 초과했습니다.", "error");
     } else if (/row.level security|permission denied|unauthorized|forbidden/i.test(message)) {
-      setStatus("내 계정의 파일 권한을 확인하지 못했습니다. 다시 로그인한 뒤 시도해 주세요.", "error");
+      setStatus("파일 접근 권한을 확인하지 못했습니다. 다시 로그인한 뒤 시도해 주세요.", "error");
     } else if (/already exists|duplicate/i.test(message)) {
-      setStatus("같은 파일 이름이 이미 있습니다. 다시 업로드해 주세요.", "error");
+      setStatus("파일 저장 이름이 겹쳤습니다. 다시 업로드해 주세요.", "error");
     } else if (/fetch|network|timeout|offline/i.test(message)) {
       setStatus("네트워크 연결을 확인한 뒤 다시 시도해 주세요.", "error");
     } else {
@@ -236,22 +256,81 @@
     }
   }
 
-  async function initialize() {
-    if (!supabase) {
-      showSetupNeeded("저장소 라이브러리를 불러오지 못했습니다.");
+  async function submitAuth(mode) {
+    if (!supabase || authBusy) return;
+    const email = authEmail.value.trim();
+    const password = authPassword.value;
+    if (!email || !password) {
+      setAuthMessage("이메일과 비밀번호를 입력해 주세요.", "error");
       return;
     }
-    const { data, error } = await supabase.auth.getSession();
-    if (error || !data.session?.user) {
-      showSignedOut();
+    if (password.length < 8) {
+      setAuthMessage("비밀번호는 8자 이상 입력해 주세요.", "error");
       return;
     }
-    currentUser = data.session.user;
-    uploadButton.disabled = false;
-    refreshButton.disabled = false;
-    await listFiles();
+    authBusy = true;
+    authSubmit.disabled = true;
+    authSignup.disabled = true;
+    setAuthMessage(mode === "signup" ? "계정을 만드는 중..." : "로그인하는 중...");
+    try {
+      if (mode === "signup") {
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: window.location.origin + "/" }
+        });
+        if (error) throw error;
+        if (data.session) {
+          updateAccount(data.session);
+          await listFiles();
+        } else {
+          setAuthMessage("가입 요청이 접수되었습니다. 이메일 인증을 완료한 뒤 이 사이트에서 로그인해 주세요. 인증 링크가 이 사이트로 돌아오도록 Supabase의 Redirect URLs 설정이 필요할 수 있습니다.", "success");
+        }
+      } else {
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        updateAccount(data.session);
+        await listFiles();
+      }
+    } catch (error) {
+      setAuthMessage(error?.message || "계정 요청을 처리하지 못했습니다.", "error");
+    } finally {
+      authBusy = false;
+      authSubmit.disabled = false;
+      authSignup.disabled = false;
+      authPassword.value = "";
+    }
   }
 
+  async function initialize() {
+    if (!supabase) {
+      showSetupNeeded("Supabase 인증 라이브러리를 불러오지 못했습니다.");
+      setAuthMessage("로그인 서비스를 불러오지 못했습니다.", "error");
+      return;
+    }
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      updateAccount(data.session);
+      if (currentUser) await listFiles();
+    } catch (error) {
+      updateAccount(null);
+      setAuthMessage("로그인 상태를 확인하지 못했습니다. 페이지를 새로고침해 주세요.", "error");
+    }
+  }
+
+  authForm.addEventListener("submit", event => {
+    event.preventDefault();
+    void submitAuth("signin");
+  });
+  authSignup.addEventListener("click", () => void submitAuth("signup"));
+  authSignout.addEventListener("click", async () => {
+    if (!supabase) return;
+    authSignout.disabled = true;
+    const { error } = await supabase.auth.signOut();
+    authSignout.disabled = false;
+    if (error) setAuthMessage("로그아웃에 실패했습니다. 다시 시도해 주세요.", "error");
+  });
   uploadButton.addEventListener("click", () => fileInput.click());
   fileInput.addEventListener("change", () => {
     const file = fileInput.files?.[0];
@@ -260,16 +339,13 @@
   refreshButton.addEventListener("click", () => listFiles());
   loadMoreButton.addEventListener("click", () => listFiles(true));
 
-  // Keep the drive locked immediately when the user signs out of NEXCHAT.
-  // Do not await Supabase calls inside this auth callback.
   supabase?.auth.onAuthStateChange((event, session) => {
     if (event === "SIGNED_OUT") {
-      showSignedOut();
+      updateAccount(null);
       return;
     }
-    if (event === "SIGNED_IN" && session?.user &&
-        (!currentUser || currentUser.id !== session.user.id)) {
-      currentUser = session.user;
+    if (session?.user && (!currentUser || currentUser.id !== session.user.id)) {
+      updateAccount(session);
       void listFiles();
     }
   });
