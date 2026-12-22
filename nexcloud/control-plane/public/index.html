@@ -77,6 +77,22 @@
       <section class="drive-section" id="drive">
         <div class="section-heading"><div><div class="eyebrow">NEX DATA</div><h2>내 클라우드 파일</h2></div><span class="updated">비공개 개인 저장소 · 최대 25MB/파일</span></div>
         <div class="drive-panel">
+          <section class="auth-panel" aria-labelledby="auth-title">
+            <div class="auth-heading">
+              <div><strong id="auth-title">NEXCLOUD 계정</strong><small>독립 웹사이트 전용 로그인 · NEXCHAT과 별도 브라우저 세션</small></div>
+              <span id="auth-account" class="auth-account" hidden></span>
+            </div>
+            <form id="auth-form" class="auth-form">
+              <label>이메일<input id="auth-email" type="email" autocomplete="email" placeholder="이메일 주소" required maxlength="254"></label>
+              <label>비밀번호<input id="auth-password" type="password" autocomplete="current-password" placeholder="8자 이상" minlength="8" required maxlength="128"></label>
+              <div class="auth-actions">
+                <button id="auth-submit" class="refresh-button primary-drive" type="submit">로그인</button>
+                <button id="auth-signup" class="refresh-button" type="button">새 계정 만들기</button>
+              </div>
+            </form>
+            <button id="auth-signout" class="refresh-button" type="button" hidden>로그아웃</button>
+            <p id="auth-message" class="auth-message" role="status">NEXCLOUD 계정으로 로그인하거나 새 계정을 만드세요.</p>
+          </section>
           <div class="drive-toolbar"><div><strong>내 파일</strong><small>본인 계정에서만 접근할 수 있습니다.</small></div><div class="drive-buttons"><button id="drive-refresh-button" class="refresh-button" type="button">목록 새로고침</button><button id="drive-upload-button" class="refresh-button primary-drive" type="button" disabled>＋ 파일 업로드</button><input id="drive-file-input" type="file" hidden></div></div>
           <p id="drive-status" class="drive-status" role="status">로그인 및 저장소 설정을 확인하고 있습니다.</p>
           <div id="drive-file-list" class="drive-file-list" aria-live="polite"><p class="drive-empty">파일 목록을 불러오는 중...</p></div>
