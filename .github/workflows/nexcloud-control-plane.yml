@@ -10,6 +10,7 @@ on:
       - "server.js"
       - "package.json"
       - "public/index.html"
+      - "render.yaml"
       - ".github/workflows/nexcloud-control-plane.yml"
   push:
     branches:
@@ -22,6 +23,7 @@ on:
       - "server.js"
       - "package.json"
       - "public/index.html"
+      - "render.yaml"
       - ".github/workflows/nexcloud-control-plane.yml"
 
 concurrency:
@@ -56,3 +58,8 @@ jobs:
         run: |
           test -s ../../supabase/functions/webrtc-ice/index.ts
           grep -q "Deno.serve(handleRequest)" ../../supabase/functions/webrtc-ice/index.ts
+      - name: Check standalone Render blueprint
+        run: |
+          test -s ../../render.yaml
+          grep -q "rootDir: nexcloud/control-plane" ../../render.yaml
+          grep -q "healthCheckPath: /health" ../../render.yaml

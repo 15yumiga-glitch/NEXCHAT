@@ -4,18 +4,39 @@ NEXCLOUD is the planned infrastructure layer for NEXCHAT, starting with South
 Korea (region identifier: `kr-seoul`). This repository currently contains a
 small development control plane, not a provisioned cloud region.
 
+## Open the dashboard as its own website
+
+The control plane is a standalone Node.js web app in `control-plane/`.
+It can be deployed as a separate Render Web Service using the repository-root
+`render.yaml` Blueprint:
+
+1. In Render, create a new Blueprint and select this GitHub repository.
+2. Select the `feature/nexcloud-korea-foundation` branch while reviewing this
+   draft, or use the branch after it is merged.
+3. Review the proposed service name `nexcloud-console`, free plan, and Singapore
+   hosting region before creating it.
+4. Render will provide a separate `https://nexcloud-console.onrender.com`
+   address after the service is created and deployed.
+
+The Blueprint is configured with `autoDeploy: false`; future Git pushes do not
+silently trigger deployment. A free Render web service may sleep when idle and
+wake on a later request. Singapore is the nearest configured hosting option in
+this Blueprint, **not South Korea**. `kr-seoul` remains a target-region label,
+not a claim about physical server location.
+
+This creates a separate website for the NEXCLOUD dashboard only. It does not
+provision a TURN relay, database, or Korean cloud region. No service is created
+until a user explicitly creates the Blueprint in Render.
+
 ## Control plane
 
 Located in `control-plane/`. It uses only Node.js built-in modules. When running
-inside NEXCHAT, the same process mounts it at `/nexcloud/`, so no second web
-service is needed for the development console.
+inside NEXCHAT, the same process mounts it at `/nexcloud/`.
 
 - Standalone: `/`, `/app.js`, `/styles.css`, `/health`, `/ready`, `/v1/region`, `/v1/status`.
 - Embedded in NEXCHAT: `/nexcloud/`, `/nexcloud/health`, `/nexcloud/ready`, `/nexcloud/v1/region`, `/nexcloud/v1/status`.
 - NEXCHAT also exposes `/api/nexcloud/status` for the in-app status panel.
 - Dashboard assets use relative paths and are served from a fixed allowlist.
-- Unknown routes return JSON 404; non-GET methods return JSON 405.
-- Dashboard assets are served from a fixed allowlist with a restrictive CSP.
 - API contract: `control-plane/openapi.yaml`.
 
 Run locally:
@@ -40,8 +61,6 @@ packages.
 The status endpoint never returns secret values. A configured dependency is
 not automatically considered online.
 
-The implementation plan and current blockers are tracked in [ROADMAP.md](./ROADMAP.md).
-
 ## Planned architecture
 
 - **Control plane**: health checks, region metadata, and later service discovery.
@@ -63,7 +82,7 @@ host cannot replace that network requirement.
 ## Cost and safety rules
 
 - Keep development on existing free resources.
-- Do not enable paid services or enter payment details as part of development.
+- Do not activate billable resources or enter payment details as part of development.
 - Any future billable infrastructure requires explicit approval and guardian
   involvement.
 - Never commit API keys, TURN shared secrets, passwords, or private keys.
