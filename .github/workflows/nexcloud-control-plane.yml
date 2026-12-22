@@ -43,6 +43,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
       - name: Check JavaScript syntax
         run: |
           node --check server.js
@@ -57,6 +59,8 @@ jobs:
         run: node --test ../storage/storage.test.js
       - name: Run NEXCHAT bridge and TURN configuration tests
         run: node --test ../bridge.test.js ../../turn-server/config.test.js
+      - name: Run TURN Edge Function security tests
+        run: deno test ../../supabase/functions/webrtc-ice/index.test.ts
       - name: Check TURN Edge Function source structure
         run: |
           test -s ../../supabase/functions/webrtc-ice/index.ts
