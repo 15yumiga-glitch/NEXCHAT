@@ -40,6 +40,7 @@
   let currentUser = null;
   let busy = false;
   let authBusy = false;
+  let accountEpoch = 0;
   const PAGE_SIZE = 100;
   let nextOffset = 0;
   let displayedCount = 0;
@@ -82,7 +83,14 @@
   }
 
   function updateAccount(session) {
-    currentUser = session?.user || null;
+    const nextUser = session?.user || null;
+    if ((currentUser?.id || null) !== (nextUser?.id || null)) {
+      accountEpoch += 1;
+      nextOffset = 0;
+      displayedCount = 0;
+      hasMore = false;
+    }
+    currentUser = nextUser;
     const signedIn = Boolean(currentUser);
     authForm.hidden = signedIn;
     authSignout.hidden = !signedIn;
@@ -126,6 +134,8 @@
 
   async function listFiles(append = false) {
     if (!supabase || !currentUser || busy) return;
+    const requestUser = currentUser;
+    const requestEpoch = accountEpoch;
     if (!append) {
       nextOffset = 0;
       displayedCount = 0;
@@ -136,12 +146,13 @@
     loadMoreButton.disabled = true;
     setStatus(append ? "이전 파일 다음 목록을 불러오는 중..." : "파일 목록을 불러오는 중...");
     try {
-      const { data, error } = await supabase.storage.from(BUCKET).list(currentUser.id, {
+      const { data, error } = await supabase.storage.from(BUCKET).list(requestUser.id, {
         limit: PAGE_SIZE,
         offset: nextOffset,
         sortBy: { column: "created_at", order: "desc" }
       });
       if (error) throw error;
+      if (currentUser?.id !== requestUser.id || accountEpoch !== requestEpoch) return;
       const page = data || [];
       nextOffset += page.length;
       hasMore = page.length === PAGE_SIZE;
@@ -150,7 +161,7 @@
         list.append(element("p", "drive-empty", "아직 저장된 파일이 없습니다. 파일을 올려 보세요."));
       }
       for (const file of files) {
-        const path = currentUser.id + "/" + file.name;
+        const path = requestUser.id + "/" + file.name;
         const row = element("article", "drive-file");
         const meta = element("div", "drive-file-meta");
         const name = element("strong", "drive-file-name", file.name);
@@ -174,12 +185,17 @@
       uploadButton.disabled = false;
       refreshButton.disabled = false;
     } catch (error) {
-      showError(error);
+      if (currentUser?.id === requestUser.id && accountEpoch === requestEpoch) {
+        showError(error);
+      }
     } finally {
       busy = false;
       if (currentUser) {
         refreshButton.disabled = false;
         loadMoreButton.disabled = !hasMore;
+        if (currentUser.id !== requestUser.id || accountEpoch !== requestEpoch) {
+          void listFiles();
+        }
       }
     }
   }
