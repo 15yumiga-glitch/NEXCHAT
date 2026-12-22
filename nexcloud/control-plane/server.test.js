@@ -112,6 +112,9 @@ test("dashboard serves HTML with a restrictive content security policy", async (
     assert.match(html, /NEXCLOUD Console/);
     assert.match(html, /src="app.js"/);
     assert.match(html, /href="styles.css"/);
+    assert.match(html, /시스템 요약/);
+    assert.match(html, /서비스 상태/);
+    assert.match(html, /리전 정보/);
   });
 });
 
@@ -143,5 +146,6 @@ test("dashboard refreshes status periodically only while visible", async () => {
     assert.match(script, /setInterval/);
     assert.match(script, /30000/);
     assert.match(script, /document\.visibilityState === "visible"/);
+    assert.match(script, /replaceChildren/);
   });
 });
