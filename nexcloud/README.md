@@ -6,14 +6,14 @@ small development control plane, not a provisioned cloud region.
 
 ## Control plane
 
-Located in `control-plane/`. It uses only Node.js built-in modules.
+Located in `control-plane/`. It uses only Node.js built-in modules. When running
+inside NEXCHAT, the same process mounts it at `/nexcloud/`, so no second web
+service is needed for the development console.
 
-- `GET /` — service status dashboard.
-- `GET /app.js` and `GET /styles.css` — allowlisted dashboard assets.
-- `GET /health` — process liveness.
-- `GET /ready` — control-plane process readiness only.
-- `GET /v1/region` — region metadata.
-- `GET /v1/status` — dependency configuration states, without secrets.
+- Standalone: `/`, `/app.js`, `/styles.css`, `/health`, `/ready`, `/v1/region`, `/v1/status`.
+- Embedded in NEXCHAT: `/nexcloud/`, `/nexcloud/health`, `/nexcloud/ready`, `/nexcloud/v1/region`, `/nexcloud/v1/status`.
+- NEXCHAT also exposes `/api/nexcloud/status` for the in-app status panel.
+- Dashboard assets use relative paths and are served from a fixed allowlist.
 - Unknown routes return JSON 404; non-GET methods return JSON 405.
 - Dashboard assets are served from a fixed allowlist with a restrictive CSP.
 - API contract: `control-plane/openapi.yaml`.
