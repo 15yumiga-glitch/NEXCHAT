@@ -22,7 +22,7 @@ function sendJson(res, status, body) {
 
 function serviceInventory(env = process.env) {
   const turnConfigured = Boolean(env.TURN_URLS && env.TURN_SHARED_SECRET);
-  const storageConfigured = Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY);
+  const storageConfigured = Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY);
 
   return [
     {
@@ -44,7 +44,7 @@ function serviceInventory(env = process.env) {
       name: "NEX DATA",
       state: storageConfigured ? "configured-not-verified" : "not-configured",
       detail: storageConfigured
-        ? "Storage credentials exist; database connectivity has not been tested."
+        ? "Supabase connection settings exist; database connectivity has not been tested."
         : "Persistent cloud storage is not configured for this service."
     }
   ];
