@@ -4,6 +4,14 @@ services:
     container_name: nexchat-turn
     restart: unless-stopped
     network_mode: host
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    stop_grace_period: 30s
     command:
       - -n
       - --log-file=stdout

@@ -9,7 +9,7 @@
     "dev": "node --watch server.js",
     "build:android": "cap sync android",
     "build:windows": "electron-builder --win nsis --x64 --publish never",
-    "test": "node --test nexcloud/bridge.test.js"
+    "test": "node --test nexcloud/bridge.test.js turn-server/config.test.js"
   },
   "engines": {
     "node": ">=18"

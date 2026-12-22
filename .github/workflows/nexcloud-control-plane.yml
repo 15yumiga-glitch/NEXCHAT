@@ -1,10 +1,12 @@
-name: NEXCLOUD control-plane tests
+name: NEXCLOUD and TURN relay tests
 
 on:
   workflow_dispatch:
   pull_request:
     paths:
       - "nexcloud/**"
+      - "turn-server/**"
+      - "supabase/functions/webrtc-ice/**"
       - "server.js"
       - "package.json"
       - "public/index.html"
@@ -15,6 +17,8 @@ on:
       - "feature/nexcloud-korea-foundation"
     paths:
       - "nexcloud/**"
+      - "turn-server/**"
+      - "supabase/functions/webrtc-ice/**"
       - "server.js"
       - "package.json"
       - "public/index.html"
@@ -44,7 +48,11 @@ jobs:
           node --check public/app.js
           node --check ../bridge.js
           node --check ../../server.js
-      - name: Run tests
+      - name: Run control-plane tests
         run: npm test
-      - name: Test NEXCHAT bridge
-        run: node --test ../bridge.test.js
+      - name: Run NEXCHAT bridge and TURN configuration tests
+        run: node --test ../bridge.test.js ../../turn-server/config.test.js
+      - name: Check TURN Edge Function source structure
+        run: |
+          test -s ../../supabase/functions/webrtc-ice/index.ts
+          grep -q "Deno.serve(handleRequest)" ../../supabase/functions/webrtc-ice/index.ts
