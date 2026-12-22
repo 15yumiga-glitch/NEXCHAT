@@ -354,7 +354,16 @@ function openChannelModal(categoryId=null){
   if(!isServerOwner())return;modalMode="channelCreate";$("modalTitle").textContent="채널 만들기";$("modalDesc").textContent="텍스트, 공지, 포럼, 음성 채널을 만들 수 있어요.";
   const options=serverCategories.map(c=>'<option value="'+c.id+'" '+(c.id===categoryId?'selected':'')+'>'+escapeHtml(c.name)+'</option>').join("");
   $("modalFields").innerHTML='<label for="channelNameInput">채널 이름</label><input id="channelNameInput" maxlength="80" placeholder="예: 공지사항"><label for="channelTypeInput">채널 유형</label><select id="channelTypeInput"><option value="text">텍스트 채널</option><option value="announcement">공지 채널</option><option value="forum">포럼 채널</option><option value="voice">음성 채널</option></select><label for="channelCategoryInput">카테고리</label><select id="channelCategoryInput"><option value="">카테고리 없음</option>'+options+'</select>';
-  if(categoryId)$("channelCategoryInput").value=categoryId;
+  const typeInput=$("channelTypeInput"),categoryInput=$("channelCategoryInput");
+  function chooseDefaultCategory(){
+    if(categoryId)return;
+    const wanted=typeInput.value==="voice"?"음성채널":"채팅채널";
+    const match=serverCategories.find(c=>c.name===wanted);
+    if(match)categoryInput.value=match.id;
+  }
+  if(categoryId)categoryInput.value=categoryId;
+  else chooseDefaultCategory();
+  typeInput.onchange=()=>{if(!categoryId)chooseDefaultCategory();};
   $("modalSubmit").textContent="채널 만들기";$("modalStatus").textContent="";$("modalWrap").style.display="flex";
 }
 async function saveChannelManagement(){
