@@ -1,22 +1,19 @@
 # NEXCLOUD — Korea-first cloud foundation
 
 NEXCLOUD is the planned infrastructure layer for NEXCHAT, starting with South
-Korea (region identifier: `kr-seoul`).
+Korea (region identifier: `kr-seoul`). This repository currently contains a
+small development control plane, not a provisioned cloud region.
 
-## Initial architecture
+## Control plane
 
-- **Control plane**: health checks, region metadata, and later service discovery.
-- **NEX TURN**: self-hosted Coturn relay for WebRTC media.
-- **NEX DATA**: durable chat/file storage (to be implemented separately).
-- **NEX SECURITY**: authentication and short-lived service credentials.
+Located in `control-plane/`. It uses only Node.js built-in modules.
 
-## Control-plane starter
-
-Located in `control-plane/`:
-
-- `GET /health` — process health.
-- `GET /v1/region` — region metadata and explicit service provisioning status.
-- Unknown routes return a JSON 404.
+- `GET /` — service status dashboard.
+- `GET /health` — process liveness.
+- `GET /ready` — control-plane process readiness only.
+- `GET /v1/region` — region metadata.
+- `GET /v1/status` — current dependency configuration states.
+- Unknown routes return JSON 404; non-GET methods return JSON 405.
 
 Run locally:
 
@@ -26,26 +23,43 @@ npm test
 npm start
 ```
 
-The default port is 8787. Set `PORT` and `NEXCLOUD_REGION` as environment
-variables when hosting. The test suite uses Node's built-in test runner and
-does not require third-party packages.
+Default port: 8787. Hosting can set `PORT` and `NEXCLOUD_REGION`.
+The built-in test runner requires Node.js 20 or newer and no third-party
+packages.
+
+## Service status meanings
+
+- `available`: only the control-plane process itself is responding.
+- `not-configured`: required server-side settings are absent.
+- `configured-not-verified`: settings are present, but real connectivity and
+  service health have not been tested.
+
+The status endpoint never returns secret values. A configured dependency is
+not automatically considered online.
+
+## Planned architecture
+
+- **Control plane**: health checks, region metadata, and later service discovery.
+- **NEX TURN**: Coturn relay for WebRTC media.
+- **NEX DATA**: durable chat/file storage.
+- **NEX SECURITY**: authentication and short-lived service credentials.
 
 ## Honest deployment status
 
-This repository code is not itself a cloud region. A real Korea region requires
-a server with a Korean network location, a public address, firewall rules,
-monitoring, and an operator responsible for availability and bandwidth costs.
-The region identifier is metadata only until such a host is provisioned.
+A region label is metadata, not proof of a Korean server. A real Korea region
+requires a server physically/network-located in Korea, public reachability,
+firewall rules, monitoring, and an operator responsible for availability and
+bandwidth costs.
 
-The existing `/turn-server` directory contains the Coturn deployment
-configuration. It still requires a suitable public host with inbound UDP/TCP.
-A normal HTTP-only app host cannot replace that network requirement.
+The existing repository `/turn-server` folder contains Coturn configuration.
+It still needs a suitable public host with inbound UDP/TCP and Supabase server
+secrets. An HTTP-only app host cannot replace that network requirement.
 
 ## Cost and safety rules
 
-- Keep the project in development until hosting costs and bandwidth limits are
-  known and explicitly approved by the account owner/guardian.
+- Keep development on existing free resources.
+- Do not enable paid services or enter payment details as part of development.
+- Any future billable infrastructure requires explicit approval and guardian
+  involvement.
 - Never commit API keys, TURN shared secrets, passwords, or private keys.
 - Do not expose database administration or Docker control endpoints publicly.
-- Start with one Korea-based test node; add redundancy only after measuring
-  real usage and cost.
