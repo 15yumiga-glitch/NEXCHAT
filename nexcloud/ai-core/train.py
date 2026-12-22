@@ -1,8 +1,9 @@
-"""Train NEX AI 0.1 from random initialization on a UTF-8 text corpus."""
+"""Train NEX AI from random initialization using its trained BPE tokenizer."""
 import argparse, json, random
 from pathlib import Path
 import torch
-from model import ModelConfig, NEXLanguageModel, encode_text
+from model import ModelConfig, NEXLanguageModel
+from tokenizer import NEXTokenizer
 
 def batch(data, size, width, device):
     starts = torch.randint(len(data)-width-1, (size,))
@@ -22,9 +23,10 @@ def evaluate(model, train, valid, args, device):
     model.train(); return result
 
 def main():
-    p = argparse.ArgumentParser(description="Train the original NEX AI 0.1 model")
+    p = argparse.ArgumentParser(description="Train the original NEX AI model")
     p.add_argument("--data", required=True, help="UTF-8 text corpus")
-    p.add_argument("--out", default="checkpoints/nex-ai-0.1.pt")
+    p.add_argument("--tokenizer", required=True, help="BPE tokenizer JSON from train_tokenizer.py")
+    p.add_argument("--out", default="checkpoints/nex-ai-0.2.pt")
     p.add_argument("--steps", type=int, default=500)
     p.add_argument("--batch-size", type=int, default=8)
     p.add_argument("--eval-interval", type=int, default=100)
@@ -37,13 +39,15 @@ def main():
     if device == "auto": device = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu")
     if device == "cuda" and not torch.cuda.is_available(): p.error("CUDA is unavailable")
     if device == "mps" and not torch.backends.mps.is_available(): p.error("MPS is unavailable")
-    ids = torch.tensor(encode_text(Path(a.data).read_text(encoding="utf-8")), dtype=torch.long)
+    tokenizer = NEXTokenizer.load(a.tokenizer)
+    raw = Path(a.data).read_text(encoding="utf-8")
+    ids = torch.tensor(tokenizer.encode(raw), dtype=torch.long)
     split = int(len(ids)*0.9); train, valid = ids[:split], ids[split:]
-    config = ModelConfig()
-    if min(len(train),len(valid)) <= config.block_size+1: p.error("Corpus too small for separate train and validation windows; add more UTF-8 text.")
+    config = ModelConfig(vocab_size=tokenizer.vocab_size)
+    if min(len(train),len(valid)) <= config.block_size+1: p.error("Corpus too small for separate train and validation windows.")
     model = NEXLanguageModel(config).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=3e-4)
-    print(json.dumps({"model":"NEX AI 0.1","weights":"random initialization","parameters":sum(x.numel() for x in model.parameters()),"device":device}, ensure_ascii=False))
+    print(json.dumps({"model":"NEX AI 0.2","weights":"random initialization","parameters":sum(x.numel() for x in model.parameters()),"vocab_size":tokenizer.vocab_size,"device":device}, ensure_ascii=False))
     for step in range(1,a.steps+1):
         x,y = batch(train,a.batch_size,config.block_size,device)
         _,loss = model(x,y); optimizer.zero_grad(set_to_none=True); loss.backward()
@@ -52,7 +56,9 @@ def main():
             metrics = evaluate(model,train,valid,a,device); print(json.dumps({"step":step,**metrics}))
             if not all(torch.isfinite(torch.tensor(v)) for v in metrics.values()): raise RuntimeError("Non-finite loss")
     out = Path(a.out); out.parent.mkdir(parents=True,exist_ok=True)
-    torch.save({"model":model.state_dict(),"config":config.to_dict(),"step":a.steps,"tokenizer":"utf8-byte-v1","trained_from_scratch":True},out)
+    torch.save({"model":model.state_dict(),"config":config.to_dict(),"step":a.steps,
+                "tokenizer":{"format":"nex-bpe-v1","merges":tokenizer.merges},
+                "trained_from_scratch":True},out)
     print("Saved checkpoint:",out)
 
 if __name__ == "__main__": main()
