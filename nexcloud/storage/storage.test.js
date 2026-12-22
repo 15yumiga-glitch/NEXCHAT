@@ -78,6 +78,15 @@ test("drive responds to standalone account sign-out and account changes", () => 
   assert.match(script, /currentUser\.id !== session\.user\.id/);
 });
 
+test("in-flight file listings cannot leak stale account results after sign-out or account switching", () => {
+  assert.match(script, /let accountEpoch = 0/);
+  assert.match(script, /const requestUser = currentUser/);
+  assert.match(script, /const requestEpoch = accountEpoch/);
+  assert.match(script, /currentUser\?\.id !== requestUser\.id \|\| accountEpoch !== requestEpoch/);
+  assert.match(script, /currentUser\.id !== requestUser\.id \|\| accountEpoch !== requestEpoch/);
+  assert.match(script, /void listFiles\(\)/);
+});
+
 test("failed upload and delete operations keep their error feedback visible", () => {
   assert.match(script, /let uploaded = false/);
   assert.match(script, /if \(uploaded && currentUser\) await listFiles\(\)/);
