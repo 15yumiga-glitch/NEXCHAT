@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { createServer, serviceInventory } = require("./server");
+const { createServer, serviceInventory, normalizeRegion } = require("./server");
 
 async function withServer(run, options = {}) {
   const server = createServer({
@@ -125,4 +125,11 @@ test("dashboard assets are served only from the explicit allowlist", async () =>
     assert.match(style.headers.get("content-type"), /text\/css/);
     assert.equal(traversal.status, 404);
   });
+});
+
+test("region identifiers are restricted to the Korea namespace", () => {
+  assert.equal(normalizeRegion("kr-seoul"), "kr-seoul");
+  assert.equal(normalizeRegion("KR-BUSAN"), "kr-busan");
+  assert.equal(normalizeRegion("us-west"), "kr-seoul");
+  assert.equal(normalizeRegion("../private"), "kr-seoul");
 });
