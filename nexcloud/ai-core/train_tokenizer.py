@@ -6,8 +6,6 @@ from tokenizer import NEXTokenizer
 
 def train(text, target_vocab):
     if target_vocab < 259: raise ValueError("vocab-size must be at least 259")
-    words = Counter(text.encode("utf-8").split())
-    # Preserve whitespace by training on the complete byte stream, not split words.
     sequences = [list(text.encode("utf-8"))]
     merges = []
     for _ in range(target_vocab - 259):
@@ -37,7 +35,9 @@ def main():
     a=p.parse_args()
     text=Path(a.data).read_text(encoding="utf-8")
     if len(text.encode("utf-8")) < 300: p.error("Corpus is too small; provide a broader permitted text corpus.")
-    tok=train(text,a.vocab_size)
+    # Learn merges only from the training portion; validation text is not used to fit the tokenizer.
+    train_text=text[:max(1,int(len(text)*0.9))]
+    tok=train(train_text,a.vocab_size)
     tok.save(a.out)
     print(f"Saved {a.out}: vocabulary={tok.vocab_size}, merges={len(tok.merges)}")
 
