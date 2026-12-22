@@ -81,12 +81,20 @@
   }
 
   function showError(error) {
-    const text = String(error?.message || "");
-    if (/bucket not found|not found|does not exist/i.test(text)) {
+    const message = String(error?.message || "");
+    if (/bucket not found|not found|does not exist/i.test(message)) {
       showSetupNeeded("NEX DATA 버킷이 아직 생성되지 않았습니다. 저장소 설정 SQL이 적용되면 파일 관리가 활성화됩니다.");
-      return;
+    } else if (/too large|payload.*large|file.*size/i.test(message)) {
+      setStatus("파일이 저장소의 25MB 제한을 초과했습니다.", "error");
+    } else if (/row.level security|permission denied|unauthorized|forbidden/i.test(message)) {
+      setStatus("내 계정의 파일 권한을 확인하지 못했습니다. 다시 로그인한 뒤 시도해 주세요.", "error");
+    } else if (/already exists|duplicate/i.test(message)) {
+      setStatus("같은 파일 이름이 이미 있습니다. 다시 업로드해 주세요.", "error");
+    } else if (/fetch|network|timeout|offline/i.test(message)) {
+      setStatus("네트워크 연결을 확인한 뒤 다시 시도해 주세요.", "error");
+    } else {
+      setStatus("요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.", "error");
     }
-    setStatus("요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.", "error");
   }
 
   async function listFiles() {
@@ -145,6 +153,7 @@
     refreshButton.disabled = true;
     setStatus("파일을 안전하게 업로드하는 중...");
     const path = currentUser.id + "/" + Date.now() + "-" + safeFileName(file.name);
+    let uploaded = false;
     try {
       const { error } = await supabase.storage.from(BUCKET).upload(path, file, {
         cacheControl: "3600",
@@ -152,15 +161,16 @@
         upsert: false
       });
       if (error) throw error;
+      uploaded = true;
       setStatus("업로드가 완료되었습니다.", "success");
     } catch (error) {
       showError(error);
     } finally {
       busy = false;
-      uploadButton.disabled = false;
-      refreshButton.disabled = false;
+      uploadButton.disabled = !currentUser;
+      refreshButton.disabled = !currentUser;
       fileInput.value = "";
-      await listFiles();
+      if (uploaded && currentUser) await listFiles();
     }
   }
 
@@ -187,15 +197,19 @@
     busy = true;
     uploadButton.disabled = true;
     refreshButton.disabled = true;
+    let deleted = false;
     try {
       const { error } = await supabase.storage.from(BUCKET).remove([path]);
       if (error) throw error;
+      deleted = true;
       setStatus("파일을 삭제했습니다.", "success");
     } catch (error) {
       showError(error);
     } finally {
       busy = false;
-      await listFiles();
+      uploadButton.disabled = !currentUser;
+      refreshButton.disabled = !currentUser;
+      if (deleted && currentUser) await listFiles();
     }
   }
 
