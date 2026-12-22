@@ -2,7 +2,21 @@
 
 NEXCLOUD is the planned infrastructure layer for NEXCHAT, starting with South
 Korea (region identifier: `kr-seoul`). This repository currently contains a
-small development control plane, not a provisioned cloud region.
+development control plane and responsive web console, not a provisioned cloud
+region.
+
+## Console
+
+The console includes:
+- System summary and last-checked time.
+- Control-plane response status.
+- Configuration status for TURN and storage dependencies.
+- Korea target-region metadata.
+- Automatic status refresh every 30 seconds while the page is visible.
+- Responsive desktop and mobile layouts.
+
+Open the dashboard at `/`. Its API is read-only and does not expose secret
+values. A configured dependency is never described as verified connectivity.
 
 ## Open the dashboard as its own website
 
@@ -30,8 +44,8 @@ until a user explicitly creates the Blueprint in Render.
 
 ## Control plane
 
-Located in `control-plane/`. It uses only Node.js built-in modules. When running
-inside NEXCHAT, the same process mounts it at `/nexcloud/`.
+Located in `control-plane/`. It uses only Node.js built-in modules. When
+running inside NEXCHAT, the same process mounts it at `/nexcloud/`.
 
 - Standalone: `/`, `/app.js`, `/styles.css`, `/health`, `/ready`, `/v1/region`, `/v1/status`.
 - Embedded in NEXCHAT: `/nexcloud/`, `/nexcloud/health`, `/nexcloud/ready`, `/nexcloud/v1/region`, `/nexcloud/v1/status`.
@@ -70,10 +84,11 @@ not automatically considered online.
 
 ## Honest deployment status
 
-A region label is metadata, not proof of a Korean server. A real Korea region
-requires a server physically/network-located in Korea, public reachability,
-firewall rules, monitoring, and an operator responsible for availability and
-bandwidth costs.
+The dashboard code is in a GitHub feature branch and is not deployed as a
+separate website yet. A region label is metadata, not proof of a Korean server.
+A real Korea region requires a server physically/network-located in Korea,
+public reachability, firewall rules, monitoring, and an operator responsible
+for availability and bandwidth costs.
 
 The existing repository `/turn-server` folder contains Coturn configuration.
 It still needs a suitable public host with inbound UDP/TCP. An HTTP-only app
