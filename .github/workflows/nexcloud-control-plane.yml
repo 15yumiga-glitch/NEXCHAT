@@ -38,3 +38,5 @@ jobs:
           node --check public/app.js
       - name: Run tests
         run: npm test
+      - name: Test NEXCHAT bridge
+        run: node --test ../bridge.test.js
