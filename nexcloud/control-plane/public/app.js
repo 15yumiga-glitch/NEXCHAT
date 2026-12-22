@@ -12,7 +12,11 @@ function escapeHtml(value) {
   }[ch]));
 }
 
-let refreshInFlight = false;\n\nasync function refreshStatus() {\n  if (refreshInFlight) return;\n  refreshInFlight = true;
+let refreshInFlight = false;
+
+async function refreshStatus() {
+  if (refreshInFlight) return;
+  refreshInFlight = true;
   const button = document.getElementById("refresh");
   button.disabled = true;
   button.textContent = "확인 중…";
