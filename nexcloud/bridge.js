@@ -18,7 +18,7 @@ function parseControlPlaneUrl(value) {
     throw new Error("NEXCLOUD_CONTROL_PLANE_URL must be a valid URL.");
   }
 
-  const hostname = url.hostname.replace(/^\\[|\\]$/g, "");
+  const hostname = url.hostname.replace(/^\[|\]$/g, "");
   const localHttp = url.protocol === "http:" &&
     ["localhost", "127.0.0.1", "::1"].includes(hostname);
 
@@ -29,9 +29,10 @@ function parseControlPlaneUrl(value) {
       !["", "/", "/nexcloud"].includes(url.pathname)) {
     throw new Error("NEXCLOUD URL must be an origin without credentials, path, query, or fragment.");
   }
-  if (!localHttp && (url.hostname.endsWith(".localhost") ||
-      url.hostname.endsWith(".local") || url.hostname.endsWith(".internal") ||
-      /^\d{1,3}(\.\d{1,3}){3}$/.test(url.hostname))) {
+  if (!localHttp && (hostname.endsWith(".localhost") ||
+      hostname.endsWith(".local") || hostname.endsWith(".internal") || isIP(hostname))) {
+    throw new Error("NEXCLOUD URL must use a public HTTPS hostname.");
+  }
     throw new Error("NEXCLOUD URL must use a public HTTPS hostname.");
   }
 
