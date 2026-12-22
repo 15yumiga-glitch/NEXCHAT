@@ -30,7 +30,7 @@ def main():
 
         common = ["--data", corpus, "--tokenizer", tokenizer_path,
                   "--out", checkpoint, "--batch-size", "2",
-                  "--eval-interval", "2", "--device", "cpu"]
+                  "--eval-interval", "2", "--save-interval", "1", "--device", "cpu"]
         run(here / "train.py", *common, "--steps", "2")
         assert checkpoint.is_file() and checkpoint.stat().st_size > 0
 
