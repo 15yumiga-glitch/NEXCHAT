@@ -208,7 +208,53 @@ async function authState(){const {data}=await supabase.auth.getSession();if(data
 supabase.auth.onAuthStateChange((_e,s)=>{if(s?.user){currentUser=s.user;paintProfile(s.user);showWorkspace();loadServers();}else{currentUser=null;current=null;servers.splice(0,servers.length);showGate();}});
 
  $("logout").onclick=async()=>{await supabase.auth.signOut();};
- $("settings").onclick=()=>toast("계정 설정은 준비 중이에요.");
+
+ async function refreshNexcloudStatus(){
+  const body=$("nexcloudStatusBody"),button=$("modalSubmit");
+  if(!body)return;
+  body.textContent="NEXCLOUD 연결 상태를 확인하고 있어요...";
+  button.disabled=true;
+  try{
+   const response=await fetch("/api/nexcloud/status",{cache:"no-store"});
+   if(!response.ok)throw new Error("HTTP "+response.status);
+   const data=await response.json();
+   const title=document.createElement("strong");
+   title.textContent=!data.configured?"연결 설정 대기 중":data.connected?"제어 서버 연결됨":"서버에 연결할 수 없음";
+   const detail=document.createElement("p");
+   detail.textContent=data.message||"상태 정보가 없습니다.";
+   detail.style.cssText="font-size:13px;line-height:1.6;color:#b5bac1;margin:8px 0;";
+   const region=document.createElement("p");
+   region.textContent="리전: "+(data.region?.name||"대한민국")+" ("+(data.region?.id||"kr-seoul")+")";
+   region.style.cssText="font-size:12px;color:#dbdee1;margin:8px 0;";
+   const list=document.createElement("div");
+   list.style.cssText="display:grid;gap:8px;margin-top:12px;";
+   (data.services||[]).forEach(service=>{
+    const item=document.createElement("div");
+    item.style.cssText="background:#232428;border-radius:6px;padding:10px;font-size:12px;";
+    const name=document.createElement("strong");name.textContent=service.name+" · "+({
+     "available":"응답 중","not-configured":"미설정","configured-not-verified":"설정됨 · 미검증"
+    }[service.state]||"상태 미확인");
+    const note=document.createElement("div");note.textContent=service.detail;
+    note.style.cssText="color:#949ba4;margin-top:4px;line-height:1.5;";
+    item.append(name,note);list.append(item);
+   });
+   body.replaceChildren(title,detail,region,list);
+  }catch(error){
+   body.textContent="상태 확인에 실패했어요. NEXCHAT의 서버 상태를 확인해 주세요.";
+  }finally{button.disabled=false;}
+ }
+ function openNexcloudStatus(){
+  modalMode="nexcloudStatus";
+  $("modalTitle").textContent="NEXCLOUD 연결 상태";
+  $("modalDesc").textContent="NEXCHAT과 NEXCLOUD의 선택적 연결 상태입니다.";
+  $("modalFields").innerHTML='<div id="nexcloudStatusBody" style="background:#2b2d31;border-radius:6px;padding:14px;color:#dbdee1;font-size:13px;">확인 중...</div>';
+  $("modalStatus").textContent="NEXCLOUD 연결이 아직 설정되지 않아도 기존 채팅 기능에는 영향이 없어요.";
+  $("modalSubmit").textContent="새로고침";
+  $("modalWrap").style.display="flex";
+  refreshNexcloudStatus();
+ }
+
+ $("settings").onclick=openNexcloudStatus;
  $("discover").onclick=()=>toast("공개 서버 탐색은 아직 준비 중이에요.");
  function toast(msg){$("modalStatus").textContent=msg;if(!$("modalWrap").style.display||$("modalWrap").style.display==="none"){alert(msg);}}
  function openModal(mode){modalMode=mode;$("modalWrap").style.display="flex";$("modalStatus").textContent="";if(mode==="create"){$("modalTitle").textContent="서버 만들기";$("modalDesc").textContent="친구들과 함께할 서버 이름을 정하세요.";$("modalFields").innerHTML='<label for="serverNameInput">서버 이름</label><input id="serverNameInput" maxlength="40" placeholder="예: 우리들의 공간">';$("modalSubmit").textContent="만들기";}else{$("modalTitle").textContent="서버 참가하기";$("modalDesc").textContent="친구에게 받은 초대 링크 또는 7자리 코드를 입력하세요.";$("modalFields").innerHTML='<label for="inviteInput">초대 링크 또는 코드</label><input id="inviteInput" placeholder="초대 링크 붙여넣기">';$("modalSubmit").textContent="참가하기";} }
@@ -216,6 +262,7 @@ supabase.auth.onAuthStateChange((_e,s)=>{if(s?.user){currentUser=s.user;paintPro
  $("modalClose").onclick=closeModal;$("modalCancel").onclick=closeModal;$("modalWrap").onclick=e=>{if(e.target===$("modalWrap"))closeModal();};
  $("addServer").onclick=()=>openModal("create");$("createWelcome").onclick=()=>openModal("create");$("joinWelcome").onclick=()=>openModal("join");$("serverMenu").onclick=()=>current?openChannelManager():openModal("create");
  $("modalSubmit").onclick=async()=>{
+  if(modalMode==="nexcloudStatus"){await refreshNexcloudStatus();return;}
   if(modalMode==="serverRename"){await saveServerRename();return;}if(modalMode==="eventCreate"){await saveServerEvent();return;}
   if(modalMode==="onboardingSave"){await saveOnboardingSettings();return;}
   if(modalMode==="onboardingAccept"){await acceptOnboarding();return;}
