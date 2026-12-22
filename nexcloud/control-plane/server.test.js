@@ -2,10 +2,14 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { createServer } = require("./server");
+const { createServer, serviceInventory } = require("./server");
 
-async function withServer(run) {
-  const server = createServer({ region: "kr-test", startedAt: "2026-01-01T00:00:00.000Z" });
+async function withServer(run, options = {}) {
+  const server = createServer({
+    region: "kr-test",
+    startedAt: "2026-01-01T00:00:00.000Z",
+    env: options.env || {}
+  });
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
   try {
@@ -27,16 +31,48 @@ test("health endpoint reports control-plane status", async () => {
   });
 });
 
-test("region endpoint does not claim unprovisioned services are online", async () => {
+test("ready endpoint describes process readiness only", async () => {
+  await withServer(async base => {
+    const response = await fetch(`${base}/ready`);
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.ready, true);
+    assert.match(body.note, /does not certify dependent services/);
+  });
+});
+
+test("region endpoint identifies the intended country and development status", async () => {
   await withServer(async base => {
     const response = await fetch(`${base}/v1/region`);
     const body = await response.json();
     assert.equal(response.status, 200);
     assert.equal(body.country, "KR");
-    assert.equal(body.services.controlPlane, "available");
-    assert.equal(body.services.turnRelay, "not-provisioned");
-    assert.equal(body.services.storage, "not-configured");
+    assert.equal(body.status, "development");
   });
+});
+
+test("status endpoint lists unconfigured dependencies honestly", async () => {
+  await withServer(async base => {
+    const response = await fetch(`${base}/v1/status`);
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.environment, "development");
+    assert.equal(body.region.id, "kr-test");
+    assert.equal(body.services.find(item => item.id === "controlPlane").state, "available");
+    assert.equal(body.services.find(item => item.id === "turnRelay").state, "not-configured");
+    assert.equal(body.services.find(item => item.id === "storage").state, "not-configured");
+  });
+});
+
+test("configured dependencies are never reported as verified", () => {
+  const services = serviceInventory({
+    TURN_URLS: "turn:example.invalid:3478",
+    TURN_SHARED_SECRET: "test-only",
+    SUPABASE_URL: "https://example.supabase.co",
+    SUPABASE_SERVICE_ROLE_KEY: "test-only"
+  });
+  assert.equal(services.find(item => item.id === "turnRelay").state, "configured-not-verified");
+  assert.equal(services.find(item => item.id === "storage").state, "configured-not-verified");
 });
 
 test("unknown routes return a JSON 404", async () => {
@@ -45,5 +81,15 @@ test("unknown routes return a JSON 404", async () => {
     const body = await response.json();
     assert.equal(response.status, 404);
     assert.equal(body.error, "NOT_FOUND");
+  });
+});
+
+test("non-GET methods are rejected", async () => {
+  await withServer(async base => {
+    const response = await fetch(`${base}/v1/status`, { method: "POST" });
+    const body = await response.json();
+    assert.equal(response.status, 405);
+    assert.equal(response.headers.get("allow"), "GET");
+    assert.equal(body.error, "METHOD_NOT_ALLOWED");
   });
 });
