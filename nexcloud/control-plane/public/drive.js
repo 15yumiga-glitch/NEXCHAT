@@ -221,5 +221,20 @@
     if (file) uploadFile(file);
   });
   refreshButton.addEventListener("click", listFiles);
+
+  // Keep the drive locked immediately when the user signs out of NEXCHAT.
+  // Do not await Supabase calls inside this auth callback.
+  supabase?.auth.onAuthStateChange((event, session) => {
+    if (event === "SIGNED_OUT") {
+      showSignedOut();
+      return;
+    }
+    if (event === "SIGNED_IN" && session?.user &&
+        (!currentUser || currentUser.id !== session.user.id)) {
+      currentUser = session.user;
+      void listFiles();
+    }
+  });
+
   initialize();
 })();
