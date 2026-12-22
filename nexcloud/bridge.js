@@ -23,7 +23,7 @@ function parseControlPlaneUrl(value) {
     throw new Error("NEXCLOUD control plane must use HTTPS.");
   }
   if (url.username || url.password || url.search || url.hash ||
-      (url.pathname !== "/" && url.pathname !== "")) {
+      !["", "/", "/nexcloud"].includes(url.pathname)) {
     throw new Error("NEXCLOUD URL must be an origin without credentials, path, query, or fragment.");
   }
   if (!localHttp && (url.hostname.endsWith(".localhost") ||
@@ -32,7 +32,7 @@ function parseControlPlaneUrl(value) {
     throw new Error("NEXCLOUD URL must use a public HTTPS hostname.");
   }
 
-  return url.origin;
+  return url.origin + (url.pathname === "/nexcloud" ? "/nexcloud" : "");
 }
 
 async function readJson(fetchImpl, url, timeoutMs) {
@@ -51,7 +51,8 @@ async function readJson(fetchImpl, url, timeoutMs) {
 }
 
 async function getNexcloudStatus(options = {}) {
-  const configuredUrl = options.baseUrl ?? process.env.NEXCLOUD_CONTROL_PLANE_URL;
+  const configuredUrl = options.baseUrl ?? process.env.NEXCLOUD_CONTROL_PLANE_URL ??
+    `http://127.0.0.1:${process.env.PORT || 3000}/nexcloud`;
   if (!configuredUrl) {
     return {
       configured: false,
