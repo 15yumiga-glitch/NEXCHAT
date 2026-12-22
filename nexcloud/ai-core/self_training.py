@@ -70,7 +70,8 @@ def run_cycle(args):
     command = [sys.executable, str(Path(__file__).with_name("train.py")),
                "--data", str(corpus_path), "--tokenizer", args.tokenizer,
                "--out", str(checkpoint), "--steps", str(args.steps_per_cycle),
-               "--eval-interval", str(args.eval_interval), "--device", args.device]
+               "--eval-interval", str(args.eval_interval), "--save-interval", str(args.eval_interval),
+               "--device", args.device]
     if checkpoint.exists():
         command.append("--resume")
     print("Starting approved-data training cycle:", json.dumps(sources, ensure_ascii=False))
