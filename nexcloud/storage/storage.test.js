@@ -76,6 +76,9 @@ test("drive responds to standalone account sign-out and account changes", () => 
   assert.match(script, /updateAccount\(null\)/);
   assert.match(script, /session\?\.user/);
   assert.match(script, /currentUser\.id !== session\.user\.id/);
+  assert.match(script, /auth\.signOut/);
+  assert.match(script, /finally \{\s*authSignout\.disabled = false/);
+  assert.match(script, /window\.setTimeout\(\(\) => \{ void listFiles\(\); \}, 0\)/);
 });
 
 test("in-flight file listings cannot leak stale account results after sign-out or account switching", () => {
