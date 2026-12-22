@@ -10,9 +10,9 @@ billable resource while working through this roadmap.
 - [x] Add process health and readiness endpoints.
 - [x] Add Korea-only region metadata.
 - [x] Add dependency configuration status without returning secrets.
-- [x] Add a responsive status dashboard with automatic refresh.
+- [x] Build a responsive console with system summary, service cards, region information, and automatic refresh.
 - [x] Add an OpenAPI contract and automated tests.
-- [x] Run the test suite in GitHub Actions.
+- [x] Add GitHub Actions validation workflow.
 
 ## Phase 1 — Connect NEXCHAT to NEXCLOUD
 
