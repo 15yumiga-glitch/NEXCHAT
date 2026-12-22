@@ -114,3 +114,33 @@ test("NEXCHAT settings inline script remains valid JavaScript", async () => {
   assert.ok(appScript, "NEXCLOUD settings script should exist");
   assert.doesNotThrow(() => new vm.Script(appScript[1]));
 });
+
+test("mounted NEXCLOUD control plane works through the NEXCHAT same-origin prefix", async () => {
+  const http = require("node:http");
+  const { createServer } = require("./control-plane/server");
+  const controlPlane = createServer({ region: "kr-seoul", env: {} });
+  const host = http.createServer((req, res) => {
+    if (!req.url.startsWith("/nexcloud")) {
+      res.writeHead(404).end();
+      return;
+    }
+    req.url = req.url.slice("/nexcloud".length) || "/";
+    controlPlane.emit("request", req, res);
+  });
+  await new Promise((resolve, reject) => {
+    host.once("error", reject);
+    host.listen(0, "127.0.0.1", resolve);
+  });
+  try {
+    const address = host.address();
+    const result = await getNexcloudStatus({
+      baseUrl: `http://127.0.0.1:${address.port}/nexcloud`
+    });
+    assert.equal(result.configured, true);
+    assert.equal(result.connected, true);
+    assert.equal(result.region.id, "kr-seoul");
+    assert.equal(result.services.find(item => item.id === "turnRelay").state, "not-configured");
+  } finally {
+    await new Promise(resolve => host.close(resolve));
+  }
+});
