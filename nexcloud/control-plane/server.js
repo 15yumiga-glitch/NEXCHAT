@@ -9,6 +9,17 @@ const REGION = normalizeRegion(process.env.NEXCLOUD_REGION);
 const SERVICE_NAME = "NEXCLOUD";
 const STARTED_AT = new Date().toISOString();
 const PUBLIC_DIR = path.join(__dirname, "public");
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "base-uri 'none'",
+  "object-src 'none'",
+  "frame-ancestors 'none'",
+  "form-action 'self'",
+  "style-src 'self'",
+  "script-src 'self' https://cdn.jsdelivr.net",
+  "connect-src 'self' https://cgjpyezbfvwwhazcewgt.supabase.co wss://cgjpyezbfvwwhazcewgt.supabase.co",
+  "img-src 'self' data:"
+].join("; ");
 const ASSETS = {
   "/app.js": { file: "app.js", type: "text/javascript; charset=utf-8" },
   "/styles.css": { file: "styles.css", type: "text/css; charset=utf-8" },
@@ -20,12 +31,18 @@ function normalizeRegion(value) {
   return /^kr-[a-z0-9-]{2,30}$/.test(candidate) ? candidate : "kr-seoul";
 }
 
+function applySecurityHeaders(res) {
+  res.setHeader("content-security-policy", CONTENT_SECURITY_POLICY);
+  res.setHeader("x-content-type-options", "nosniff");
+  res.setHeader("x-frame-options", "DENY");
+  res.setHeader("referrer-policy", "no-referrer");
+  res.setHeader("permissions-policy", "camera=(), microphone=(), geolocation=()");
+}
+
 function sendJson(res, status, body) {
   res.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
-    "cache-control": "no-store",
-    "x-content-type-options": "nosniff",
-    "referrer-policy": "no-referrer"
+    "cache-control": "no-store"
   });
   res.end(JSON.stringify(body));
 }
@@ -66,6 +83,7 @@ function createServer(options = {}) {
   const env = options.env || process.env;
 
   return http.createServer((req, res) => {
+    applySecurityHeaders(res);
     const url = new URL(req.url || "/", "http://localhost");
 
     if (req.method === "GET" && url.pathname === "/") {
@@ -73,10 +91,7 @@ function createServer(options = {}) {
       if (!fs.existsSync(file)) return sendJson(res, 503, { error: "DASHBOARD_NOT_BUILT" });
       res.writeHead(200, {
         "content-type": "text/html; charset=utf-8",
-        "cache-control": "no-store",
-        "x-content-type-options": "nosniff",
-        "referrer-policy": "no-referrer",
-        "content-security-policy": "default-src 'self'; style-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://cgjpyezbfvwwhazcewgt.supabase.co wss://cgjpyezbfvwwhazcewgt.supabase.co; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'"
+        "cache-control": "no-store"
       });
       return fs.createReadStream(file).pipe(res);
     }
@@ -87,8 +102,7 @@ function createServer(options = {}) {
       if (!fs.existsSync(file)) return sendJson(res, 404, { error: "ASSET_NOT_FOUND" });
       res.writeHead(200, {
         "content-type": asset.type,
-        "cache-control": "public, max-age=300",
-        "x-content-type-options": "nosniff"
+        "cache-control": "public, max-age=300"
       });
       return fs.createReadStream(file).pipe(res);
     }
@@ -165,4 +179,4 @@ if (require.main === module) {
   process.on("SIGINT", shutdown);
 }
 
-module.exports = { createServer, serviceInventory, normalizeRegion };
+module.exports = { createServer, serviceInventory, normalizeRegion, applySecurityHeaders };
