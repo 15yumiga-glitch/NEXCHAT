@@ -53,7 +53,7 @@ function serviceInventory(env = process.env, aiStatus = null) {
   const turnConfigured = Boolean(env.TURN_URLS && env.TURN_SHARED_SECRET);
   const storageConfigured = Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY);
 
-  return [
+  const services = [
     {
       id: "controlPlane",
       name: "NEX Control Plane",
@@ -107,6 +107,7 @@ function createServer(options = {}) {
   const region = normalizeRegion(options.region || REGION);
   const startedAt = options.startedAt || STARTED_AT;
   const env = options.env || process.env;
+  const aiService = options.aiService || createAiService({ env, fetchImpl: options.fetchImpl });
 
   return http.createServer((req, res) => {
     applySecurityHeaders(res);
@@ -161,7 +162,25 @@ function createServer(options = {}) {
       });
     }
 
-    if (req.method === "GET" && url.pathname === "/v1/ai/status") {\n      return sendJson(res, 200, aiService.status());\n    }\n\n    if (req.method === "POST" && url.pathname === "/v1/ai/chat") {\n      readJsonBody(req).then(body => aiService.chat({\n        authorization: req.headers.authorization || "",\n        mode: body?.mode,\n        messages: body?.messages\n      })).then(result => sendJson(res, 200, result)).catch(error => {\n        if (!res.headersSent && !res.destroyed) sendJson(res, error.status || 502, {\n          error: error.code || "AI_REQUEST_FAILED",\n          message: error.message || "NEX AI 요청을 처리하지 못했습니다."\n        });\n      });\n      return;\n    }\n\n    if (req.method === "GET" && url.pathname === "/v1/status") {
+    if (req.method === "GET" && url.pathname === "/v1/ai/status") {
+      return sendJson(res, 200, aiService.status());
+    }
+
+    if (req.method === "POST" && url.pathname === "/v1/ai/chat") {
+      readJsonBody(req).then(body => aiService.chat({
+        authorization: req.headers.authorization || "",
+        mode: body?.mode,
+        messages: body?.messages
+      })).then(result => sendJson(res, 200, result)).catch(error => {
+        if (!res.headersSent && !res.destroyed) sendJson(res, error.status || 502, {
+          error: error.code || "AI_REQUEST_FAILED",
+          message: error.message || "NEX AI 요청을 처리하지 못했습니다."
+        });
+      });
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/v1/status") {
       return sendJson(res, 200, {
         service: SERVICE_NAME,
         environment: "development",
