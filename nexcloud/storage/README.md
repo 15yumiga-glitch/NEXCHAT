@@ -16,6 +16,9 @@ network** and does not create a Korean storage region.
 - No service-role or secret key is sent to the browser.
 - The dashboard uses the same-origin NEXCHAT sessionStorage session. Open
   `/nexcloud/` in the same browser tab after signing into NEXCHAT.
+- The dashboard Content Security Policy explicitly permits only the pinned
+  Supabase SDK CDN and this project's HTTPS/WebSocket endpoints.
+- The drive reacts to NEXCHAT sign-out and locks its controls immediately.
 
 ## Setup
 
