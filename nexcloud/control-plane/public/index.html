@@ -10,6 +10,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
   <script src="app.js" defer></script>
   <script src="drive.js" defer></script>
+  <script src="ai.js" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -23,6 +24,7 @@
       <a class="nav-item" href="#services"><span class="nav-icon">◈</span> 서비스 상태</a>
       <a class="nav-item" href="#region-panel"><span class="nav-icon">◎</span> 리전 정보</a>
       <a class="nav-item" href="#drive"><span class="nav-icon">▤</span> NEX DATA 드라이브</a>
+      <a class="nav-item" href="#ai-panel"><span class="nav-icon">✦</span> NEX AI</a>
       <div class="sidebar-bottom">
         <span class="side-dot"></span>
         <span><strong>개발 환경</strong><small>Preview foundation</small></span>
@@ -97,6 +99,30 @@
           <p id="drive-status" class="drive-status" role="status">로그인 및 저장소 설정을 확인하고 있습니다.</p>
           <div id="drive-file-list" class="drive-file-list" aria-live="polite"><p class="drive-empty">파일 목록을 불러오는 중...</p></div>
           <button id="drive-load-more" class="refresh-button drive-load-more" type="button" hidden>파일 더 불러오기</button>
+        </div>
+      </section>
+
+      <section class="ai-section" id="ai-panel">
+        <div class="section-heading"><div><div class="eyebrow">NEX INTELLIGENCE</div><h2>NEX AI</h2></div><span id="ai-connection" class="ai-connection" data-kind="wait">모델 연결 상태 확인 중</span></div>
+        <div class="ai-workspace">
+          <aside class="ai-sidebar">
+            <div class="ai-brand"><span class="ai-mark">✦</span><div><strong>NEX AI</strong><small>YOUR CLOUD ASSISTANT</small></div></div>
+            <div class="ai-feature active"><strong>AI CHAT</strong><small>일반 대화와 질문</small></div>
+            <label class="ai-mode-label" for="ai-mode">작업 모드</label>
+            <select id="ai-mode" class="ai-mode"><option value="chat">AI CHAT · 일반 대화</option><option value="coder">AI CODER · 개발 지원</option></select>
+            <div class="ai-feature disabled"><strong>AI ADMIN</strong><small>클라우드 관리 · 준비 중</small></div>
+            <div class="ai-feature disabled"><strong>AI SECURITY</strong><small>보안 분석 · 준비 중</small></div>
+            <p class="ai-sidebar-note">관리·보안 자동 작업은 별도 권한과 승인 기능을 갖춘 뒤 추가됩니다.</p>
+          </aside>
+          <div class="ai-chat">
+            <div class="ai-chat-head"><div><strong>새 대화</strong><small>대화 내용은 현재 브라우저 화면에만 유지됩니다.</small></div><button id="ai-clear" class="refresh-button" type="button">새 대화</button></div>
+            <div id="ai-messages" class="ai-messages" aria-live="polite"><div class="ai-empty">안녕하세요. NEX AI입니다.<br>로그인 후 모델 연결이 설정되면 대화를 시작할 수 있어요.</div></div>
+            <form id="ai-form" class="ai-form">
+              <textarea id="ai-input" rows="2" maxlength="6000" placeholder="NEX AI에게 메시지를 입력하세요..." aria-label="NEX AI 메시지" required></textarea>
+              <button id="ai-send" class="refresh-button primary-drive" type="submit">보내기 ↑</button>
+            </form>
+            <p id="ai-status" class="ai-status" role="status">NEXCLOUD 계정 로그인이 필요합니다. 실제 모델 연결은 아직 설정되지 않았습니다.</p>
+          </div>
         </div>
       </section>
 
