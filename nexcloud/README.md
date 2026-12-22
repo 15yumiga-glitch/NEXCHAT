@@ -40,7 +40,7 @@ packages.
 The status endpoint never returns secret values. A configured dependency is
 not automatically considered online.
 
-## Planned architecture
+The implementation plan and current blockers are tracked in [ROADMAP.md](./ROADMAP.md).\n\n## Planned architecture
 
 - **Control plane**: health checks, region metadata, and later service discovery.
 - **NEX TURN**: Coturn relay for WebRTC media.
