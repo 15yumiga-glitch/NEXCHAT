@@ -76,7 +76,7 @@ function createServer(options = {}) {
         "cache-control": "no-store",
         "x-content-type-options": "nosniff",
         "referrer-policy": "no-referrer",
-        "content-security-policy": "default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'"
+        "content-security-policy": "default-src 'self'; style-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://cgjpyezbfvwwhazcewgt.supabase.co wss://cgjpyezbfvwwhazcewgt.supabase.co; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'"
       });
       return fs.createReadStream(file).pipe(res);
     }
