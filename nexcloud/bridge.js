@@ -1,5 +1,7 @@
 "use strict";
 
+const { isIP } = require("node:net");
+
 const DEFAULT_REGION = {
   id: "kr-seoul",
   country: "KR",
@@ -16,8 +18,9 @@ function parseControlPlaneUrl(value) {
     throw new Error("NEXCLOUD_CONTROL_PLANE_URL must be a valid URL.");
   }
 
+  const hostname = url.hostname.replace(/^\\[|\\]$/g, "");
   const localHttp = url.protocol === "http:" &&
-    ["localhost", "127.0.0.1", "::1"].includes(url.hostname);
+    ["localhost", "127.0.0.1", "::1"].includes(hostname);
 
   if (url.protocol !== "https:" && !localHttp) {
     throw new Error("NEXCLOUD control plane must use HTTPS.");
