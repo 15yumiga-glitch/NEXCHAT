@@ -29,8 +29,11 @@ disable usage safeguards.
 
 ## Current feature behavior
 
-The dashboard can upload, list, download via short-lived signed URLs, and delete
-the signed-in user's own files after the bucket exists. It refuses to use the
+The dashboard can upload, list (100 items per page with load-more), download
+via short-lived signed URLs, and delete the signed-in user's own files after the
+bucket exists. Object names include a unique upload ID to avoid accidental
+same-name collisions. Failed upload/delete attempts retain their error message
+instead of being overwritten by a later list refresh. It refuses to use the
 bucket if the user is not authenticated. The UI reports a setup-needed state if
 the bucket is not yet provisioned.
 
