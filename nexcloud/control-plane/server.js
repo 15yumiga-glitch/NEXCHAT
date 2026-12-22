@@ -14,7 +14,12 @@ const ASSETS = {
   "/styles.css": { file: "styles.css", type: "text/css; charset=utf-8" }
 };
 
-function normalizeRegion(value) {\n  const candidate = String(value || "kr-seoul").trim().toLowerCase();\n  return /^kr-[a-z0-9-]{2,30}$/.test(candidate) ? candidate : "kr-seoul";\n}\n\nfunction sendJson(res, status, body) {
+function normalizeRegion(value) {
+  const candidate = String(value || "kr-seoul").trim().toLowerCase();
+  return /^kr-[a-z0-9-]{2,30}$/.test(candidate) ? candidate : "kr-seoul";
+}
+
+function sendJson(res, status, body) {
   res.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store",
