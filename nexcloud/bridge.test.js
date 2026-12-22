@@ -103,3 +103,14 @@ test("never returns upstream exception details", async () => {
   assert.equal(result.connected, false);
   assert.equal(JSON.stringify(result).includes("secret"), false);
 });
+
+test("NEXCHAT settings inline script remains valid JavaScript", async () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const vm = require("node:vm");
+  const html = fs.readFileSync(path.join(__dirname, "../public/index.html"), "utf8");
+  const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/g)];
+  const appScript = scripts.find(match => match[1].includes("openNexcloudStatus"));
+  assert.ok(appScript, "NEXCLOUD settings script should exist");
+  assert.doesNotThrow(() => new vm.Script(appScript[1]));
+});
