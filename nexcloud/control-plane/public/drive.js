@@ -64,8 +64,8 @@
     list.replaceChildren();
     const message = element("p", "drive-empty", "NEXCHAT에 로그인한 뒤 같은 탭에서 /nexcloud/를 다시 열어 주세요.");
     const link = element("a", "drive-login-link", "NEXCHAT 로그인으로 이동");
-    link.href = "/";
-    message.append(document.createTextNode(" "));
+    link.href = "https://nexchat-scfk.onrender.com/";
+    message.append(document.createTextNode(" 로그인 후 같은 탭에서 NEXCHAT의 /nexcloud/로 다시 들어오세요. "));
     message.append(link);
     list.append(message);
     uploadButton.disabled = true;
