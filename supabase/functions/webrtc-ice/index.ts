@@ -103,13 +103,13 @@ function base64(bytes: Uint8Array) {
 
 /** Accept only TURN URLs with a hostname/IP, optional port, and optional transport. */
 export function isValidTurnUrl(value: string): boolean {
-  const match = /^(turn|turns):((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?|\\d{1,3}(?:\\.\\d{1,3}){3})(?::(\\d{1,5}))?(?:\\?transport=(udp|tcp))?$/i.exec(value);
+  const match = /^(turn|turns):((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?|\d{1,3}(?:\.\d{1,3}){3})(?::(\d{1,5}))?(?:\?transport=(udp|tcp))?$/i.exec(value);
   if (!match) return false;
 
   const hostname = match[2].toLowerCase();
   if (hostname === "localhost" || hostname.endsWith(".localhost") || hostname.endsWith(".local")) return false;
 
-  if (/^\\d/.test(hostname)) {
+  if (/^\d/.test(hostname)) {
     const octets = hostname.split(".").map(Number);
     if (octets.length !== 4 || octets.some((octet) => octet < 0 || octet > 255)) return false;
     if (octets[0] === 10 || octets[0] === 127 || octets[0] === 0 ||
