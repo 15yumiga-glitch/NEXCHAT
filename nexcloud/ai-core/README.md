@@ -4,22 +4,49 @@ NEX AI is a small decoder-only Transformer initialized with random weights. It d
 
 ## Included
 - Causal Transformer with configurable vocabulary size.
-- Byte-level BPE tokenizer trained from the supplied corpus (base 256 byte IDs plus BOS/EOS/PAD).
-- Separate tokenizer fitting on the first 90% of the corpus and a held-out final 10% for language-model validation.
-- Next-token training, gradient clipping, periodic train/validation loss, and checkpoint saving.
-- Smoke tests for Korean/English tokenizer round-trip, tokenizer save/load, model forward/loss, and generation.
+- Byte-level BPE tokenizer trained from an approved corpus.
+- Training with validation metrics, gradient clipping, and resumable checkpoints (including optimizer state).
+- Guarded self-training worker that notices revisions to a human-approved dataset manifest and continues training automatically.
+- Smoke tests for Korean/English tokenizer round-trip, tokenizer save/load, model forward/loss, generation, and approved-data safeguards.
 
 ## Run locally
-Use Python 3.10+ and install the dependencies:
+Use Python 3.10+ and install dependencies:
 
     python -m pip install -r requirements.txt
     python smoke_test.py
-    python train_tokenizer.py --data ./your-permitted-training-corpus.txt --out ./tokenizer.json --vocab-size 512
-    python train.py --data ./your-permitted-training-corpus.txt --tokenizer ./tokenizer.json --steps 500
 
-The corpus must be UTF-8 text and large enough for separate training and validation windows. The BPE tokenizer is intentionally dependency-free and designed for this early prototype, not production throughput. Its training implementation scans the corpus repeatedly, so start with a modest corpus and vocabulary. Only use text you created, have permission to use, or that is clearly licensed for this purpose. Do not include private conversations, credentials, or personal information without permission.
+First prepare a UTF-8 corpus containing only text you created, have permission to use, or that is clearly licensed for model training. Fit the tokenizer once and keep it fixed for subsequent resumed training:
+
+    python train_tokenizer.py --data ./initial-approved-corpus.txt --out ./tokenizer.json --vocab-size 512
+    python train.py --data ./initial-approved-corpus.txt --tokenizer ./tokenizer.json --steps 500
+
+To enable guarded automatic training cycles, create `data/approved/manifest.json`:
+
+    {
+      "files": [
+        {
+          "path": "intro.txt",
+          "approved": true,
+          "license": "CC BY 4.0",
+          "source": "Exact source or permission record"
+        }
+      ]
+    }
+
+Place the matching UTF-8 text file at `data/approved/intro.txt`. Replace the example license/source with accurate details; do not claim a license you do not have. Start one cycle:
+
+    python self_training.py --tokenizer ./tokenizer.json --steps-per-cycle 50
+
+Or keep the worker watching for new approved manifest revisions:
+
+    python self_training.py --tokenizer ./tokenizer.json --watch --poll-seconds 300
+
+The worker checks the approved manifest, rejects paths outside the dataset folder, limits file sizes, fingerprints source files, and skips a dataset revision it has already trained on. It resumes the previous checkpoint rather than reinitializing the model. Stop a watch process with Ctrl+C. The tokenizer is intentionally fixed during resumed training; if it changes, start a new checkpoint lineage.
+
+## What “self-training” means here
+The worker automates training on new data that a person has explicitly reviewed and approved. It does **not** autonomously browse or scrape the internet, read private chats, collect personal data, or decide that its own generated answers are correct training targets. A future feedback-learning system must add consent, privacy filtering, source/license review, held-out evaluation, and human approval before feedback can become training data. Running this script continuously requires a machine or hosted worker that remains available.
 
 ## Honest limitations
-This is a research prototype, not a GPT/Astra-level assistant. Random weights know no language or facts before training. A small corpus only teaches patterns present in that corpus; a better tokenizer alone does not create intelligence. Useful conversational quality requires a much larger and diverse licensed corpus, substantially more model capacity, instruction/dialogue training, careful evaluation, and significant compute. CPU training is suitable only for small experiments. Adding this code does not launch training or create a hosted model automatically.
+This is a research prototype, not a GPT/Astra-level assistant. Random weights know no language or facts before training. A small corpus only teaches patterns present in that corpus; a better tokenizer or automated loop does not create intelligence by itself. Useful conversational quality requires a much larger and diverse licensed corpus, substantially more model capacity, instruction/dialogue training, careful evaluation, and significant compute. CPU training is suitable only for small experiments. This code does not start a cloud worker or deploy a model automatically.
 
-Checkpoints include model weights, architecture config, step, tokenizer merge data, and a trained-from-scratch marker. Keep checkpoints private until dataset rights and evaluation are reviewed.
+Checkpoints contain model weights, optimizer state, architecture config, step, tokenizer merge data, and a trained-from-scratch marker. Keep datasets and checkpoints private until data rights and evaluation are reviewed.
