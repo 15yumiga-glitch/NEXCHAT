@@ -147,3 +147,5 @@ footer span:last-child { text-align: right; }
 .auth-message[data-kind="error"] { color: #ffaaa9; }
 .auth-message[hidden], .auth-account[hidden], #auth-signout[hidden] { display: none; }
 @media(max-width:760px) { .auth-form { grid-template-columns: 1fr; }.auth-actions { grid-column: auto; }.auth-actions button { flex: 1; } }
+
+.auth-form[hidden] { display: none; }
