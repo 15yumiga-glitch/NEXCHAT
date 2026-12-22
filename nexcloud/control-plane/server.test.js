@@ -110,8 +110,9 @@ test("dashboard serves HTML with a restrictive content security policy", async (
     assert.match(response.headers.get("content-type"), /text\/html/);
     const csp = response.headers.get("content-security-policy");
     assert.match(csp, /frame-ancestors 'none'/);
-    assert.match(csp, /script-src.*cdn\\.jsdelivr\\.net/);
-    assert.match(csp, /connect-src.*https:\\/\\/cgjpyezbfvwwhazcewgt\\.supabase\\.co.*wss:\\/\\/cgjpyezbfvwwhazcewgt\\.supabase\\.co/);
+    assert.ok(csp.includes("script-src 'self' https://cdn.jsdelivr.net"));
+    assert.ok(csp.includes("connect-src 'self' https://cgjpyezbfvwwhazcewgt.supabase.co wss://cgjpyezbfvwwhazcewgt.supabase.co"));
+    assert.doesNotMatch(csp, /connect-src[^;]*\*/);
     assert.doesNotMatch(csp, /connect-src[^;]*\\*/);
     assert.match(html, /NEXCLOUD Console/);
     assert.match(html, /src="app.js"/);
