@@ -3,6 +3,7 @@
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
+const { createAiService } = require("./ai-service");
 
 const PORT = Number(process.env.PORT || 8787);
 const REGION = normalizeRegion(process.env.NEXCLOUD_REGION);
@@ -23,7 +24,8 @@ const CONTENT_SECURITY_POLICY = [
 const ASSETS = {
   "/app.js": { file: "app.js", type: "text/javascript; charset=utf-8" },
   "/styles.css": { file: "styles.css", type: "text/css; charset=utf-8" },
-  "/drive.js": { file: "drive.js", type: "text/javascript; charset=utf-8" }
+  "/drive.js": { file: "drive.js", type: "text/javascript; charset=utf-8" },
+  "/ai.js": { file: "ai.js", type: "text/javascript; charset=utf-8" }
 };
 
 function normalizeRegion(value) {
@@ -47,7 +49,7 @@ function sendJson(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-function serviceInventory(env = process.env) {
+function serviceInventory(env = process.env, aiStatus = null) {
   const turnConfigured = Boolean(env.TURN_URLS && env.TURN_SHARED_SECRET);
   const storageConfigured = Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY);
 
@@ -75,6 +77,30 @@ function serviceInventory(env = process.env) {
         : "Persistent cloud storage is not configured for this service."
     }
   ];
+  if (aiStatus) services.push(aiStatus);
+  return services;
+}
+
+function readJsonBody(req, limit = 80 * 1024) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on("data", chunk => {
+      size += chunk.length;
+      if (size > limit) {
+        reject(Object.assign(new Error("요청 크기가 너무 큽니다."), { status: 413, code: "BODY_TOO_LARGE" }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => {
+      if (!chunks.length) return reject(Object.assign(new Error("요청 본문이 비어 있습니다."), { status: 400, code: "EMPTY_BODY" }));
+      try { resolve(JSON.parse(Buffer.concat(chunks).toString("utf8"))); }
+      catch { reject(Object.assign(new Error("JSON 형식이 올바르지 않습니다."), { status: 400, code: "INVALID_JSON" })); }
+    });
+    req.on("error", reject);
+  });
 }
 
 function createServer(options = {}) {
@@ -135,7 +161,7 @@ function createServer(options = {}) {
       });
     }
 
-    if (req.method === "GET" && url.pathname === "/v1/status") {
+    if (req.method === "GET" && url.pathname === "/v1/ai/status") {\n      return sendJson(res, 200, aiService.status());\n    }\n\n    if (req.method === "POST" && url.pathname === "/v1/ai/chat") {\n      readJsonBody(req).then(body => aiService.chat({\n        authorization: req.headers.authorization || "",\n        mode: body?.mode,\n        messages: body?.messages\n      })).then(result => sendJson(res, 200, result)).catch(error => {\n        if (!res.headersSent && !res.destroyed) sendJson(res, error.status || 502, {\n          error: error.code || "AI_REQUEST_FAILED",\n          message: error.message || "NEX AI 요청을 처리하지 못했습니다."\n        });\n      });\n      return;\n    }\n\n    if (req.method === "GET" && url.pathname === "/v1/status") {
       return sendJson(res, 200, {
         service: SERVICE_NAME,
         environment: "development",
@@ -144,13 +170,13 @@ function createServer(options = {}) {
           country: "KR",
           name: "South Korea"
         },
-        services: serviceInventory(env),
+        services: serviceInventory(env, aiService.status()),
         checkedAt: new Date().toISOString()
       });
     }
 
     if (req.method !== "GET") {
-      res.setHeader("allow", "GET");
+      res.setHeader("allow", "GET, POST");
       return sendJson(res, 405, {
         error: "METHOD_NOT_ALLOWED",
         message: "This endpoint only accepts GET requests."
@@ -179,4 +205,4 @@ if (require.main === module) {
   process.on("SIGINT", shutdown);
 }
 
-module.exports = { createServer, serviceInventory, normalizeRegion, applySecurityHeaders };
+module.exports = { createServer, serviceInventory, normalizeRegion, applySecurityHeaders, readJsonBody };
