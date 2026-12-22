@@ -88,18 +88,21 @@ function readJsonBody(req, limit = 80 * 1024) {
     req.on("data", chunk => {
       size += chunk.length;
       if (size > limit) {
+        failed = true;
+        chunks.length = 0;
         reject(Object.assign(new Error("요청 크기가 너무 큽니다."), { status: 413, code: "BODY_TOO_LARGE" }));
-        req.destroy();
+        req.resume();
         return;
       }
       chunks.push(chunk);
     });
     req.on("end", () => {
+      if (failed) return;
       if (!chunks.length) return reject(Object.assign(new Error("요청 본문이 비어 있습니다."), { status: 400, code: "EMPTY_BODY" }));
       try { resolve(JSON.parse(Buffer.concat(chunks).toString("utf8"))); }
       catch { reject(Object.assign(new Error("JSON 형식이 올바르지 않습니다."), { status: 400, code: "INVALID_JSON" })); }
     });
-    req.on("error", reject);
+    req.on("error", error => { if (!failed) reject(error); });
   });
 }
 
