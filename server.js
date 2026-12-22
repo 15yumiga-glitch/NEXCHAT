@@ -20,7 +20,10 @@ app.get(["/download", "/download/"], (_req, res) => {
 });
 app.use(express.static(path.join(__dirname, "public")));
 const nexcloudServer = createNexcloudServer();
-app.use("/nexcloud", (req, res) => nexcloudServer.emit("request", req, res));
+app.use("/nexcloud", (req, res) => {
+  if (req.originalUrl.split("?")[0] === "/nexcloud") return res.redirect(308, "/nexcloud/");
+  nexcloudServer.emit("request", req, res);
+});
 app.use("/vendor/qrcode", express.static(path.join(__dirname, "node_modules", "qrcode", "build")));
 app.get("/health", (_req, res) => res.json({ ok: true, service: "NEXCHAT" }));
 app.get("/api/nexcloud/status", async (_req, res) => {
