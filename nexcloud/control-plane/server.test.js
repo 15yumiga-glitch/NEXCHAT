@@ -118,7 +118,7 @@ test("dashboard serves HTML with a restrictive content security policy", async (
     assert.equal(csp.includes("connect-src *"), false);
     assert.match(html, /NEXCLOUD Console/);
     assert.match(html, /src="app.js"/);
-    assert.match(html, /src="drive.js"/);
+    assert.match(html, /src="drive.js"/);\n    assert.match(html, /src="ai.js"/);\n    assert.match(html, /NEX AI/);\n    assert.match(html, /AI CODER/);
     assert.match(html, /supabase-js@2.120.1/);
     assert.match(html, /href="styles.css"/);
     assert.match(html, /시스템 요약/);
@@ -144,12 +144,12 @@ test("dashboard assets are served only from the explicit allowlist", async () =>
   await withServer(async base => {
     const script = await fetch(`${base}/app.js`);
     const style = await fetch(`${base}/styles.css`);
-    const drive = await fetch(`${base}/drive.js`);
+    const drive = await fetch(`${base}/drive.js`);\n    const ai = await fetch(`${base}/ai.js`);
     const traversal = await fetch(`${base}/../server.js`);
     assert.equal(script.status, 200);
     assert.match(script.headers.get("content-type"), /javascript/);
     assert.equal(style.status, 200);
-    assert.equal(drive.status, 200);
+    assert.equal(drive.status, 200);\n    assert.equal(ai.status, 200);\n    assert.match(ai.headers.get("content-type"), /javascript/);
     assert.match(drive.headers.get("content-type"), /javascript/);
     assert.match(style.headers.get("content-type"), /text\/css/);
     assert.equal(traversal.status, 404);
@@ -172,5 +172,32 @@ test("dashboard refreshes status periodically only while visible", async () => {
     assert.match(script, /30000/);
     assert.match(script, /document\.visibilityState === "visible"/);
     assert.match(script, /replaceChildren/);
+  });
+});
+
+
+test("NEX AI status endpoint exposes readiness without secrets", async () => {
+  await withServer(async base => {
+    const response = await fetch(`${base}/v1/ai/status`);
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.id, "nexAi");
+    assert.equal(body.available, false);
+    assert.equal(body.state, "not-configured");
+    assert.equal(JSON.stringify(body).includes("server-secret"), false);
+  }, { env: { NEXAI_API_KEY: "server-secret" } });
+});
+
+test("NEX AI chat route rejects unconfigured requests without contacting a provider", async () => {
+  await withServer(async base => {
+    const response = await fetch(`${base}/v1/ai/chat`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ messages: [{ role: "user", content: "Hello" }] })
+    });
+    const body = await response.json();
+    assert.equal(response.status, 503);
+    assert.equal(body.error, "NEXAI_NOT_CONFIGURED");
+    assert.equal(body.message.includes("secret"), false);
   });
 });
