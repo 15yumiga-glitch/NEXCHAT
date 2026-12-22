@@ -110,9 +110,11 @@ test("dashboard serves HTML with a restrictive content security policy", async (
     assert.match(response.headers.get("content-type"), /text\/html/);
     const csp = response.headers.get("content-security-policy");
     assert.match(csp, /frame-ancestors 'none'/);
+    assert.match(csp, /base-uri 'none'/);
+    assert.match(csp, /object-src 'none'/);
+    assert.match(csp, /form-action 'self'/);
     assert.ok(csp.includes("script-src 'self' https://cdn.jsdelivr.net"));
     assert.ok(csp.includes("connect-src 'self' https://cgjpyezbfvwwhazcewgt.supabase.co wss://cgjpyezbfvwwhazcewgt.supabase.co"));
-    assert.equal(csp.includes("connect-src *"), false);
     assert.equal(csp.includes("connect-src *"), false);
     assert.match(html, /NEXCLOUD Console/);
     assert.match(html, /src="app.js"/);
@@ -122,6 +124,19 @@ test("dashboard serves HTML with a restrictive content security policy", async (
     assert.match(html, /시스템 요약/);
     assert.match(html, /서비스 상태/);
     assert.match(html, /리전 정보/);
+  });
+});
+
+test("security headers are present on API, static assets, and error responses", async () => {
+  await withServer(async base => {
+    for (const route of ["/health", "/app.js", "/missing"]) {
+      const response = await fetch(`${base}${route}`);
+      assert.match(response.headers.get("content-security-policy"), /default-src 'self'/);
+      assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+      assert.equal(response.headers.get("x-frame-options"), "DENY");
+      assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+      assert.equal(response.headers.get("permissions-policy"), "camera=(), microphone=(), geolocation=()");
+    }
   });
 });
 
