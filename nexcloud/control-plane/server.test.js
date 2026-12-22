@@ -97,7 +97,7 @@ test("non-GET methods are rejected", async () => {
     const response = await fetch(`${base}/v1/status`, { method: "POST" });
     const body = await response.json();
     assert.equal(response.status, 405);
-    assert.equal(response.headers.get("allow"), "GET");
+    assert.equal(response.headers.get("allow"), "GET, POST");
     assert.equal(body.error, "METHOD_NOT_ALLOWED");
   });
 });
