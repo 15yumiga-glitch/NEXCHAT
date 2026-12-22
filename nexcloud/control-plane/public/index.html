@@ -7,7 +7,9 @@
   <meta name="description" content="NEXCLOUD infrastructure control console">
   <title>NEXCLOUD Console</title>
   <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
   <script src="app.js" defer></script>
+  <script src="drive.js" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -20,6 +22,7 @@
       <a class="nav-item active" href="#overview"><span class="nav-icon">▦</span> 개요</a>
       <a class="nav-item" href="#services"><span class="nav-icon">◈</span> 서비스 상태</a>
       <a class="nav-item" href="#region-panel"><span class="nav-icon">◎</span> 리전 정보</a>
+      <a class="nav-item" href="#drive"><span class="nav-icon">▤</span> NEX DATA 드라이브</a>
       <div class="sidebar-bottom">
         <span class="side-dot"></span>
         <span><strong>개발 환경</strong><small>Preview foundation</small></span>
@@ -69,6 +72,15 @@
         <article class="service-card loading"><div class="skeleton"></div><div class="skeleton short"></div></article>
         <article class="service-card loading"><div class="skeleton"></div><div class="skeleton short"></div></article>
         <article class="service-card loading"><div class="skeleton"></div><div class="skeleton short"></div></article>
+      </section>
+
+      <section class="drive-section" id="drive">
+        <div class="section-heading"><div><div class="eyebrow">NEX DATA</div><h2>내 클라우드 파일</h2></div><span class="updated">비공개 개인 저장소 · 최대 25MB/파일</span></div>
+        <div class="drive-panel">
+          <div class="drive-toolbar"><div><strong>내 파일</strong><small>본인 계정에서만 접근할 수 있습니다.</small></div><div class="drive-buttons"><button id="drive-refresh-button" class="refresh-button" type="button">목록 새로고침</button><button id="drive-upload-button" class="refresh-button primary-drive" type="button" disabled>＋ 파일 업로드</button><input id="drive-file-input" type="file" hidden></div></div>
+          <p id="drive-status" class="drive-status" role="status">로그인 및 저장소 설정을 확인하고 있습니다.</p>
+          <div id="drive-file-list" class="drive-file-list" aria-live="polite"><p class="drive-empty">파일 목록을 불러오는 중...</p></div>
+        </div>
       </section>
 
       <section class="lower-grid">
