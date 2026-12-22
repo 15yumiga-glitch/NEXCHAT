@@ -84,6 +84,7 @@ function serviceInventory(env = process.env, aiStatus = null) {
 function readJsonBody(req, limit = 80 * 1024) {
   return new Promise((resolve, reject) => {
     let size = 0;
+    let failed = false;
     const chunks = [];
     req.on("data", chunk => {
       size += chunk.length;
