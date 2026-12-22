@@ -64,3 +64,11 @@ test("drive responds to NEXCHAT sign-out and account changes", () => {
   assert.match(script, /event === "SIGNED_IN"/);
   assert.match(script, /currentUser\.id !== session\.user\.id/);
 });
+
+test("failed upload and delete operations keep their error feedback visible", () => {
+  assert.match(script, /let uploaded = false/);
+  assert.match(script, /if \(uploaded && currentUser\) await listFiles\(\)/);
+  assert.match(script, /let deleted = false/);
+  assert.match(script, /if \(deleted && currentUser\) await listFiles\(\)/);
+  assert.match(script, /네트워크 연결을 확인/);
+});
