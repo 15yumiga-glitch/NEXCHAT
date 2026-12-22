@@ -21,7 +21,7 @@ async function refreshStatus() {
   button.disabled = true;
   button.textContent = "확인 중…";
   try {
-    const response = await fetch("/v1/status", { cache: "no-store" });
+    const response = await fetch("v1/status", { cache: "no-store" });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const data = await response.json();
     document.getElementById("region").textContent = data.region.name + " · " + data.region.id;
