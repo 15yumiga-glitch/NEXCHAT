@@ -58,8 +58,7 @@ billable resource while working through this roadmap.
 
 ## Current reality
 
-The current control plane and private-drive client are development code in the GitHub feature branch. The Storage bucket SQL is staged but not applied.
-It is not deployed, and the kr-seoul value is a region label only. There is
+The current control plane, standalone login, and private-drive client are development code in the GitHub feature branch. The private Storage bucket and RLS policies are applied to the existing Supabase project. The standalone website is not deployed, and the kr-seoul value is a region label only. There is
 no NEXCLOUD-owned Korean server, active TURN relay, or independent cloud storage
 service yet.
 
