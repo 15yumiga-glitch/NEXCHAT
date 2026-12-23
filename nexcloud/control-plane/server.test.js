@@ -8,7 +8,8 @@ async function withServer(run, options = {}) {
   const server = createServer({
     region: "kr-test",
     startedAt: "2026-01-01T00:00:00.000Z",
-    env: options.env || {}
+    env: options.env || {},
+    jobService: options.jobService
   });
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
@@ -61,6 +62,7 @@ test("status endpoint lists unconfigured dependencies honestly", async () => {
     assert.equal(body.services.find(item => item.id === "controlPlane").state, "available");
     assert.equal(body.services.find(item => item.id === "turnRelay").state, "not-configured");
     assert.equal(body.services.find(item => item.id === "storage").state, "not-configured");
+    assert.equal(body.services.find(item => item.id === "compute").state, "not-configured");
   });
 });
 
@@ -206,4 +208,26 @@ test("NEX AI chat route rejects unconfigured requests without contacting a provi
     assert.equal(body.error, "NEXAI_NOT_CONFIGURED");
     assert.equal(body.message.includes("secret"), false);
   });
+});
+
+
+test("NEX SERVER job endpoint delegates authenticated enqueue and returns 202", async () => {
+  const jobService = {
+    status: () => ({ id: "compute", name: "NEX SERVER", state: "configured-not-verified", detail: "test" }),
+    enqueue: async input => {
+      assert.equal(input.authorization, "Bearer test-token");
+      assert.equal(input.kind, "health_check");
+      return { id: "12345678-1234-4234-8234-123456789abc", kind: "health_check", status: "queued" };
+    }
+  };
+  await withServer(async base => {
+    const response = await fetch(base + "/v1/jobs", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer test-token" },
+      body: JSON.stringify({ kind: "health_check" })
+    });
+    const body = await response.json();
+    assert.equal(response.status, 202);
+    assert.equal(body.status, "queued");
+  }, { jobService });
 });
