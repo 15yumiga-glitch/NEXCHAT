@@ -605,7 +605,8 @@ async function startVoiceSession(mode){
   if(!hasTurn)setCallStatus(iceError?"NEX TURN 인증 정보를 받지 못했어요. 직접 연결을 시도하지만 일부 통신망에서는 연결되지 않을 수 있어요.":"NEX TURN 서버가 아직 연결되지 않아 직접 연결을 시도합니다. 일부 통신망에서는 연결되지 않을 수 있어요.");
   else setCallStatus("NEX TURN 임시 접속 정보가 준비됐어요. 중계 경로로 연결을 시도합니다.");
   callMode=mode;callChannelId=selectedChannelId;myCallKey=currentUser.id+":"+Math.random().toString(36).slice(2,9);
-  localCallStream=await navigator.mediaDevices.getUserMedia({audio:true,video:mode==="video"});
+  localCallStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1},video:mode==="video"});
+  for(const track of localCallStream.getAudioTracks()){track.enabled=true;try{track.contentHint="speech";}catch{}}
   $("callStage").innerHTML="";addCallTile("local","나",localCallStream,true);
   const topic="nexchat:"+current.id+":call:"+selectedChannelId;
   callChannel=supabase.channel(topic,{config:{private:true,presence:{key:myCallKey}}})
