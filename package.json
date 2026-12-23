@@ -26,5 +26,34 @@
     "@capacitor/android": "^7.4.3",
     "electron": "^37.2.6",
     "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.nexchat.desktop",
+    "productName": "NEXCHAT",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "NEXCHAT-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
   }
 }
