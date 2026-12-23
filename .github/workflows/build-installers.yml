@@ -37,7 +37,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
       - name: Install JavaScript dependencies
         run: npm install --no-audit --no-fund
       - name: Generate Android platform project
