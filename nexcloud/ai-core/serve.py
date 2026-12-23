@@ -85,7 +85,7 @@ def create_handler(model, tokenizer, device, token, max_output_tokens):
                     if not content or len(content) > 6000:
                         raise ValueError("message content must contain 1-6000 characters")
                     normalized.append({"role": item["role"], "content": content})
-                prompt = format_prompt([m for m in normalized if m["role"] != "system"])
+                prompt = format_prompt(normalized)
                 ids = tokenizer.encode(prompt)
                 max_new = body.get("max_tokens", 64)
                 if not isinstance(max_new, int) or isinstance(max_new, bool):
