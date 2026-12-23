@@ -4,6 +4,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const { createAiService } = require("./ai-service");
+const { createJobService } = require("./job-service");
 
 const PORT = Number(process.env.PORT || 8787);
 const REGION = normalizeRegion(process.env.NEXCLOUD_REGION);
@@ -49,7 +50,7 @@ function sendJson(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-function serviceInventory(env = process.env, aiStatus = null) {
+function serviceInventory(env = process.env, aiStatus = null, jobStatus = null) {
   const turnConfigured = Boolean(env.TURN_URLS && env.TURN_SHARED_SECRET);
   const storageConfigured = Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY);
 
@@ -77,6 +78,7 @@ function serviceInventory(env = process.env, aiStatus = null) {
         : "Persistent cloud storage is not configured for this service."
     }
   ];
+  if (jobStatus) services.push(jobStatus);
   if (aiStatus) services.push(aiStatus);
   return services;
 }
@@ -112,6 +114,7 @@ function createServer(options = {}) {
   const startedAt = options.startedAt || STARTED_AT;
   const env = options.env || process.env;
   const aiService = options.aiService || createAiService({ env, fetchImpl: options.fetchImpl });
+  const jobService = options.jobService || createJobService({ env, fetchImpl: options.fetchImpl });
 
   return http.createServer((req, res) => {
     applySecurityHeaders(res);
@@ -166,6 +169,20 @@ function createServer(options = {}) {
       });
     }
 
+    if (req.method === "POST" && url.pathname === "/v1/jobs") {
+      readJsonBody(req, 8 * 1024).then(body => jobService.enqueue({
+        authorization: req.headers.authorization || "",
+        kind: body?.kind,
+        payload: body?.payload
+      })).then(result => sendJson(res, 202, result)).catch(error => {
+        if (!res.headersSent && !res.destroyed) sendJson(res, error.status || 502, {
+          error: error.code || "JOB_ENQUEUE_FAILED",
+          message: error.message || "NEX SERVER 작업을 등록하지 못했습니다."
+        });
+      });
+      return;
+    }
+
     if (req.method === "GET" && url.pathname === "/v1/ai/status") {
       return sendJson(res, 200, aiService.status());
     }
@@ -193,7 +210,7 @@ function createServer(options = {}) {
           country: "KR",
           name: "South Korea"
         },
-        services: serviceInventory(env, aiService.status()),
+        services: serviceInventory(env, aiService.status(), jobService.status()),
         checkedAt: new Date().toISOString()
       });
     }
