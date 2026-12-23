@@ -6,14 +6,14 @@ Personal cloud dashboard and control-plane starter.
 
 ```bash
 cd nexcloud
-npm start
+NEX_DATA_TOKEN="set-a-long-random-secret" npm start
 ``
 
 Open http://localhost:3000.
 
 ## Render deployment
 
-Create a **Web Service** from this GitHub repository with:
+Create a Web Service from this GitHub repository:
 
 - Repository: `15yumiga-glitch/NEXCHAT`
 - Branch: `main`
@@ -22,34 +22,34 @@ Create a **Web Service** from this GitHub repository with:
 - Build Command: `npm install`
 - Start Command: `npm start`
 - Health Check Path: `/api/health`
-- Plan: Free (if available in your workspace)
 
-The service root directory must be `nexcloud`; do not deploy the repository root as NEXCLOUD.
+Set the following environment variables in Render:
+
+- `NEX_DATA_TOKEN`: a long, unique secret generated privately; do not commit it or share it in chat.
+- `NEX_DATA_DIR`: `/var/data/nex-data` when a persistent disk is mounted at `/var/data`.
+
+**Important:** NEX DATA writes files to `NEX_DATA_DIR` (default: `nexcloud/data`). Render's ordinary service filesystem is ephemeral. To retain uploaded files across deploys/restarts, attach a persistent disk and set `NEX_DATA_DIR` to its mount path. Persistent disks may require a paid Render plan; do not assume the free plan provides durable disk storage.
 
 ## API
 
-- `GET /api/health` — NEXCLOUD process health and version.
-- `GET /api/control/overview` — NEX CONTROL overview of configured service endpoints.
+- `GET /api/health` — service health.
+- `GET /api/control/overview` — configured service endpoints.
+- `GET /api/data/files` — list files.
+- `PUT /api/data/files?name=filename` — upload raw file bytes (maximum 25 MB).
+- `GET /api/data/files/:id/download` — download a file.
+- `DELETE /api/data/files/:id` — delete a file.
+
+All NEX DATA routes require `Authorization: Bearer <NEX_DATA_TOKEN>`.
 
 ## Service endpoint configuration
 
-NEX CONTROL reads these optional environment variable names. Set a value only when the corresponding service has a real reachable endpoint:
-
-| Environment variable | Service |
-| --- | --- |
-| `NEX_DATA_URL` | NEX DATA |
-| `NEX_SERVER_URL` | NEX SERVER |
-| `NEX_AI_URL` | NEX AI |
-| `NEX_SIGNAL_URL` | NEX SIGNAL |
-| `NEX_TURN_URL` | NEX TURN |
-
-The overview reports whether an endpoint is configured. It does **not** claim that the remote service is healthy or connected just because a URL is present.
+Optional NEX CONTROL environment variable names: `NEX_DATA_URL`, `NEX_SERVER_URL`, `NEX_AI_URL`, `NEX_SIGNAL_URL`, and `NEX_TURN_URL`. A configured URL is not proof that a service is reachable.
 
 ## Current implementation
 
-- Responsive NEXCLOUD dashboard.
-- Node.js HTTP server and health endpoint.
-- NEX CONTROL read-only service configuration overview.
-- Safe static-file path handling and method checks.
+- Responsive dashboard and NEX CONTROL overview.
+- Token-protected NEX DATA upload, list, download, and delete API.
+- Local filesystem storage with configurable data directory.
+- Browser token is held in page memory only and is not saved to local storage.
 
-NEX DATA, NEX SERVER, NEX AI, NEX SIGNAL, and NEX TURN still need their actual service implementations and integration tests. No file storage, job execution, AI inference, signaling, or TURN relay is claimed to be operational yet.
+NEX SERVER, NEX AI, NEX SIGNAL, and NEX TURN still need their actual service implementations. NEX DATA has not yet been deployed or tested against a Render persistent disk.
