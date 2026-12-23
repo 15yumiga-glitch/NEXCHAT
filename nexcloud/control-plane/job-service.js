@@ -8,7 +8,9 @@ function createJobService(options = {}) {
   const adminIds = new Set(String(env.NEXCLOUD_ADMIN_USER_IDS || "").split(",").map(x => x.trim()).filter(Boolean));
 
   function status() {
-    const ready = Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY &&
+    let validSupabaseUrl = false;
+    try { validSupabaseUrl = new URL(env.SUPABASE_URL || "").protocol === "https:"; } catch {}
+    const ready = Boolean(validSupabaseUrl && env.SUPABASE_ANON_KEY &&
       env.SUPABASE_SERVICE_ROLE_KEY && adminIds.size);
     return {
       id: "compute",
