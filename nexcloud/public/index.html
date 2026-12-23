@@ -40,6 +40,15 @@
       <article class="service-card" id="control"><div class="card-top"><span class="service-icon slate">⚙</span><span class="tag live">CONTROL</span></div><h3>NEX CONTROL</h3><p>전체 시스템 통합 관리</p><div class="card-foot"><span>Management plane</span><b>›</b></div></article>
     </section>
 
+    <section class="section-head" id="data"><div><p class="eyebrow">PERSONAL STORAGE</p><h2>NEX DATA</h2></div><span class="muted">PRIVATE FILE SPACE</span></section>
+    <section class="panel data-panel">
+      <div class="data-toolbar"><div><h2>File manager</h2><p>개인 파일을 업로드하고 관리합니다. 파일당 최대 25 MB.</p></div><button id="refresh-files" class="secondary-btn" type="button">새로고침</button></div>
+      <div class="data-access"><label for="data-token">NEX DATA access token</label><input id="data-token" type="password" autocomplete="off" placeholder="Render 환경변수 NEX_DATA_TOKEN 값"><button id="connect-data" type="button">연결</button></div>
+      <div class="upload-row"><input id="file-picker" type="file"><button id="upload-file" type="button">파일 업로드</button></div>
+      <p id="data-message" class="data-message" role="status">토큰을 입력하고 연결하세요.</p>
+      <div id="file-list" class="file-list"><p class="muted">아직 파일 목록을 불러오지 않았습니다.</p></div>
+    </section>
+
     <section class="bottom-grid">
       <article class="panel"><p class="eyebrow">PLATFORM STATUS</p><h2>System overview</h2><div class="status-row"><span>NEXCLOUD dashboard</span><strong class="ok">● Online</strong></div><div class="status-row"><span>Service integrations</span><strong id="service-count" class="pending">Loading…</strong></div><div class="status-row"><span>API health</span><strong id="api-status" class="pending">Checking…</strong></div><div id="service-status-list"></div></article>
       <article class="panel note"><span class="service-icon blue">✦</span><p class="eyebrow">NEXT MILESTONE</p><h2>Connect the systems</h2><p>대시보드 기반을 준비했습니다. 다음 단계에서 각 서비스의 실제 API와 저장·실행 기능을 연결합니다.</p></article>
