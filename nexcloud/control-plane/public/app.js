@@ -5,7 +5,7 @@ const stateLabels = {
   "not-configured": ["미설정", "wait"],
   "configured-not-verified": ["설정됨 · 미검증", "wait"]
 };
-const serviceSymbols = { controlPlane: "⌘", turnRelay: "↗", storage: "▤" };
+const serviceSymbols = { controlPlane: "⌘", turnRelay: "↗", storage: "▤", compute: "⚙" };
 let refreshInFlight = false;
 
 function makeElement(tag, className, text) {
