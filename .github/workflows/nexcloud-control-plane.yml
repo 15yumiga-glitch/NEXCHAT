@@ -51,6 +51,8 @@ jobs:
           python-version: "3.11"
       - name: Install NEX AI CPU test dependency
         run: python -m pip install -r ../ai-core/requirements.txt --index-url https://download.pytorch.org/whl/cpu
+      - name: Test NEX SERVER worker
+        run: python ../server/test_worker.py
       - name: Test NEX AI tokenizer and model
         run: python ../ai-core/smoke_test.py
       - name: Test NEX AI training and checkpoint resume
@@ -83,3 +85,5 @@ jobs:
           test -s ../../render.yaml
           grep -q "rootDir: nexcloud/control-plane" ../../render.yaml
           grep -q "healthCheckPath: /health" ../../render.yaml
+          grep -q "name: nexcloud-server-worker" ../../render.yaml
+          grep -q "startCommand: python worker.py" ../../render.yaml
