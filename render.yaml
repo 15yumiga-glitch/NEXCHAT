@@ -20,9 +20,9 @@ services:
     runtime: python
     plan: starter
     region: singapore
-    rootDir: nexcloud/server
-    buildCommand: pip install -r ../ai-core/requirements.txt
-    startCommand: python worker.py
+    rootDir: nexcloud
+    buildCommand: pip install -r ai-core/requirements.txt
+    startCommand: python server/worker.py
     autoDeploy: false
     envVars:
       - key: PYTHON_VERSION
