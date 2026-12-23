@@ -52,6 +52,11 @@ set search_path = public, pg_temp
 as $$
 declare claimed public.nexcloud_jobs;
 begin
+  update public.nexcloud_jobs
+    set status=case when attempts >= max_attempts then 'failed' else 'queued' end,
+        worker_id=null, locked_at=null, available_at=now(), updated_at=now(),
+        last_error=coalesce(last_error, 'Worker lease expired; job returned to queue.')
+    where status='processing' and locked_at < now() - interval '45 minutes';
   if p_worker_id is null or length(p_worker_id) < 3 or length(p_worker_id) > 100 then
     raise exception 'invalid worker id';
   end if;
