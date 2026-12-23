@@ -25,9 +25,9 @@ test("NEX SERVER enqueues only bounded supported jobs", async () => {
   const service = createJobService({
     env: { SUPABASE_URL:"https://example.supabase.co", SUPABASE_ANON_KEY:"public",
       SUPABASE_SERVICE_ROLE_KEY:"secret", NEXCLOUD_ADMIN_USER_IDS:"admin-id" },
-    fetchImpl: async (_url, init) => {
+    fetchImpl: async (url, init) => {
+      if (String(url).endsWith("/auth/v1/user")) return response(true, { id:"admin-id" });
       calls++;
-      if (calls === 1) return response(true, { id:"admin-id" });
       assert.equal(JSON.parse(init.body).p_kind, "ai_training_cycle");
       assert.equal(JSON.parse(init.body).p_payload.steps_per_cycle, 20);
       return response(true, "12345678-1234-4234-8234-123456789abc");
