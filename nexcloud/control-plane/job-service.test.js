@@ -28,6 +28,7 @@ test("NEX SERVER enqueues only bounded supported jobs", async () => {
     fetchImpl: async (_url, init) => {
       calls++;
       if (calls === 1) return response(true, { id:"admin-id" });
+      assert.equal(JSON.parse(init.body).p_kind, "ai_training_cycle");
       assert.equal(JSON.parse(init.body).p_payload.steps_per_cycle, 20);
       return response(true, "12345678-1234-4234-8234-123456789abc");
     }
