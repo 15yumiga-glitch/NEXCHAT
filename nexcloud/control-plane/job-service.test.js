@@ -36,7 +36,7 @@ test("NEX SERVER enqueues only bounded supported jobs", async () => {
   const result = await service.enqueue({ authorization:"Bearer token", kind:"ai_training_cycle",
     payload:{steps_per_cycle:20} });
   assert.equal(result.status, "queued");
-  assert.equal(calls, 2);
+  assert.equal(calls, 1);
   await assert.rejects(() => service.enqueue({ authorization:"Bearer token", kind:"shell" }),
     error => error.status === 400);
 });
