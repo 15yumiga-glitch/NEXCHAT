@@ -602,7 +602,8 @@ async function startVoiceSession(mode){
   }catch(error){iceError=error;}
   const hasTurn=Array.isArray(iceData?.iceServers)&&iceData.iceServers.some(s=>(Array.isArray(s.urls)?s.urls:[s.urls]).some(u=>typeof u==="string"&&u.startsWith("turn")));
   callIceServers=hasTurn?iceData.iceServers:fallbackIceServers;
-  if(!hasTurn)setCallStatus("무료 직접 연결로 시도합니다. 일부 Wi-Fi나 통신망에서는 연결되지 않을 수 있어요.");
+  if(!hasTurn)setCallStatus(iceError?"NEX TURN 인증 정보를 받지 못했어요. 직접 연결을 시도하지만 일부 통신망에서는 연결되지 않을 수 있어요.":"NEX TURN 서버가 아직 연결되지 않아 직접 연결을 시도합니다. 일부 통신망에서는 연결되지 않을 수 있어요.");
+  else setCallStatus("NEX TURN 임시 접속 정보가 준비됐어요. 중계 경로로 연결을 시도합니다.");
   callMode=mode;callChannelId=selectedChannelId;myCallKey=currentUser.id+":"+Math.random().toString(36).slice(2,9);
   localCallStream=await navigator.mediaDevices.getUserMedia({audio:true,video:mode==="video"});
   $("callStage").innerHTML="";addCallTile("local","나",localCallStream,true);
