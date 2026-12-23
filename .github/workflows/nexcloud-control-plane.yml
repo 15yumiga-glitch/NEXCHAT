@@ -61,6 +61,8 @@ jobs:
         run: |
           node --check server.js
           node --check ai-service.js
+          node --check job-service.js
+          node --check job-service.test.js
           node --check ai-service.test.js
           node --check server.test.js
           node --check public/app.js
