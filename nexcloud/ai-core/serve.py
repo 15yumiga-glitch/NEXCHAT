@@ -37,7 +37,8 @@ def format_prompt(messages):
         role = message["role"]
         content = message["content"].strip()
         if content:
-            lines.append(("사용자" if role == "user" else "NEX AI") + ": " + content)
+            speaker = {"system": "시스템 지침", "user": "사용자", "assistant": "NEX AI"}[role]
+        lines.append(speaker + ": " + content)
     lines.append("NEX AI:")
     return "\n".join(lines)
 
