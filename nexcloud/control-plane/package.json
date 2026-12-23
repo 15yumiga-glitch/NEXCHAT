@@ -1,0 +1,14 @@
+{
+  "name": "nexcloud-control-plane",
+  "version": "0.2.0",
+  "private": true,
+  "description": "NEXCLOUD Korea-first control plane and service status console",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,82 @@
+name: NEXCHAT install builds
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "package.json"
+      - "package-lock.json"
+      - "capacitor.config.json"
+      - "electron/**"
+      - "public/**"
+      - ".github/workflows/build-installers.yml"
+  push:
+    branches:
+      - main
+      - "feature/nexcloud-korea-foundation"
+    paths:
+      - "package.json"
+      - "package-lock.json"
+      - "capacitor.config.json"
+      - "electron/**"
+      - "public/**"
+      - ".github/workflows/build-installers.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  android-debug-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v4
+      - name: Install JavaScript dependencies
+        run: npm install --no-audit --no-fund
+      - name: Generate Android platform project
+        run: npx cap add android
+      - name: Sync Capacitor app
+        run: npx cap sync android
+      - name: Build installable debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Verify APK artifact
+        run: test -s android/app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NEXCHAT-Android-debug-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  windows-installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install JavaScript dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build Windows NSIS installer
+        run: npm run build:windows
+      - name: Verify installer artifact
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem -Path dist -Filter *.exe -Recurse | Select-Object -First 1
+          if ($null -eq $installer) { throw "NEXCHAT installer EXE was not produced." }
+          if ($installer.Length -lt 1048576) { throw "NEXCHAT installer EXE is unexpectedly small." }
+          Write-Host ("Verified installer: {0} ({1} bytes)" -f $installer.FullName, $installer.Length)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NEXCHAT-Windows-Installer
+          path: dist/*.exe
+          if-no-files-found: error
+          retention-days: 14

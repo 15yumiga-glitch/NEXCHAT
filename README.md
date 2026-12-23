@@ -43,6 +43,20 @@ npm start
 
 초대 링크를 아는 사람은 방에 들어올 수 있으므로 믿을 수 있는 친구에게만 공유하세요. 실명, 전화번호, 학교, 주소, 비밀번호 등 개인정보를 채팅에 올리지 마세요. 모르는 사람이 들어오면 방을 닫고 새 방을 만드세요.
 
+## NEXCLOUD (zero-additional-host development mode)
+
+The NEXCLOUD control plane is mounted in the existing NEXCHAT Node.js service:
+
+- Dashboard: `/nexcloud/`
+- Health: `/nexcloud/health`
+- Status API: `/nexcloud/v1/status`
+- NEXCHAT settings bridge: `/api/nexcloud/status`
+
+This reuses the current web host instead of creating a second paid service.
+It is a development control plane, not a physical Korea server. The Korea
+region identifier is metadata only. See [NEXCLOUD integration](./nexcloud/INTEGRATION.md)
+and the [development roadmap](./nexcloud/ROADMAP.md).
+
 ## NEXCHAT 음성·영상 TURN 서버
 
 자체 TURN 중계 서버(coturn) 구성은 [turn-server 폴더](./turn-server/README.md)를 참고하세요. 이 구성은 별도의 공개 IP와 UDP 포트를 지원하는 Linux 호스트가 필요하며, Render 웹서비스 안에서 실행되는 것은 아닙니다. 설정 파일만 저장된 상태이며 실제 서버 실행 및 통화 테스트는 아직 완료되지 않았습니다.

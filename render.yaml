@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: nexcloud-console
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: nexcloud/control-plane
+    buildCommand: npm test
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: NEXCLOUD_REGION
+        value: kr-seoul
+
+  - type: worker
+    name: nexcloud-server-worker
+    runtime: python
+    plan: starter
+    region: singapore
+    rootDir: nexcloud
+    buildCommand: pip install -r ai-core/requirements.txt
+    startCommand: python server/worker.py
+    autoDeploy: false
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: NEXCLOUD_POLL_SECONDS
+        value: "5"
+      - key: NEXCLOUD_WORKER_ID
+        generateValue: true
