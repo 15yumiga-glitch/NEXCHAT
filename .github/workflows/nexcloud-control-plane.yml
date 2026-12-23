@@ -88,4 +88,4 @@ jobs:
           grep -q "rootDir: nexcloud/control-plane" ../../render.yaml
           grep -q "healthCheckPath: /health" ../../render.yaml
           grep -q "name: nexcloud-server-worker" ../../render.yaml
-          grep -q "startCommand: python worker.py" ../../render.yaml
+          grep -q "startCommand: python server/worker.py" ../../render.yaml
