@@ -57,6 +57,22 @@ class LearningTests(unittest.TestCase):
         result = interpret("NumPad 7 눌러", self.store)
         self.assertEqual(result["steps"], [{"action": "press-key", "key": "NUMPAD7"}])
 
+    def test_attached_korean_key_suffix_is_understood(self):
+        self.assertEqual(
+            interpret("A키 눌러", self.store)["steps"],
+            [{"action": "press-key", "key": "A"}],
+        )
+        self.assertEqual(
+            interpret("F5를 눌러 줘", self.store)["steps"],
+            [{"action": "press-key", "key": "F5"}],
+        )
+
+    def test_attached_korean_key_suffix_with_spoken_chord_is_understood(self):
+        self.assertEqual(
+            interpret("컨트롤 쉬프트 에스키 눌러", self.store)["steps"],
+            [{"action": "press-key", "key": "CTRL+SHIFT+S"}],
+        )
+
     def test_spoken_modifier_chord_is_understood(self):
         result = interpret("Ctrl+Shift+S 눌러 줘", self.store)
         self.assertEqual(result["steps"], [{"action": "press-key", "key": "CTRL+SHIFT+S"}])
