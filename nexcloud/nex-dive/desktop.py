@@ -542,7 +542,7 @@ class DiveWindow:
             self.cancel_requested.clear()
             self.voice_pending_phrases.clear()
             return
-        if self.voice_mode_active and self.voice_pending_phrases:
+        if self.voice_pending_phrases:
             phrase = self.voice_pending_phrases.pop(0)
             self.write("실시간 음성 명령", phrase)
             self.busy = True
