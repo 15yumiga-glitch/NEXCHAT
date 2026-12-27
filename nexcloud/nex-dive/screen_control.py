@@ -57,7 +57,8 @@ def validate_key(key: str) -> str:
     raw = re.sub(r"\s+", " ", raw).strip()
     for alias, canonical in MODIFIER_ALIASES.items():
         raw = re.sub(rf"(?<![A-Za-z가-힣]){re.escape(alias)}(?![A-Za-z가-힣])", canonical, raw, flags=re.IGNORECASE)
-    for alias, canonical in sorted(KEY_ALIASES.items(), key=lambda item: len(item[0]), reverse=True):
+    all_key_aliases = {**KEY_ALIASES, **KOREAN_LETTER_NAMES}
+    for alias, canonical in sorted(all_key_aliases.items(), key=lambda item: len(item[0]), reverse=True):
         raw = raw.replace(alias, canonical)
     raw = re.sub(r"\s+", "+", raw.upper())
     parts = [part for part in raw.split("+") if part]
