@@ -31,9 +31,9 @@ class DiveWindow:
         if not phrase: return
         self.entry.delete(0,"end"); self.write("나",phrase)
         try:
-            result = self.request("/v1/interpret", {"text":phrase})
+            result = self.request("/v1/think", {"text":phrase})
             if not result.get("ok"): self.write("NEX AI",result.get("message","요청을 이해하지 못했어.")); return
-            self.write("NEX AI","배운 작업을 실행할게." if result["kind"]=="learned_task" else "요청을 처리할게.")
+            self.write("NEX AI","배운 작업을 실행할게." if result["intent"]=="reuse_learned_task" else "요청을 처리할게.")
             for step in result["steps"]:
                 done = self.request("/v1/actions/open-app", {"app":step["app"]})
                 self.write("NEX AI",f"{step['app']} 실행 완료 (PID {done.get('pid')})")
