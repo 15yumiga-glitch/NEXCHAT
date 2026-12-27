@@ -58,10 +58,12 @@ class DiveWindow:
         self.screen_control_enabled = not self.screen_control_enabled
         if self.screen_control_enabled:
             self.control_button.configure(text="화면 조작: 허용됨", bg="#276749")
+            self.preview.configure(cursor="crosshair")
             self.screen_status.configure(text="조작 허용 · 클릭마다 확인")
             self.write("NEX DIVE", "화면 조작을 켰어. 미리보기에서 누른 위치를 실제 화면에서 클릭하기 전에 매번 확인할게.")
         else:
             self.control_button.configure(text="화면 조작: 꺼짐", bg="#7f343b")
+            self.preview.configure(cursor="")
             self.screen_status.configure(text="화면 조작 꺼짐")
             self.write("NEX DIVE", "화면 조작을 껐어.")
 
@@ -139,6 +141,8 @@ class DiveWindow:
     def stop(self):
         self.screen_control_enabled = False
         self.control_button.configure(text="화면 조작: 꺼짐", bg="#7f343b")
+        self.preview.configure(cursor="")
+        self.screen_status.configure(text="화면 조작 꺼짐 · 중지됨")
         if self.busy:
             self.cancel_requested.set()
             self.write("NEX DIVE", "중지 요청을 받았어. 아직 시작하지 않은 다음 단계부터 멈출게.")
