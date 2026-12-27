@@ -1,1 +1,1 @@
-RealtimeSTT>=0.3.104
+RealtimeSTT[faster-whisper]
