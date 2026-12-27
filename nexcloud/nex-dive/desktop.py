@@ -152,7 +152,11 @@ class DiveWindow:
         ):
             return
         try:
-            click_primary_screen(screen_x, screen_y, enabled=self.screen_control_enabled)
+            self.root.attributes("-topmost", False)
+            try:
+                click_primary_screen(screen_x, screen_y, enabled=self.screen_control_enabled)
+            finally:
+                self.root.attributes("-topmost", True)
             self.screen_status.configure(text=f"클릭 실행 · ({screen_x}, {screen_y}) · 새로고침 필요")
             self.screen_image = None
             self.preview.configure(image="", text="화면이 바뀌었을 수 있어. 다시 새로고침 해 줘.")
