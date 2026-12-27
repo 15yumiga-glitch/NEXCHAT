@@ -487,6 +487,9 @@ class DiveWindow:
             if result.get("trigger"):
                 self.root.after(0, setattr, self, "last_trigger", result["trigger"])
             self.root.after(0, self.write, "NEX AI", result.get("reply", "요청을 이해하지 못했어."))
+            if result.get("intent") == "stop":
+                self.root.after(0, self.stop)
+                return
             if result.get("requires_teaching"):
                 self.root.after(0, self.teach)
                 return
