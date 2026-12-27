@@ -62,11 +62,19 @@ class LearningStore:
             data["tasks"].append(task); self._write(data); return task
 
     def match(self, utterance: str) -> dict[str, Any] | None:
-        phrase = normalize(utterance)
+        phrase = re.sub(r"\\s+", "", normalize(utterance))
+        matches = []
         for task in self.list_tasks():
-            trigger = normalize(task.get("trigger", ""))
-            if trigger and (phrase == trigger or trigger in phrase): return task
-        return None
+            trigger = re.sub(r"\\s+", "", normalize(task.get("trigger", "")))
+            if trigger and trigger in phrase:
+                matches.append((len(trigger), task))
+        if not matches:
+            return None
+        matches.sort(key=lambda item: item[0], reverse=True)
+        # Prefer the most specific learned phrase; avoid guessing on equal-length ties.
+        if len(matches) > 1 and matches[0][0] == matches[1][0]:
+            return None
+        return matches[0][1]
 
 
 def interpret(utterance: str, store: LearningStore) -> dict[str, Any]:
