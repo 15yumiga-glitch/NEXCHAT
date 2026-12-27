@@ -1,6 +1,6 @@
 # NEX DIVE — local-first learning desktop agent
 
-NEX DIVE is an experimental Windows desktop companion. This v0.5 foundation release
+NEX DIVE is an experimental Windows desktop companion. This v0.6 foundation release
 runs locally, stores user-taught routines on the PC, and executes only a short
 allowlist of desktop app launches.
 
@@ -9,18 +9,24 @@ allowlist of desktop app launches.
 - brain.py: NEX BRAIN Korean intent classification and safe action planning.
 - learning.py: persistent routine memory, thread-safe writes, and deterministic intent matching.
 - training/basic_ko.json: inspectable starter examples for Korean intents.
-- desktop.py: small always-on-top companion window with text interaction, background task handling, and a stop control.
+- desktop.py: always-on-top companion with text interaction, a manually refreshed local screen preview, confirmation-gated preview clicks, background task handling, and a stop control.
+- screen_control.py: primary-screen capture and guarded mouse click helpers; screenshots stay in memory and are not uploaded or saved.
+- requirements.txt: Pillow for screen preview rendering.
+- tests/: 27 unit tests covering intent planning, learning, routine reuse, and screen-control coordinate/permission checks.
 - tests/: 22 unit tests for intent planning, learning, reuse, negation, multi-app order, and concurrent storage.
 - The desktop window includes buttons to teach a routine and inspect saved routines. Saying “기억해” or correcting NEX BRAIN opens the teaching dialog automatically; correction pre-fills the last matched routine so its steps can be replaced.
 
 NEX BRAIN classifies a starter set of Korean requests, avoids launching apps for clear negative or prohibited commands, handles “A 말고 B” alternatives and ordered multi-app commands, and reuses
 user-taught routines. It returns a structured plan through POST /v1/think.
 The starter examples are transparent rule-based examples, not neural-network
-fine-tuning. Learning stores user-defined routines as structured steps, tolerates Korean spacing differences, and prefers the most specific matching trigger. Speech
-recognition, continuous voice conversation, screen demonstration capture,
-large-model reasoning, and visual UI control are not implemented yet. The stop control prevents remaining steps in a multi-app routine from starting; it cannot close apps that have already launched.
+fine-tuning. Learning stores user-defined routines as structured steps, tolerates Korean spacing differences, and prefers the most specific matching trigger. Speech recognition, continuous voice conversation, screen demonstration learning,
+large-model reasoning, and autonomous visual planning are not implemented yet. The
+first screen-control step is manual: the user clicks “화면 새로 보기” to capture the
+primary display locally, then explicitly enables control; every preview click requires
+a separate confirmation. Captures are not stored or sent to the agent server. The stop control prevents remaining steps in a multi-app routine from starting; it cannot close apps that have already launched.
 
 ## Run on Windows 11
+Install the screen-preview dependency with: py -m pip install -r requirements.txt
 In PowerShell, start the agent with: py agent.py
 Or double-click start_nex_dive.bat to start both components; it reuses an already-running local agent or starts one, then waits for its health check before opening the desktop window.
 For manual startup, in a second PowerShell window run: py desktop.py
