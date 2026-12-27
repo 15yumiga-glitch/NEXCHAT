@@ -12,7 +12,7 @@ from screen_control import validate_key
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
 API = "http://127.0.0.1:8765"
-EXPECTED_AGENT_VERSION = "1.5.0"
+EXPECTED_AGENT_VERSION = "1.6.0"
 
 class DiveWindow:
     def __init__(self, root):
