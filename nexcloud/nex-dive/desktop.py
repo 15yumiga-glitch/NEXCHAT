@@ -274,7 +274,7 @@ class DiveWindow:
                 self.root.after_cancel(self.voice_send_after)
                 self.voice_send_after = None
             self.voice_button.configure(text="음성 입력", bg="#276749")
-            self.screen_status.configure(text="음성 자동 전송 꺼짐")
+            self.screen_status.configure(text="자동 전송 꺼짐 · Windows 음성 입력은 Windows에서 종료")
             return
         self.voice_mode_active = True
         self.voice_button.configure(text="음성 자동 전송: 켜짐", bg="#276749")
@@ -296,6 +296,8 @@ class DiveWindow:
             self.send()
 
     def _open_windows_voice_typing(self):
+        if not self.voice_mode_active:
+            return
         try:
             start_windows_voice_typing()
             self.write("NEX DIVE", "Windows 음성 입력이 열렸어. 말한 뒤 잠시 멈추면 명령이 자동 전송돼. 음성 입력 버튼을 다시 누르면 꺼져.")
@@ -357,6 +359,7 @@ class DiveWindow:
             self.root.after_cancel(self.voice_send_after)
             self.voice_send_after = None
         self.voice_button.configure(text="음성 입력", bg="#276749")
+        self.screen_status.configure(text="중지됨 · Windows 음성 입력은 Windows에서 종료")
         self.screen_control_enabled = False
         self.control_button.configure(text="화면 조작: 꺼짐", bg="#7f343b")
         self.preview.configure(cursor="")
