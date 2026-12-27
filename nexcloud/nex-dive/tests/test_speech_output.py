@@ -2,7 +2,7 @@ import base64
 import unittest
 from unittest.mock import patch
 
-from speech_output import build_powershell_command, speak_text
+from speech_output import build_powershell_command, speak_text, stop_speech
 
 
 class SpeechOutputTests(unittest.TestCase):
@@ -23,6 +23,19 @@ class SpeechOutputTests(unittest.TestCase):
         with patch("speech_output.platform.system", return_value="Linux"):
             with self.assertRaises(OSError):
                 speak_text("안녕")
+
+    def test_stop_speech_terminates_a_running_reply(self):
+        process = unittest.mock.Mock()
+        process.poll.return_value = None
+        stop_speech(process)
+        process.terminate.assert_called_once_with()
+        process.wait.assert_called_once_with(timeout=0.5)
+
+    def test_stop_speech_ignores_finished_reply(self):
+        process = unittest.mock.Mock()
+        process.poll.return_value = 0
+        stop_speech(process)
+        process.terminate.assert_not_called()
 
 
 if __name__ == "__main__":
