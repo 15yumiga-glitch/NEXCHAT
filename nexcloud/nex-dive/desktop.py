@@ -89,7 +89,7 @@ class DiveWindow:
             return
         instruction = simpledialog.askstring(
             "NEX DIVE AI 클릭",
-            "화면에서 어떤 요소를 찾아 클릭할까?\\n예: 설정 버튼",
+            "화면에서 어떤 요소를 찾아 클릭할까?\n예: 설정 버튼",
             parent=self.root,
         )
         if not instruction:
@@ -134,7 +134,7 @@ class DiveWindow:
         reason = target.get("reason", "요청한 요소로 추정한 위치")
         if not messagebox.askyesno(
             "NEX DIVE AI 클릭 확인",
-            f"AI가 찾은 위치 ({x}, {y})를 표시했어.\\n{reason}\\n이 위치를 실제로 한 번 클릭할까?",
+            f"AI가 찾은 위치 ({x}, {y})를 표시했어.\n{reason}\n이 위치를 실제로 한 번 클릭할까?",
             parent=self.root,
         ):
             self.screen_status.configure(text="AI 클릭을 취소했어.")
