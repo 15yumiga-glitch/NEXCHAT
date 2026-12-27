@@ -9,13 +9,13 @@ launches plus explicitly confirmed desktop input actions.
 - brain.py: NEX BRAIN Korean intent classification and safe action planning.
 - learning.py: persistent routine memory, thread-safe writes, and deterministic intent matching.
 - training/basic_ko.json: inspectable starter examples for Korean intents.
-- desktop.py: always-on-top companion with text interaction and optional live microphone control, a manually refreshed local screen preview, local-AI target finding with marked preview and confirmation-gated clicks, allowlisted keyboard keys sent only to a user-selected window, and an optional local streaming microphone controller with background task handling, and a stop control.
-- screen_control.py: primary-screen capture, guarded mouse clicks, selected-window keyboard input, and primary-screen capture; screenshots stay in memory and are not saved.
+- desktop.py: always-on-top companion with text interaction, a manually refreshed local screen preview, local-AI target finding with marked preview and confirmation-gated clicks, allowlisted keyboard keys sent only to a user-selected window, optional live microphone control, background task handling, and a stop control.
+- screen_control.py: primary-screen capture, guarded mouse clicks, and selected-window keyboard input; screenshots stay in memory and are not saved.
 - requirements.txt: Pillow for screen preview rendering.
 - security.py: loopback client, Host, Origin, and Referer checks for the local HTTP agent.
-- vision.py: optional screenshot description through a local Ollama vision model;
-- voice.py: optional Korean streaming speech recognition through local RealtimeSTT, dispatching stabilized complete commands immediately without a fixed post-speech delay;
-- requirements-voice.txt: optional RealtimeSTT recommended local speech-recognition and CPU VAD dependencies for microphone input; the image is sent only to 127.0.0.1:11434.
+- vision.py: optional screenshot description and target localization through a local Ollama vision model; screenshots are sent only to 127.0.0.1:11434 when analysis is explicitly requested.
+- voice.py: optional Korean streaming speech recognition through local RealtimeSTT, dispatching stabilized complete commands immediately without a fixed post-speech delay.
+- requirements-voice.txt: optional RealtimeSTT recommended local speech-recognition and CPU VAD dependencies for microphone input.
 - tests/: 66 unit tests covering intent planning, learning, screen controls, local request security, and local vision target validation.
 - The desktop window includes buttons to teach a routine and inspect saved routines. Saying “기억해” or correcting NEX BRAIN opens the teaching dialog automatically; correction pre-fills the last matched routine so its steps can be replaced.
 
