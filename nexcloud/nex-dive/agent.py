@@ -50,7 +50,7 @@ class Handler(BaseHTTPRequestHandler):
             report = run_self_practice(store, practice_store)
             return self.send_json(200, {"ok":True,"report":report})
         if self.path == "/v1/think":
-            result = think(payload.get("text", ""), store)
+            result = think(payload.get("text", ""), store, practice_store)
             return self.send_json(200 if result.get("ok") else 422, result)
         if self.path == "/v1/learn":
             try:
