@@ -23,6 +23,8 @@ if errorlevel 1 (
     exit /b 1
   )
 )
+py -c "import RealtimeSTT" >nul 2>nul
+if errorlevel 1 echo Optional live voice is not installed. Run: py -m pip install -r requirements-voice.txt
 powershell -NoProfile -Command "try { $health=Invoke-RestMethod -Uri 'http://127.0.0.1:8765/health' -TimeoutSec 1; if ($health.ok) { exit 0 } } catch {}; exit 1"
 if errorlevel 1 start "NEX DIVE Agent" cmd /k py agent.py
 powershell -NoProfile -Command "$deadline=(Get-Date).AddSeconds(15); do { try { $health=Invoke-RestMethod -Uri 'http://127.0.0.1:8765/health' -TimeoutSec 1; if ($health.ok) { exit 0 } } catch {}; Start-Sleep -Milliseconds 300 } while ((Get-Date) -lt $deadline); exit 1"
