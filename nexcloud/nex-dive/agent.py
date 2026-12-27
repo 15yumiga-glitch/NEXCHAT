@@ -1,6 +1,7 @@
 """NEX DIVE local Windows agent with bounded learned routines."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import json, platform, subprocess
+import json, platform, subprocess, webbrowser
+from urllib.parse import quote_plus
 from datetime import datetime, timezone
 from learning import ALLOWED_APPS, LearningStore, interpret, normalize_key
 from brain import think
@@ -36,9 +37,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.is_local_request(): return self.send_json(403, {"error":"LOCAL_ONLY"})
         if self.path == "/health":
-            return self.send_json(200, {"ok": True, "service": SERVICE, "version": "1.3.0", "mode": "local-only", "checkedAt": datetime.now(timezone.utc).isoformat()})
+            return self.send_json(200, {"ok": True, "service": SERVICE, "version": "1.4.0", "mode": "local-only", "checkedAt": datetime.now(timezone.utc).isoformat()})
         if self.path == "/v1/capabilities":
-            return self.send_json(200, {"service": SERVICE, "capabilities": {"health":"available","allowlistedAppLaunch":"available-on-windows","persistentRoutineLearning":"available","curatedKoreanExamples":"available","visibleRoutineTeaching":"guided-ordered-step-editor","textIntentMatching":"available","multiAppPlanning":"available","negativeCommandHandling":"available","routineCorrection":"available","routineManagement":"list-inspect-delete-with-confirmation","voiceRecognition":"optional-local-streaming-ko-stt-with-immediate-stable-command-dispatch","voiceRoutineTeaching":"spoken-trigger-with-user-confirmed-teaching-dialog","aiModelReasoning":"symbolic-baseline-available","screenCapture":"manual-local-only","localVisionAnalysis":"optional-ollama-loopback-only","visualTargetLocalization":"local-model-with-manual-confirmation","mouseControl":"explicit-preview-click-confirmation","keyboardControl":"user-specified-single-keys-ordered-sequences-and-modifier-chords-on-selected-window-with-confirmation","sandboxSelfPractice":"bounded-labelled-phrasing-cases-with-in-memory-desktop-simulation-and-exact-phrase-learning","userTrainingDataset":"user-taught-and-sandbox-verified-phrase-plans-stored-locally","agentApiVersion":"1.3.0","localConversation":"optional-ollama-local","remotePairing":"disabled"}, "allowedApps": sorted(ALLOWED_APPS), "learnedTasks": len(store.list_tasks()), "trainingExamples": practice_store.status()["examples"], "security":{"bindAddress":HOST,"remoteAccess":False,"loopbackAndOriginChecks":True,"arbitraryCommandExecution":False}})
+            return self.send_json(200, {"service": SERVICE, "capabilities": {"health":"available","allowlistedAppLaunch":"available-on-windows","persistentRoutineLearning":"available","curatedKoreanExamples":"available","visibleRoutineTeaching":"guided-ordered-step-editor","textIntentMatching":"available","multiAppPlanning":"available","negativeCommandHandling":"available","routineCorrection":"available","routineManagement":"list-inspect-delete-with-confirmation","voiceRecognition":"optional-local-streaming-ko-stt-with-immediate-stable-command-dispatch","voiceRoutineTeaching":"spoken-trigger-with-user-confirmed-teaching-dialog","aiModelReasoning":"symbolic-baseline-available","screenCapture":"manual-local-only","localVisionAnalysis":"optional-ollama-loopback-only","visualTargetLocalization":"local-model-with-manual-confirmation","mouseControl":"explicit-preview-click-confirmation","keyboardControl":"user-specified-single-keys-ordered-sequences-and-modifier-chords-on-selected-window-with-confirmation","sandboxSelfPractice":"bounded-labelled-phrasing-cases-with-in-memory-desktop-simulation-and-exact-phrase-learning","userTrainingDataset":"user-taught-and-sandbox-verified-phrase-plans-stored-locally","agentApiVersion":"1.4.0","localConversation":"optional-ollama-local","explicitWebSearch":"opens-google-search-in-default-browser","remotePairing":"disabled"}, "allowedApps": sorted(ALLOWED_APPS), "learnedTasks": len(store.list_tasks()), "trainingExamples": practice_store.status()["examples"], "security":{"bindAddress":HOST,"remoteAccess":False,"loopbackAndOriginChecks":True,"arbitraryCommandExecution":False}})
         if self.path == "/v1/tasks": return self.send_json(200, {"tasks": store.list_tasks()})
         if self.path == "/v1/practice/status": return self.send_json(200, practice_store.status())
         if self.path == "/v1/practice/examples": return self.send_json(200, {"examples": practice_store.list_examples()})
@@ -94,6 +95,21 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/v1/interpret":
             result = interpret(payload.get("text", ""), store)
             return self.send_json(200 if result.get("ok") else 422, result)
+        if self.path == "/v1/actions/search-web":
+            query = payload.get("query", "")
+            if not isinstance(query, str):
+                return self.send_json(400, {"error":"SEARCH_QUERY_REQUIRED"})
+            query = " ".join(query.split()).strip()
+            if len(query) < 2 or len(query) > 240 or any(ord(char) < 32 for char in query):
+                return self.send_json(400, {"error":"INVALID_SEARCH_QUERY"})
+            url = "https://www.google.com/search?q=" + quote_plus(query)
+            try:
+                opened = webbrowser.open_new_tab(url)
+            except (OSError, webbrowser.Error):
+                opened = False
+            if not opened:
+                return self.send_json(500, {"ok":False,"error":"BROWSER_OPEN_FAILED"})
+            return self.send_json(200, {"ok":True,"action":"search-web","query":query,"provider":"Google","opened":True})
         if self.path == "/v1/actions/open-app":
             if platform.system() != "Windows": return self.send_json(501, {"error":"WINDOWS_ONLY"})
             app = payload.get("app")
@@ -108,7 +124,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     if platform.system() != "Windows": print("Desktop actions require Windows 11.")
     server = ThreadingHTTPServer((HOST, PORT), Handler)
-    print(f"{SERVICE} v1.2.0 listening at http://{HOST}:{PORT} (loopback only)")
+    print(f"{SERVICE} v1.4.0 listening at http://{HOST}:{PORT} (loopback only)")
     try: server.serve_forever()
     except KeyboardInterrupt: print("\nStopping NEX DIVE...")
     finally: server.server_close()
