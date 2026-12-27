@@ -96,7 +96,12 @@ def validate_key(key: str) -> str:
         raise ValueError("UNSUPPORTED_KEY")
     canonical_order = [name for name in ("CTRL", "ALT", "SHIFT", "WIN") if name in modifiers]
     normalized = "+".join(canonical_order + [base])
-    if normalized in BLOCKED_CHORDS:
+    modifier_set = set(modifiers)
+    if (
+        normalized in BLOCKED_CHORDS
+        or (base == "DELETE" and {"CTRL", "ALT"}.issubset(modifier_set))
+        or (base == "L" and "WIN" in modifier_set)
+    ):
         raise ValueError("SYSTEM_CRITICAL_CHORD_BLOCKED")
     return normalized
 
