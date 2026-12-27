@@ -78,7 +78,7 @@ class LearningStore:
 
 
 ACTION_WORDS = ("열", "켜", "실행", "띄우", "시작", "open", "launch")
-NEGATIVE_ACTION = re.compile(r"^\s*(?:안\s*(?:열|켜|실행|띄우|시작)|(?:열|켜|실행|띄우|시작)지\s*(?:마|않)|하지\s*마)")
+NEGATIVE_ACTION = re.compile(r"^\s*(?:안\s*(?:열|켜|실행|띄우|시작)|(?:열|켜|실행|띄우|시작)지\s*(?:마|않)|(?:열|켜|실행|띄우|시작)하지\s*(?:마|않)|하지\s*마)")
 
 
 def requested_apps(utterance: str) -> tuple[list[str], bool]:
