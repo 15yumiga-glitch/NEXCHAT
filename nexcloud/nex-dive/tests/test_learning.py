@@ -1,12 +1,30 @@
 import tempfile, unittest, threading
 from pathlib import Path
-from learning import LearningStore, interpret
+from learning import LearningStore, interpret, parse_routine_steps
 
 class LearningTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory()
         self.store=LearningStore(str(Path(self.tmp.name)/"tasks.json"))
     def tearDown(self): self.tmp.cleanup()
+    def test_guided_step_parser_keeps_order(self):
+        self.assertEqual(
+            parse_routine_steps("메모장, Enter, 계산기, Tab"),
+            [{"app": "notepad"}, {"key": "ENTER"}, {"app": "calculator"}, {"key": "TAB"}],
+        )
+
+    def test_guided_step_parser_rejects_unknown_action(self):
+        with self.assertRaisesRegex(ValueError, "UNKNOWN_STEP"):
+            parse_routine_steps("메모장, 임의 명령")
+
+    def test_guided_step_parser_enforces_step_limit(self):
+        with self.assertRaisesRegex(ValueError, "STEP_COUNT"):
+            parse_routine_steps("메모장, 계산기, 그림판, 파일 탐색기, Enter, Tab, Esc, 위쪽, 아래쪽")
+
+    def test_guided_step_parser_rejects_empty_sequence(self):
+        with self.assertRaisesRegex(ValueError, "STEP_SEQUENCE_REQUIRED"):
+            parse_routine_steps(" , ")
+
     def test_teach_and_reuse(self):
         self.store.teach("작업공간 준비해",[{"app":"notepad"},{"app":"calculator"}])
         result=interpret("작업공간 준비해 줘",self.store)
