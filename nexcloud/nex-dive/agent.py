@@ -9,7 +9,7 @@ HOST, PORT, SERVICE, MAX_BODY = "127.0.0.1", 8765, "NEX DIVE AGENT", 8192
 store = LearningStore()
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "NEX-DIVE/0.3"
+    server_version = "NEX-DIVE/0.4"
     def send_json(self, status, payload):
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status); self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -25,9 +25,9 @@ class Handler(BaseHTTPRequestHandler):
         return (payload, None) if isinstance(payload, dict) else (None, "JSON_OBJECT_REQUIRED")
     def do_GET(self):
         if self.path == "/health":
-            return self.send_json(200, {"ok": True, "service": SERVICE, "version": "0.3.0", "mode": "local-only", "checkedAt": datetime.now(timezone.utc).isoformat()})
+            return self.send_json(200, {"ok": True, "service": SERVICE, "version": "0.4.0", "mode": "local-only", "checkedAt": datetime.now(timezone.utc).isoformat()})
         if self.path == "/v1/capabilities":
-            return self.send_json(200, {"service": SERVICE, "capabilities": {"health":"available","allowlistedAppLaunch":"available-on-windows","persistentRoutineLearning":"available","textIntentMatching":"available","voiceRecognition":"not-implemented","aiModelReasoning":"symbolic-baseline-available","screenCapture":"not-implemented","mouseControl":"not-implemented","keyboardControl":"not-implemented","remotePairing":"disabled"}, "allowedApps": sorted(ALLOWED_APPS), "learnedTasks": len(store.list_tasks()), "security":{"bindAddress":HOST,"remoteAccess":False,"arbitraryCommandExecution":False}})
+            return self.send_json(200, {"service": SERVICE, "capabilities": {"health":"available","allowlistedAppLaunch":"available-on-windows","persistentRoutineLearning":"available","curatedKoreanExamples":"available","visibleRoutineTeaching":"available","textIntentMatching":"available","voiceRecognition":"not-implemented","aiModelReasoning":"symbolic-baseline-available","screenCapture":"not-implemented","mouseControl":"not-implemented","keyboardControl":"not-implemented","remotePairing":"disabled"}, "allowedApps": sorted(ALLOWED_APPS), "learnedTasks": len(store.list_tasks()), "security":{"bindAddress":HOST,"remoteAccess":False,"arbitraryCommandExecution":False}})
         if self.path == "/v1/tasks": return self.send_json(200, {"tasks": store.list_tasks()})
         return self.send_json(404, {"error":"NOT_FOUND"})
     def do_POST(self):
