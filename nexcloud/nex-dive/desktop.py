@@ -424,11 +424,9 @@ class DiveWindow:
     def finish_screen_observation(self, note, error):
         self.observation_busy = False
         if error:
-            self.write("NEX VISION 관찰 오류", error)
             self.screen_status.configure(text="화면 관찰 실패 · 재시도 대기")
         else:
-            self.write("NEX VISION 관찰", note["description"])
-            self.screen_status.configure(text="화면 관찰 메모 저장 · 이미지 미저장")
+            self.screen_status.configure(text="화면 분석 완료 · 로컬 텍스트 메모 업데이트")
         if self.observation_active:
             try:
                 self.observation_job_id = self.root.after(2500, self.observe_screen_once)
