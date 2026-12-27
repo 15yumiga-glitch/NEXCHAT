@@ -68,3 +68,17 @@ def press_key(key: str, *, enabled: bool) -> None:
     vk = ALLOWED_KEYS[normalized]
     user32.keybd_event(vk, 0, 0, 0)
     user32.keybd_event(vk, 0, 0x0002, 0)
+
+
+
+def start_windows_voice_typing() -> None:
+    """Open Windows' own voice-typing UI; NEX DIVE does not access the microphone."""
+    if platform.system() != "Windows":
+        raise OSError("Windows voice typing is available only on Windows 11.")
+    import ctypes
+    user32 = ctypes.windll.user32
+    vk_lwin, vk_h, keyup = 0x5B, 0x48, 0x0002
+    user32.keybd_event(vk_lwin, 0, 0, 0)
+    user32.keybd_event(vk_h, 0, 0, 0)
+    user32.keybd_event(vk_h, 0, keyup, 0)
+    user32.keybd_event(vk_lwin, 0, keyup, 0)
