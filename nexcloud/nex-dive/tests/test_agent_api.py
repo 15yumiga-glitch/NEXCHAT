@@ -9,6 +9,7 @@ from urllib.error import HTTPError
 from unittest.mock import patch
 
 from learning import LearningStore
+from practice import PracticeStore
 
 
 class AgentApiTests(unittest.TestCase):
@@ -19,6 +20,9 @@ class AgentApiTests(unittest.TestCase):
         self.store = LearningStore(str(Path(self.tmp.name) / "tasks.json"))
         self.store_patch = patch.object(agent, "store", self.store)
         self.store_patch.start()
+        self.practice_store = PracticeStore(str(Path(self.tmp.name) / "practice.json"))
+        self.practice_patch = patch.object(agent, "practice_store", self.practice_store)
+        self.practice_patch.start()
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), agent.Handler)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
@@ -29,6 +33,7 @@ class AgentApiTests(unittest.TestCase):
         self.server.server_close()
         self.thread.join(timeout=2)
         self.store_patch.stop()
+        self.practice_patch.stop()
         self.tmp.cleanup()
 
     def request_json(self, path, payload=None):
@@ -110,6 +115,24 @@ class AgentApiTests(unittest.TestCase):
         result = self.request_json("/v1/forget", {"trigger": "없는 작업"})
         self.assertTrue(result["ok"])
         self.assertFalse(result["removed"])
+
+    def test_user_taught_routine_is_added_to_local_training_dataset(self):
+        self.request_json(
+            "/v1/learn",
+            {"trigger": "작업용 창 준비", "steps": [{"app": "notepad"}, {"key": "CTRL+SHIFT+S"}]},
+        )
+        status = self.request_json("/v1/practice/status")
+        self.assertEqual(status["examples"], 1)
+        self.assertEqual(self.practice_store.list_examples()[0]["steps"][-1]["key"], "CTRL+SHIFT+S")
+
+    def test_self_practice_runs_in_sandbox_and_reports_results(self):
+        response = self.request_json("/v1/practice/run", {})
+        self.assertTrue(response["ok"])
+        report = response["report"]
+        self.assertEqual(report["mode"], "sandbox-only")
+        self.assertGreaterEqual(report["total"], 10)
+        self.assertEqual(report["failed"], 0)
+        self.assertEqual(self.request_json("/v1/practice/status")["runs"], 1)
 
 
 if __name__ == "__main__":
