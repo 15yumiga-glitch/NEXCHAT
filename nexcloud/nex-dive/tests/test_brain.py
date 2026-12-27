@@ -47,6 +47,13 @@ class BrainTests(unittest.TestCase):
         self.assertEqual(result["intent"], "press_key")
         self.assertEqual(result["plan"][0]["key"], "ENTER")
         self.assertEqual(result["plan"][0]["approval"], "required")
+    def test_positive_visual_click_request_is_detected(self):
+        from brain import wants_visual_click
+        self.assertTrue(wants_visual_click("설정 버튼 눌러"))
+    def test_negative_visual_click_request_is_not_executed(self):
+        from brain import wants_visual_click
+        self.assertFalse(wants_visual_click("설정 버튼 클릭하지 마"))
+        self.assertFalse(wants_visual_click("이 버튼 누르면 안 돼"))
     def test_mixed_app_and_key_plan_preserves_order(self):
         result = think("메모장 열고 엔터 눌러", self.store)
         self.assertEqual([step["action"] for step in result["plan"]], ["open-app", "press-key"])
