@@ -26,6 +26,7 @@ class DiveWindow:
         self.preview = tk.Label(screen, text="화면을 보려면 ‘화면 새로 보기’를 눌러 줘.", bg="#111318", fg="#9ca3af", width=72, height=18)
         self.preview.pack(fill="both", expand=True, pady=(8, 0))
         self.preview.bind("<Button-1>", self.on_preview_click)
+        root.protocol("WM_DELETE_WINDOW", self.close)
         self.write("NEX DIVE", "글로 작업을 알려줘. 배운 작업은 다음부터 바로 실행할 수 있어.")
         bottom = tk.Frame(root, bg="#20232b", padx=10, pady=10); bottom.pack(fill="x")
         self.entry = tk.Entry(bottom, bg="#303541", fg="white", insertbackground="white", relief="flat")
@@ -37,6 +38,9 @@ class DiveWindow:
         tk.Button(tools, text="보내기", command=self.send, bg="#5865f2", fg="white", relief="flat", padx=10, pady=6).pack(side="right")
         self.write("안내", "화면은 버튼을 눌렀을 때만 로컬에서 캡처해. 조작 허용을 켜면 미리보기에서 클릭할 수 있고, 클릭마다 확인을 받아. 음성 대화는 아직 연결 전이야.")
     def refresh_screen(self):
+        self.screen_image = None
+        self.preview.configure(image="", text="화면을 불러오는 중…")
+        self.preview_photo = None
         try:
             self.screen_image = capture_primary_screen()
             width, height = self.screen_image.size
@@ -89,6 +93,9 @@ class DiveWindow:
         try:
             click_primary_screen(screen_x, screen_y, enabled=self.screen_control_enabled)
             self.screen_status.configure(text=f"클릭 실행 · ({screen_x}, {screen_y}) · 새로고침 필요")
+            self.screen_image = None
+            self.preview.configure(image="", text="화면이 바뀌었을 수 있어. 다시 새로고침 해 줘.")
+            self.preview_photo = None
         except (OSError, PermissionError, ValueError) as exc:
             messagebox.showerror("NEX DIVE 화면 조작", str(exc), parent=self.root)
 
@@ -130,6 +137,8 @@ class DiveWindow:
             messagebox.showerror("NEX DIVE", f"기억을 불러오지 못했어: {exc}")
 
     def stop(self):
+        self.screen_control_enabled = False
+        self.control_button.configure(text="화면 조작: 꺼짐", bg="#7f343b")
         if self.busy:
             self.cancel_requested.set()
             self.write("NEX DIVE", "중지 요청을 받았어. 아직 시작하지 않은 다음 단계부터 멈출게.")
@@ -170,6 +179,12 @@ class DiveWindow:
             self.root.after(0, lambda error=exc: messagebox.showerror("NEX DIVE", f"에이전트 요청 실패: {error}"))
         finally:
             self.root.after(0, self.finish_request)
+
+    def close(self):
+        self.screen_control_enabled = False
+        self.screen_image = None
+        self.preview_photo = None
+        self.root.destroy()
 
     def finish_request(self):
         self.busy = False
