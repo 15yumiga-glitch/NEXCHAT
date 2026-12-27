@@ -23,6 +23,16 @@ class LearningTests(unittest.TestCase):
         with self.assertRaises(ValueError): self.store.teach("빈 작업", [])
     def test_builtin_intent(self):
         self.assertEqual(interpret("계산기 열어",self.store)["steps"][0]["app"],"calculator")
+    def test_multi_app_command_keeps_spoken_order(self):
+        result = interpret("메모장 열고 계산기 켜 줘", self.store)
+        self.assertEqual([step["app"] for step in result["steps"]], ["notepad", "calculator"])
+    def test_negated_app_is_skipped_when_another_is_requested(self):
+        result = interpret("메모장 열지 말고 계산기 켜 줘", self.store)
+        self.assertEqual([step["app"] for step in result["steps"]], ["calculator"])
+    def test_all_negated_apps_create_no_action(self):
+        result = interpret("계산기 열지 마", self.store)
+        self.assertEqual(result["kind"], "no_action")
+        self.assertEqual(result["steps"], [])
     def test_matching_ignores_korean_spacing_variations(self):
         self.store.teach("작업공간 준비해", [{"app": "notepad"}])
         result = interpret("작업 공간 준비해 줘", self.store)
