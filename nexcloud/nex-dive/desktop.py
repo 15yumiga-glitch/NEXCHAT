@@ -445,7 +445,7 @@ class DiveWindow:
                 self.root.after(0, self.teach)
                 return
             if not result.get("ok"):
-                if any(word in phrase for word in ("클릭", "눌러")):
+                if wants_visual_click(phrase):
                     if screen_snapshot is None:
                         self.root.after(0, self.write, "NEX VISION", "먼저 ‘화면 새로 보기’를 눌러 화면을 캡처해 줘.")
                     elif not self.screen_control_enabled:
