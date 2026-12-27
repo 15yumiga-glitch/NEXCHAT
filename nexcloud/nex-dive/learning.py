@@ -51,7 +51,10 @@ def parse_routine_steps(raw: str) -> list[dict[str, str]]:
         elif item in KEY_LABELS:
             steps.append({"key": KEY_LABELS[item]})
         else:
-            raise ValueError(f"UNKNOWN_STEP:{item}")
+            try:
+                steps.append({"key": validate_key(item)})
+            except (TypeError, ValueError):
+                raise ValueError(f"UNKNOWN_STEP:{item}")
     return steps
 
 
@@ -143,8 +146,22 @@ class LearningStore:
 
 
 ACTION_WORDS = ("열", "켜", "실행", "띄우", "시작", "open", "launch")
-KEY_ALIASES = {"엔터키": "ENTER", "엔터": "ENTER", "enter": "ENTER", "탭": "TAB", "tab": "TAB", "이스케이프": "ESC", "esc": "ESC", "위쪽": "UP", "위 화살표": "UP", "아래쪽": "DOWN", "아래 화살표": "DOWN", "왼쪽": "LEFT", "왼쪽 화살표": "LEFT", "오른쪽": "RIGHT", "오른쪽 화살표": "RIGHT"}
+KEY_ALIASES = {
+    "엔터키": "ENTER", "엔터": "ENTER", "리턴": "ENTER", "enter": "ENTER",
+    "탭": "TAB", "tab": "TAB", "이스케이프": "ESC", "esc": "ESC",
+    "스페이스": "SPACE", "스페이스바": "SPACE", "백스페이스": "BACKSPACE",
+    "삭제": "DELETE", "딜리트": "DELETE", "인서트": "INSERT",
+    "위쪽": "UP", "위 화살표": "UP", "아래쪽": "DOWN", "아래 화살표": "DOWN",
+    "왼쪽": "LEFT", "왼쪽 화살표": "LEFT", "오른쪽": "RIGHT", "오른쪽 화살표": "RIGHT",
+    "에이": "A", "비": "B", "씨": "C", "디": "D", "이": "E", "에프": "F",
+    "지": "G", "에이치": "H", "아이": "I", "제이": "J", "케이": "K",
+    "엘": "L", "엠": "M", "엔": "N", "오": "O", "피": "P", "큐": "Q",
+    "알": "R", "에스": "S", "티": "T", "유": "U", "브이": "V",
+    "더블유": "W", "엑스": "X", "와이": "Y", "제트": "Z",
+}
+KEY_ACTION = re.compile(r"(?:눌러\s*(?:줘|주세요)?|누르고|누르세요|누르기|press(?:\s+it)?)")
 KEY_NEGATIVE = re.compile(r"(?:누르지\s*마|누르지\s*않|누르면\s*안\s*(?:돼|되))")
+KEY_SPLIT_WORDS = re.compile(r"(?:그리고|그다음|이어서|열고|켜고|실행하고|시작하고)\s*")
 NEGATIVE_ACTION = re.compile(r"^\s*(?:안\s*(?:열|켜|실행|띄우|시작)|(?:열|켜|실행|띄우|시작)지\s*(?:마|않)|(?:열|켜|실행|띄우|시작)하지\s*(?:마|않)|(?:열|켜|실행|띄우|시작)면\s*안\s*(?:돼|되|됨)|하지\s*마)")
 
 
@@ -183,15 +200,36 @@ def requested_apps(utterance: str) -> tuple[list[str], bool]:
 
 
 
-def requested_key(utterance: str) -> str | None:
+def requested_key_details(utterance: str) -> tuple[str | None, int | None]:
+    """Extract an explicitly spoken key/chord and its position in a mixed command."""
+    if not isinstance(utterance, str):
+        return None, None
     phrase = normalize(utterance)
-    aliases = sorted(KEY_ALIASES.items(), key=lambda item: len(item[0]), reverse=True)
-    found = next((key for alias, key in aliases if alias in phrase), None)
-    if not found or not any(word in phrase for word in ("눌러", "누르", "press")):
-        return None
     if KEY_NEGATIVE.search(phrase):
-        return ""
-    return found
+        return "", None
+    matches = list(KEY_ACTION.finditer(phrase))
+    for action in reversed(matches):
+        prefix = phrase[:action.start()].strip()
+        segments = KEY_SPLIT_WORDS.split(prefix)
+        prefix = segments[-1].strip()
+        tokens = [token for token in re.split(r"[\s]+", prefix) if token]
+        while tokens and tokens[-1] in ("키", "키를", "키가"):
+            tokens.pop()
+        for width in range(min(4, len(tokens)), 0, -1):
+            candidate = " ".join(tokens[-width:])
+            try:
+                key = validate_key(candidate)
+            except (TypeError, ValueError):
+                continue
+            position = phrase.rfind(tokens[-width])
+            return key, position
+    return None, None
+
+
+def requested_key(utterance: str) -> str | None:
+    key, _position = requested_key_details(utterance)
+    return key
+
 
 def interpret(utterance: str, store: LearningStore) -> dict[str, Any]:
     if not isinstance(utterance, str) or not utterance.strip() or len(utterance) > 500:
@@ -209,8 +247,8 @@ def interpret(utterance: str, store: LearningStore) -> dict[str, Any]:
     if key:
         if apps:
             target = phrase.rsplit("말고", 1)[-1].strip()
-            key_positions = [target.find(alias) for alias in KEY_ALIASES if alias in target]
-            key_position = min(key_positions) if key_positions else len(target)
+            _parsed_key, parsed_position = requested_key_details(target)
+            key_position = parsed_position if parsed_position is not None else len(target)
             ordered = []
             for app in apps:
                 aliases = [alias for alias, app_name in APP_ALIASES.items() if app_name == app and alias in target]
