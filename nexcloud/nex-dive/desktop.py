@@ -14,7 +14,7 @@ class DiveWindow:
         tk.Label(head, text="LOCAL AGENT", fg="#9ca3af", bg="#20232b").pack(side="right")
         self.log = tk.Text(root, bg="#17191f", fg="#e5e7eb", insertbackground="white", relief="flat", wrap="word", padx=12, pady=12, state="disabled")
         self.log.pack(fill="both", expand=True)
-        self.write("NEX DIVE", "말이나 글로 작업을 알려줘. 배운 작업은 다음부터 바로 실행할 수 있어.")
+        self.write("NEX DIVE", "글로 작업을 알려줘. 배운 작업은 다음부터 바로 실행할 수 있어.")
         bottom = tk.Frame(root, bg="#20232b", padx=10, pady=10); bottom.pack(fill="x")
         self.entry = tk.Entry(bottom, bg="#303541", fg="white", insertbackground="white", relief="flat")
         self.entry.pack(fill="x", ipady=9); self.entry.bind("<Return>", lambda _e: self.send())
