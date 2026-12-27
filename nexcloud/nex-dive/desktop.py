@@ -413,6 +413,20 @@ class DiveWindow:
             self.screen_status.configure(text="화면 조작 꺼짐")
             self.write("NEX DIVE", "화면 조작을 껐어.")
 
+    def ensure_screen_control_permission(self):
+        if self.screen_control_enabled:
+            return True
+        approved = messagebox.askyesno(
+            "NEX DIVE 화면 조작 허용",
+            "이 명령을 수행하기 위해 선택한 프로그램에 키 입력을 보낼 수 있도록 허용할까?\n"
+            "허용해도 각 키 입력 직전에 다시 확인할게. ‘중지’를 누르면 허용이 꺼져.",
+            parent=self.root,
+        )
+        if not approved:
+            return False
+        self.toggle_screen_control()
+        return True
+
     def select_target_window(self, on_selected=None, on_cancel=None):
         try:
             windows = list_visible_windows()
@@ -451,8 +465,7 @@ class DiveWindow:
         tk.Button(actions, text="취소", command=cancel_selection, bg="#343a46", fg="white", relief="flat", padx=12, pady=6).pack(side="right", padx=6)
 
     def send_custom_key(self):
-        if not self.screen_control_enabled:
-            messagebox.showinfo("NEX DIVE", "키를 보내려면 먼저 ‘화면 조작’ 허용을 켜 줘.", parent=self.root)
+        if not self.ensure_screen_control_permission():
             return
 
         def ask_for_key():
@@ -607,8 +620,7 @@ class DiveWindow:
                 self.write("연습에서 찾은 문제", f"{item.get('text')}\n예상: {item.get('expected')}\n실제: {item.get('actual', item.get('error'))}")
 
     def on_key_press(self, key):
-        if not self.screen_control_enabled:
-            self.screen_status.configure(text="먼저 ‘화면 조작’ 허용을 켜 줘.")
+        if not self.ensure_screen_control_permission():
             return
         if not self.target_window_hwnd:
             messagebox.showinfo("NEX DIVE", "먼저 ‘대상 창 선택’에서 키를 보낼 창을 골라 줘.", parent=self.root)
@@ -1097,13 +1109,37 @@ class DiveWindow:
     def confirm_and_press_key(self, key):
         completed = threading.Event()
         outcome = {"approved": False}
+        if not self.screen_control_enabled:
+            permission_done = threading.Event()
+            permission = {"approved": False}
+
+            def ask_permission():
+                try:
+                    permission["approved"] = self.ensure_screen_control_permission()
+                finally:
+                    permission_done.set()
+
+            self.root.after(0, ask_permission)
+            while not permission_done.wait(0.1):
+                if self.cancel_requested.is_set():
+                    return False
+            if not permission["approved"]:
+                return False
+
+        if not self.target_window_hwnd and not self.wait_for_target_window():
+            return False
+
         def ask_on_ui():
             try:
-                if not self.screen_control_enabled:
-                    messagebox.showinfo("NEX DIVE", "키를 보내려면 먼저 ‘화면 조작’ 허용을 켜 줘.", parent=self.root)
-                elif not self.target_window_hwnd:
-                    messagebox.showinfo("NEX DIVE", "먼저 ‘대상 창 선택’에서 키를 보낼 창을 골라 줘.", parent=self.root)
-                elif messagebox.askyesno("NEX DIVE 키보드 조작 확인", f"선택한 창 ‘{self.target_window_title}’에 {key} 키를 한 번 보낼까?", parent=self.root):
+                if self.cancel_requested.is_set() or not self.screen_control_enabled:
+                    return
+                if not self.target_window_hwnd:
+                    messagebox.showinfo("NEX DIVE", "키를 보낼 대상 창이 선택되지 않았어.", parent=self.root)
+                elif messagebox.askyesno(
+                    "NEX DIVE 키보드 조작 확인",
+                    f"선택한 창 ‘{self.target_window_title}’에 {key} 키를 한 번 보낼까?",
+                    parent=self.root,
+                ):
                     self.root.attributes("-topmost", False)
                     try:
                         press_key(key, enabled=self.screen_control_enabled, target_hwnd=self.target_window_hwnd)
@@ -1114,11 +1150,7 @@ class DiveWindow:
                 messagebox.showerror("NEX DIVE 키보드 조작", str(exc), parent=self.root)
             finally:
                 completed.set()
-        if not self.screen_control_enabled:
-            self.root.after(0, lambda: messagebox.showinfo("NEX DIVE", "키를 보내려면 먼저 ‘화면 조작’ 허용을 켜 줘.", parent=self.root))
-            return False
-        if not self.target_window_hwnd and not self.wait_for_target_window():
-            return False
+
         self.root.after(0, ask_on_ui)
         while not completed.wait(0.1):
             if self.cancel_requested.is_set():
