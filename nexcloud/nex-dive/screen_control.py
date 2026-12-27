@@ -92,7 +92,7 @@ def key_virtual_code(key: str) -> tuple[int, list[int]]:
     implicit_modifiers = []
     if base in SPECIAL_KEYS:
         vk = SPECIAL_KEYS[base]
-    elif re.fullmatch(r"F(?:[1-9]|1[0-9]|2[4])", base):
+    elif re.fullmatch(r"F(?:[1-9]|1[0-9]|2[0-4])", base):
         vk = 0x70 + int(base[1:]) - 1
     elif re.fullmatch(r"[A-Z0-9]", base):
         vk = ord(base)
