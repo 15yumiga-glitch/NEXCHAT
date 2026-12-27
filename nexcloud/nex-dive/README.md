@@ -10,7 +10,8 @@ allowlist of desktop app launches.
 - learning.py: persistent routine memory and deterministic intent matching.
 - training/basic_ko.json: inspectable starter examples for Korean intents.
 - desktop.py: small always-on-top companion window with text interaction.
-- tests/test_learning.py: tests for learning, reuse, and action allowlisting.
+- tests/: unit tests for intent planning, learning, reuse, and action allowlisting.
+- The desktop window includes buttons to teach a routine and inspect saved routines.
 
 The first NEX BRAIN baseline classifies a small set of Korean requests, reuses
 user-taught routines, and returns a structured plan through POST /v1/think.
@@ -27,14 +28,15 @@ Type a supported command such as "계산기 열어".
 ## Teach a routine
 POST JSON to http://127.0.0.1:8765/v1/learn:
 {"trigger":"작업공간 준비해","steps":[{"app":"notepad"},{"app":"calculator"}]}
-Then send "작업공간 준비해" to the interpret endpoint or desktop window.
+Then use the desktop window's "가르치기" button to save a trigger and app sequence.
+The "배운 작업" button lists saved routines. Then say the trigger in the window.
 
 ## NEX BRAIN
 POST JSON to http://127.0.0.1:8765/v1/think with {"text":"메모장 켜 줘"}.
 This returns an intent and a plan; it does not execute the plan. The current
 desktop app still uses the bounded action endpoint for supported app launches.
 
-## Safety boundaries
+GitHub Actions runs the unit tests automatically when this branch changes.\n\n## Safety boundaries
 - The agent binds only to loopback; never expose it directly to the internet.
 - Only calculator, Notepad, Paint, and Explorer can be launched.
 - No shell strings, arbitrary scripts, file deletion, password entry, purchases,
