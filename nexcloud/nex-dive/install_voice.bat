@@ -1,32 +1,69 @@
 @echo off
-setlocal
+setlocal EnableExtensions
 cd /d "%~dp0"
-py -c "import sys; raise SystemExit(0 if (3,11) <= sys.version_info[:2] <= (3,12) else 1)"
-if errorlevel 1 (
-  echo Live voice recognition requires Python 3.11 or 3.12.
-  pause
-  exit /b 1
+title NEX DIVE Voice Installer
+
+echo.
+echo ========================================
+echo       NEX DIVE Voice Installer
+echo ========================================
+echo.
+
+REM RealtimeSTT is pinned to the supported Python 3.11/3.12 range.
+set "PYTHON_CMD="
+where py >nul 2>nul
+if not errorlevel 1 (
+  for %%V in (3.12 3.11) do (
+    if not defined PYTHON_CMD (
+      py -%%V -c "import sys; raise SystemExit(0 if (3,11) <= sys.version_info[:2] <= (3,12) else 1)" >nul 2>nul
+      if not errorlevel 1 set "PYTHON_CMD=py -%%V"
+    )
+  )
 )
+
+REM Also support installations that expose only the python command.
+if not defined PYTHON_CMD (
+  where python >nul 2>nul
+  if not errorlevel 1 (
+    python -c "import sys; raise SystemExit(0 if (3,11) <= sys.version_info[:2] <= (3,12) else 1)" >nul 2>nul
+    if not errorlevel 1 set "PYTHON_CMD=python"
+  )
+)
+
+if not defined PYTHON_CMD (
+  echo [ERROR] Live voice recognition requires Python 3.11 or 3.12.
+  echo Install one of those versions, then run this installer again.
+  goto failed
+)
+
+echo [OK] Using:
+%PYTHON_CMD% --version
+echo.
 echo Installing local Korean streaming speech recognition...
-py -m pip install --user --upgrade pip
+%PYTHON_CMD% -m pip install --user --upgrade pip
 if errorlevel 1 (
-  echo Could not update pip. Check your Python installation and try again.
-  pause
-  exit /b 1
+  echo [ERROR] Could not update pip. Check your Python installation and try again.
+  goto failed
 )
-py -m pip install --user -r requirements-voice.txt
+%PYTHON_CMD% -m pip install --user -r requirements-voice.txt
 if errorlevel 1 (
-  echo Voice engine installation failed. Check your internet connection and try again.
-  pause
-  exit /b 1
+  echo [ERROR] Voice engine installation failed. Check your internet connection.
+  goto failed
 )
-py -c "from RealtimeSTT import AudioToTextRecorder"
+%PYTHON_CMD% -c "from RealtimeSTT import AudioToTextRecorder"
 if errorlevel 1 (
-  echo Voice engine verification failed. Review the installation output above.
-  pause
-  exit /b 1
+  echo [ERROR] Voice engine verification failed. Review the installation output above.
+  goto failed
 )
 echo.
-echo NEX DIVE local voice recognition is installed.
-echo Start NEX DIVE and press the 음성 입력 button to enable the microphone.
+echo [OK] NEX DIVE local voice recognition is installed.
+echo Restart NEX DIVE and press the 음성 입력 button to enable the microphone.
+goto finish
+
+:failed
+echo.
+echo Voice installation could not be completed. This window will remain open.
+:finish
+echo.
 pause
+endlocal
