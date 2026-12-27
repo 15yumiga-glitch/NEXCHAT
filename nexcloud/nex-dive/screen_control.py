@@ -75,7 +75,8 @@ def validate_key(key: str) -> str:
     for alias, canonical in sorted(all_key_aliases.items(), key=lambda item: len(item[0]), reverse=True):
         raw = raw.replace(alias, canonical)
     raw = re.sub(r"\s+", "+", raw.upper())
-    parts = [part for part in raw.split("+") if part]
+    canonical_aliases = {"RETURN": "ENTER", "ESCAPE": "ESC", "DEL": "DELETE"}
+    parts = [canonical_aliases.get(part, part) for part in raw.split("+") if part]
     if not parts or len(parts) > 4 or len(set(parts)) != len(parts):
         raise ValueError("INVALID_KEY_CHORD")
 
