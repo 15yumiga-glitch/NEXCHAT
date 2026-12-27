@@ -13,7 +13,6 @@ allowlist of desktop app launches.
 - screen_control.py: primary-screen capture and guarded mouse click helpers; screenshots stay in memory and are not uploaded or saved.
 - requirements.txt: Pillow for screen preview rendering.
 - tests/: 27 unit tests covering intent planning, learning, routine reuse, and screen-control coordinate/permission checks.
-- tests/: 22 unit tests for intent planning, learning, reuse, negation, multi-app order, and concurrent storage.
 - The desktop window includes buttons to teach a routine and inspect saved routines. Saying “기억해” or correcting NEX BRAIN opens the teaching dialog automatically; correction pre-fills the last matched routine so its steps can be replaced.
 
 NEX BRAIN classifies a starter set of Korean requests, avoids launching apps for clear negative or prohibited commands, handles “A 말고 B” alternatives and ordered multi-app commands, and reuses
