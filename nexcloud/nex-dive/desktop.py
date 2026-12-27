@@ -5,6 +5,7 @@ from PIL import ImageTk
 from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen, press_key, set_process_dpi_awareness, list_visible_windows
 from vision import analyze_screen, locate_click_target
 from observation_memory import record_observation, recent_observations
+from speech_output import speak_text
 from voice import RealtimeVoiceListener, next_action_segment, next_learned_trigger, normalize_live_text
 from learning import parse_routine_steps, normalize_key
 from screen_control import validate_key
@@ -40,6 +41,7 @@ class DiveWindow:
         self.observation_active = False
         self.observation_job_id = None
         self.observation_busy = False
+        self.speech_output_enabled = False
         self.chat_history = []
 
         root.title("NEX DIVE")
@@ -215,6 +217,12 @@ class DiveWindow:
             bg="#343a46", fg="white", activebackground="#4b5563",
             relief="flat", padx=9, pady=6, takefocus=True,
         ).pack(side="left", padx=3)
+        self.speech_button = tk.Button(
+            tools, text="음성 답변: 꺼짐", command=self.toggle_speech_output,
+            bg="#343a46", fg="white", activebackground="#4b5563",
+            relief="flat", padx=9, pady=6, takefocus=True,
+        )
+        self.speech_button.pack(side="right", padx=5)
         self.voice_button = tk.Button(
             tools, text="음성 입력", command=self.voice_input,
             bg="#276749", fg="white", activebackground="#21845d",
@@ -859,6 +867,28 @@ class DiveWindow:
             daemon=True,
         ).start()
 
+    def toggle_speech_output(self):
+        self.speech_output_enabled = not self.speech_output_enabled
+        if self.speech_output_enabled:
+            self.speech_button.configure(text="음성 답변: 켜짐", bg="#276749")
+            self.write("NEX DIVE", "음성 답변을 켰어. 앞으로 AI 답변을 Windows 기본 음성으로 읽어 줄게.")
+        else:
+            self.speech_button.configure(text="음성 답변: 꺼짐", bg="#343a46")
+            self.write("NEX DIVE", "음성 답변을 껐어.")
+
+    def deliver_reply(self, who, text):
+        self.write(who, text)
+        if self.speech_output_enabled and text:
+            def worker():
+                try:
+                    speak_text(text)
+                except (RuntimeError, OSError, ValueError) as exc:
+                    try:
+                        self.root.after(0, self.write, "NEX 음성", str(exc))
+                    except tk.TclError:
+                        pass
+            threading.Thread(target=worker, name="NEX-DIVE-speech", daemon=True).start()
+
     def write(self, who, text):
         self.log.configure(state="normal"); self.log.insert("end", f"{who}\n{text}\n\n"); self.log.see("end"); self.log.configure(state="disabled")
     def request(self, path, payload=None, timeout=8):
@@ -1244,7 +1274,7 @@ class DiveWindow:
             if result.get("trigger"):
                 self.root.after(0, setattr, self, "last_trigger", result["trigger"])
             if result.get("ok"):
-                self.root.after(0, self.write, "NEX AI", result.get("reply", "요청을 이해하지 못했어."))
+                self.root.after(0, self.deliver_reply, "NEX AI", result.get("reply", "요청을 이해하지 못했어."))
             if result.get("intent") == "stop":
                 self.root.after(0, self.stop)
                 return
@@ -1254,7 +1284,7 @@ class DiveWindow:
                     self.root.after(0, self.write, "NEX DIVE", "검색어를 확인하지 못했어. 검색할 내용을 다시 말해 줘.")
                     return
                 opened = self.request("/v1/actions/search-web", {"query": search_step["query"]})
-                                self.root.after(0, self.write, "NEX DIVE 검색 요약", opened.get("summary", "검색 결과 요약이 없어."))
+                                self.root.after(0, self.deliver_reply, "NEX DIVE 검색 요약", opened.get("summary", "검색 결과 요약이 없어."))
                 for item in opened.get("results", [])[:5]:
                     detail = item.get("title", "제목 없음") + "\n" + item.get("snippet", "") + "\n" + item.get("url", "")
                     self.root.after(0, self.write, "검색 결과", detail)
@@ -1282,7 +1312,7 @@ class DiveWindow:
                         answer = conversation.get("reply", "").strip()
                         if answer:
                             self.chat_history = (messages + [{"role": "assistant", "content": answer}])[-10:]
-                            self.root.after(0, self.write, "NEX DIVE 답장", answer)
+                            self.root.after(0, self.deliver_reply, "NEX DIVE 답장", answer)
                     except (URLError, HTTPError, TimeoutError, ValueError, RuntimeError) as chat_error:
                         self.root.after(0, self.write, "NEX DIVE 대화", str(chat_error))
                 return
