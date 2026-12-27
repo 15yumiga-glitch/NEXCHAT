@@ -5,6 +5,7 @@ runs locally, stores user-taught routines on the PC, and executes allowlisted ap
 launches plus explicitly confirmed desktop input actions.
 
 ## Current MVP
+- chat.py: optional local-only Korean conversational replies through Ollama (`llama3.2:3b` by default). NEX DIVE routes ordinary questions and greetings to this chat endpoint when they are not recognized as desktop actions; recent user/assistant turns are kept in memory for the current app session only. No cloud chat service is used.
 - agent.py: loopback-only local HTTP agent at 127.0.0.1:8765.
 - brain.py: NEX BRAIN Korean intent classification and safe action planning.
 - learning.py: persistent routine memory, thread-safe writes, deterministic intent matching, and explicit routine removal.
@@ -17,7 +18,7 @@ launches plus explicitly confirmed desktop input actions.
 - voice.py: optional Korean streaming speech recognition through local RealtimeSTT, dispatching stabilized complete commands immediately without a fixed post-speech delay.
 - requirements-voice.txt: optional RealtimeSTT recommended local speech-recognition and CPU VAD dependencies for microphone input.
 - practice.py: bounded self-practice against base examples, verified Korean phrase variations, and an in-memory desktop simulator. It never launches real apps or sends real keyboard/mouse input. Verified phrase variations are stored in the local dataset and can be reused only on an exact normalized phrase match.
-- tests/: 119 unit and local API integration tests covering intent planning, flexible keyboard input, learning, sandbox practice, screen controls, local request security, and local vision target validation.
+- tests/: unit and local API integration tests, including local conversation payload validation covering intent planning, flexible keyboard input, learning, sandbox practice, screen controls, local request security, and local vision target validation.
 - The desktop window includes a guided routine editor: add allowlisted app/key steps individually, reorder or remove them, and save the exact sequence. Unknown actions are rejected instead of guessed. Saved routines can be inspected, executed after a confirmation prompt, edited, and deleted. Saying “기억해” or correcting NEX BRAIN opens the teaching dialog automatically; correction pre-fills the last matched routine so its steps can be replaced.
 
 NEX BRAIN classifies a starter set of Korean requests, avoids launching apps for clear negative or prohibited commands, handles “A 말고 B” alternatives and ordered multi-app commands, and reuses
@@ -29,7 +30,7 @@ primary display locally with Windows DPI awareness (captures expire after 120 se
 
 ## Run on Windows 11
 Install the screen-preview dependency with: `py -m pip install -r requirements.txt`. Double-click `start_nex_dive.bat` to start the agent and compact floating UI. The small capsule has a microphone toggle and an expand button; press ↗ to open the full workspace, or “작게 접기” to return to the capsule. The header and capsule show the real local-agent health status. If live voice is not installed, the launcher reports that voice is unavailable while allowing the basic UI to start. You can also install it separately by double-clicking `install_voice.bat`, or run `py -m pip install -r requirements-voice.txt`. Live voice requires Python 3.11 or 3.12; the first microphone start downloads local Whisper model files and can take a while.
-Optional local visual analysis: install Ollama, run `ollama pull qwen2.5vl:3b`, and keep Ollama running. Then capture the screen and click “로컬 AI 분석”.
+Optional local conversation: install Ollama, run `ollama pull llama3.2:3b`, and keep Ollama running. Ordinary questions and greetings are sent only to Ollama at 127.0.0.1:11434; the recent conversation context is held in memory until NEX DIVE closes. Optional local visual analysis: run `ollama pull qwen2.5vl:3b` as well, then capture the screen and click “로컬 AI 분석”.
 In PowerShell, start the agent with: py agent.py
 Or double-click start_nex_dive.bat to start both components; it reuses an already-running local agent or starts one, then waits for its health check before opening the desktop window. Live voice recognition is optional and starts only after pressing “음성 입력”; if the optional package is missing, the UI reports the install command.
 For manual startup, in a second PowerShell window run: py desktop.py
