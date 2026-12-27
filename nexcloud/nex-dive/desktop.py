@@ -408,15 +408,90 @@ class DiveWindow:
 
     def show_tasks(self):
         try:
-            result = self.request("/v1/tasks")
-            tasks = result.get("tasks", [])
+            tasks = self.request("/v1/tasks").get("tasks", [])
             if not tasks:
                 self.write("NEX MEMORY", "아직 저장된 작업이 없어.")
                 return
-            summary = "\n".join(f"• {task.get('trigger')}: " + " → ".join(step.get("app", step.get("key", "")) for step in task.get("steps", [])) for task in tasks)
-            messagebox.showinfo("NEX MEMORY — 배운 작업", summary)
         except (URLError, HTTPError, TimeoutError, ValueError) as exc:
             messagebox.showerror("NEX DIVE", f"기억을 불러오지 못했어: {exc}")
+            return
+
+        dialog = tk.Toplevel(self.root)
+        dialog.title("NEX MEMORY — 배운 작업 관리")
+        dialog.geometry("560x420")
+        dialog.transient(self.root)
+        dialog.configure(bg="#20232b")
+        tk.Label(dialog, text="저장된 작업", bg="#20232b", fg="white",
+                 font=("Segoe UI", 11, "bold"), padx=12, pady=10).pack(fill="x")
+        body = tk.Frame(dialog, bg="#20232b", padx=12, pady=6)
+        body.pack(fill="both", expand=True)
+        listing = tk.Listbox(body, bg="#17191f", fg="#e5e7eb",
+                             selectbackground="#5865f2", activestyle="dotbox",
+                             exportselection=False)
+        listing.pack(side="left", fill="both", expand=True)
+        scrollbar = tk.Scrollbar(body, command=listing.yview)
+        scrollbar.pack(side="right", fill="y")
+        listing.configure(yscrollcommand=scrollbar.set)
+        detail = tk.Label(dialog, text="작업을 선택하면 실행 순서를 볼 수 있어.",
+                          bg="#20232b", fg="#cbd5e1", justify="left",
+                          anchor="w", padx=14, pady=8)
+        detail.pack(fill="x")
+
+        def render():
+            listing.delete(0, "end")
+            for task in tasks:
+                listing.insert("end", task.get("trigger", "(이름 없음)"))
+            if tasks:
+                listing.selection_set(0)
+                show_detail()
+
+        def show_detail(_event=None):
+            selected = listing.curselection()
+            if not selected or selected[0] >= len(tasks):
+                detail.configure(text="작업을 선택하면 실행 순서를 볼 수 있어.")
+                return
+            task = tasks[selected[0]]
+            labels = {"notepad": "메모장", "calculator": "계산기",
+                      "paint": "그림판", "explorer": "파일 탐색기"}
+            steps = []
+            for step in task.get("steps", []):
+                if step.get("action") == "open-app":
+                    steps.append(labels.get(step.get("app"), step.get("app", "앱")))
+                elif step.get("action") == "press-key":
+                    steps.append(step.get("key", "키"))
+            detail.configure(text=f"실행 순서: {' → '.join(steps)}")
+
+        def delete_selected():
+            selected = listing.curselection()
+            if not selected:
+                return
+            index = selected[0]
+            trigger = tasks[index].get("trigger", "")
+            if not messagebox.askyesno("배운 작업 삭제", f"'{trigger}' 작업을 삭제할까?\n이 작업은 다시 가르쳐야 해.", parent=dialog):
+                return
+            try:
+                result = self.request("/v1/forget", {"trigger": trigger})
+                if not result.get("removed"):
+                    messagebox.showinfo("NEX MEMORY", "이미 삭제되었거나 찾을 수 없는 작업이야.", parent=dialog)
+                    return
+                tasks.pop(index)
+                self.refresh_voice_triggers()
+                self.write("NEX MEMORY", f"'{trigger}' 작업을 삭제했어.")
+                if not tasks:
+                    dialog.destroy()
+                    return
+                render()
+            except (URLError, HTTPError, TimeoutError, ValueError) as exc:
+                messagebox.showerror("NEX DIVE", f"작업 삭제 실패: {exc}", parent=dialog)
+
+        listing.bind("<<ListboxSelect>>", show_detail)
+        actions = tk.Frame(dialog, bg="#20232b", padx=12, pady=10)
+        actions.pack(fill="x")
+        tk.Button(actions, text="선택한 작업 삭제", command=delete_selected,
+                  bg="#7f343b", fg="white", relief="flat", padx=10, pady=7).pack(side="left")
+        tk.Button(actions, text="닫기", command=dialog.destroy,
+                  bg="#343a46", fg="white", relief="flat", padx=14, pady=7).pack(side="right")
+        render()
 
     def stop(self):
         self.voice_mode_active = False
