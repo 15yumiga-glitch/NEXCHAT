@@ -14,6 +14,11 @@ class BrainTests(unittest.TestCase):
         self.assertEqual(result["intent"], "open_app")
         self.assertEqual(result["plan"][0]["app"], "notepad")
         self.assertEqual(result["execution"], "not_started")
+    def test_curated_training_example_is_loaded(self):
+        result = think("계산기 실행해 줘", self.store)
+        self.assertEqual(result["intent"], "open_app")
+        self.assertEqual(result["plan"][0]["app"], "calculator")
+
     def test_stop_has_no_actions(self):
         result = think("지금 멈춰", self.store)
         self.assertEqual(result["intent"], "stop")
