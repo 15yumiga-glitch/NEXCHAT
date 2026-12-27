@@ -1,0 +1,43 @@
+"""Minimal always-on-top NEX DIVE desktop companion."""
+import json, tkinter as tk
+from tkinter import messagebox
+from urllib.request import Request, urlopen
+from urllib.error import URLError, HTTPError
+API = "http://127.0.0.1:8765"
+
+class DiveWindow:
+    def __init__(self, root):
+        self.root = root; root.title("NEX DIVE"); root.geometry("360x430")
+        root.attributes("-topmost", True); root.configure(bg="#17191f")
+        head = tk.Frame(root, bg="#20232b", padx=12, pady=10); head.pack(fill="x")
+        tk.Label(head, text="NEX DIVE", fg="white", bg="#20232b", font=("Segoe UI",12,"bold")).pack(side="left")
+        tk.Label(head, text="LOCAL AGENT", fg="#9ca3af", bg="#20232b").pack(side="right")
+        self.log = tk.Text(root, bg="#17191f", fg="#e5e7eb", insertbackground="white", relief="flat", wrap="word", padx=12, pady=12, state="disabled")
+        self.log.pack(fill="both", expand=True)
+        self.write("NEX DIVE", "말이나 글로 작업을 알려줘. 배운 작업은 다음부터 바로 실행할 수 있어.")
+        bottom = tk.Frame(root, bg="#20232b", padx=10, pady=10); bottom.pack(fill="x")
+        self.entry = tk.Entry(bottom, bg="#303541", fg="white", insertbackground="white", relief="flat")
+        self.entry.pack(fill="x", ipady=9); self.entry.bind("<Return>", lambda _e: self.send())
+        tk.Button(bottom, text="보내기", command=self.send, bg="#5865f2", fg="white", relief="flat", padx=12, pady=7).pack(anchor="e", pady=(8,0))
+        self.write("안내", "현재는 텍스트 대화와 저장된 루틴 재사용을 지원해. 음성 대화는 아직 연결 전이야.")
+    def write(self, who, text):
+        self.log.configure(state="normal"); self.log.insert("end", f"{who}\n{text}\n\n"); self.log.see("end"); self.log.configure(state="disabled")
+    def request(self, path, payload=None):
+        data = json.dumps(payload).encode() if payload is not None else None
+        req = Request(API+path, data=data, headers={"Content-Type":"application/json"} if data else {})
+        with urlopen(req, timeout=8) as res: return json.loads(res.read().decode("utf-8"))
+    def send(self):
+        phrase = self.entry.get().strip()
+        if not phrase: return
+        self.entry.delete(0,"end"); self.write("나",phrase)
+        try:
+            result = self.request("/v1/interpret", {"text":phrase})
+            if not result.get("ok"): self.write("NEX AI",result.get("message","요청을 이해하지 못했어.")); return
+            self.write("NEX AI","배운 작업을 실행할게." if result["kind"]=="learned_task" else "요청을 처리할게.")
+            for step in result["steps"]:
+                done = self.request("/v1/actions/open-app", {"app":step["app"]})
+                self.write("NEX AI",f"{step['app']} 실행 완료 (PID {done.get('pid')})")
+        except (URLError, HTTPError, TimeoutError, ValueError) as exc: messagebox.showerror("NEX DIVE",f"에이전트 연결 실패: {exc}")
+
+if __name__ == "__main__":
+    root=tk.Tk(); DiveWindow(root); root.mainloop()
