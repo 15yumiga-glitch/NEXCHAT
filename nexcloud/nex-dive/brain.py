@@ -13,7 +13,7 @@ STOP_WORDS = ("멈춰", "중지", "취소", "그만")
 TEACH_WORDS = ("가르쳐", "배워", "기억해", "학습해")
 CORRECT_WORDS = ("아니", "틀렸어", "잘못", "그게 아니라", "수정해")
 DATASET = Path(__file__).parent / "training" / "basic_ko.json"
-NEGATIVE_ACTION = re.compile(r"^\\s*(?:안\\s*(?:열|켜|실행|띄우)|(?:열|켜|실행)지\\s*(?:마|않)|하지\\s*마)")
+NEGATIVE_ACTION = re.compile(r"^\s*(?:안\s*(?:열|켜|실행|띄우)|(?:열|켜|실행)지\s*(?:마|않)|하지\s*마)")
 
 
 def load_examples() -> list[dict]:
