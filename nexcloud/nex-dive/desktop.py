@@ -213,7 +213,7 @@ class DiveWindow:
         raw = simpledialog.askstring("실행 순서", "앱과 키를 순서대로 입력해 줘.\n예: 메모장, Enter, Tab\n허용 앱: 메모장, 계산기, 그림판, 파일 탐색기\n허용 키: Enter, Tab, Esc, 방향키", parent=self.root)
         if not raw: return
         aliases = {"메모장":"notepad", "계산기":"calculator", "그림판":"paint", "파일 탐색기":"explorer", "탐색기":"explorer"}
-        key_aliases = {"enter":"ENTER", "엔터":"ENTER", "탭":"TAB", "tab":"TAB", "esc":"ESC", "이스케이프":"ESC", "위쪽":"UP", "아래쪽":"DOWN", "왼쪽":"LEFT", "오른쪽":"RIGHT"}
+        key_aliases = {"enter":"ENTER", "엔터":"ENTER", "엔터키":"ENTER", "탭":"TAB", "tab":"TAB", "esc":"ESC", "이스케이프":"ESC", "위쪽":"UP", "위 화살표":"UP", "아래쪽":"DOWN", "아래 화살표":"DOWN", "왼쪽":"LEFT", "왼쪽 화살표":"LEFT", "오른쪽":"RIGHT", "오른쪽 화살표":"RIGHT"}
         steps = []
         for item in raw.split(","):
             token = item.strip().lower()
