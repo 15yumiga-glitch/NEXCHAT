@@ -33,6 +33,7 @@ class ScreenControlTests(unittest.TestCase):
         self.assertEqual(validate_key("F5"), "F5")
         self.assertEqual(validate_key("스페이스바"), "SPACE")
         self.assertEqual(validate_key("컨트롤 쉬프트 에스"), "CTRL+SHIFT+S")
+        self.assertEqual(validate_key("컨트롤"), "CTRL")
 
     def test_system_critical_chords_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "SYSTEM_CRITICAL"):
