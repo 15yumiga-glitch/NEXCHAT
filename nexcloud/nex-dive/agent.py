@@ -2,7 +2,7 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json, platform, subprocess
 from datetime import datetime, timezone
-from learning import ALLOWED_APPS, LearningStore, interpret
+from learning import ALLOWED_APPS, LearningStore, interpret, normalize_key
 from brain import think
 from security import is_allowed_local_request
 from practice import PracticeStore, run_self_practice
@@ -54,13 +54,24 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200 if result.get("ok") else 422, result)
         if self.path == "/v1/learn":
             try:
-                task = store.teach(payload.get("trigger", ""), payload.get("steps"))
-                # Only explicit user-taught examples are added; microphone transcripts
-                # and screenshots are never collected into the dataset.
-                practice_store.record_user_example(task["trigger"], task["steps"], source="user_taught")
+                trigger = payload.get("trigger", "")
+                is_correction = any(
+                    normalize_key(item.get("trigger", "")) == normalize_key(trigger)
+                    for item in store.list_tasks()
+                )
+                task = store.teach(trigger, payload.get("steps"))
+                # Explicitly taught/corrected routines are saved, but raw audio
+                # transcripts and screenshots are never collected.
+                source = "user_corrected" if is_correction else "user_taught"
+                practice_store.record_user_example(task["trigger"], task["steps"], source=source)
             except (ValueError, TypeError, AttributeError) as exc:
                 return self.send_json(400, {"error":str(exc) or "INVALID_TASK"})
-            return self.send_json(201, {"ok":True,"task":task,"trainingExamples":practice_store.status()["examples"]})
+            return self.send_json(201, {
+                "ok": True,
+                "task": task,
+                "trainingExamples": practice_store.status()["examples"],
+                "trainingSource": source,
+            })
         if self.path == "/v1/forget":
             try:
                 trigger = payload.get("trigger", "")
