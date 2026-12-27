@@ -10,7 +10,7 @@ from screen_control import validate_key
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
 API = "http://127.0.0.1:8765"
-EXPECTED_AGENT_VERSION = "1.3.0"
+EXPECTED_AGENT_VERSION = "1.4.0"
 
 class DiveWindow:
     def __init__(self, root):
@@ -35,6 +35,7 @@ class DiveWindow:
         self.agent_probe_running = False
         self.startup_practice_started = False
         self.practice_running = False
+        self.practice_schedule_id = None
         self.chat_history = []
 
         root.title("NEX DIVE")
@@ -616,9 +617,26 @@ class DiveWindow:
             f"새 학습 예시 {new_examples}개 · 스스로 익힌 표현 {learned}개 · "
             f"전체 학습 데이터 {examples}개",
         )
+        self.schedule_autonomous_practice()
         if failed:
             for item in report.get("failures", [])[:5]:
                 self.write("연습에서 찾은 문제", f"{item.get('text')}\n예상: {item.get('expected')}\n실제: {item.get('actual', item.get('error'))}")
+
+    def schedule_autonomous_practice(self):
+        """Repeat only bounded sandbox evaluation while the desktop agent is open."""
+        if self.practice_schedule_id is not None:
+            return
+        try:
+            self.practice_schedule_id = self.root.after(15 * 60 * 1000, self._run_scheduled_practice)
+        except tk.TclError:
+            self.practice_schedule_id = None
+
+    def _run_scheduled_practice(self):
+        self.practice_schedule_id = None
+        if self.agent_connected and not self.busy and not self.practice_running:
+            self.run_practice()
+        else:
+            self.schedule_autonomous_practice()
 
     def on_key_press(self, key):
         if not self.ensure_screen_control_permission():
@@ -1168,6 +1186,14 @@ class DiveWindow:
             if result.get("intent") == "stop":
                 self.root.after(0, self.stop)
                 return
+            if result.get("intent") == "web_search":
+                search_step = next((step for step in result.get("plan", []) if step.get("action") == "search-web"), None)
+                if not search_step:
+                    self.root.after(0, self.write, "NEX DIVE", "검색어를 확인하지 못했어. 검색할 내용을 다시 말해 줘.")
+                    return
+                opened = self.request("/v1/actions/search-web", {"query": search_step["query"]})
+                self.root.after(0, self.write, "NEX DIVE", "브라우저에서 검색했어: " + opened.get("query", search_step["query"]))
+                return
             if result.get("requires_teaching"):
                 self.root.after(0, self.begin_teaching)
                 return
@@ -1220,6 +1246,12 @@ class DiveWindow:
                 pass
 
     def close(self):
+        if self.practice_schedule_id is not None:
+            try:
+                self.root.after_cancel(self.practice_schedule_id)
+            except tk.TclError:
+                pass
+            self.practice_schedule_id = None
         self.voice_mode_active = False
         self.voice_pending_phrases.clear()
         if self.busy:
