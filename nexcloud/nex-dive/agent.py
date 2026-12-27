@@ -81,11 +81,6 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     if platform.system() != "Windows": print("Desktop actions require Windows 11.")
-    # One bounded practice round runs at startup in a pure in-memory sandbox.
-    # It never launches apps or sends keyboard/mouse events.
-    report = run_self_practice(store, practice_store)
-    print(f"[NEX DIVE] Self-practice: {report['passed']}/{report['total']} passed; "
-          f"{report['dataset_examples']} user training examples.")
     server = ThreadingHTTPServer((HOST, PORT), Handler)
     print(f"{SERVICE} v1.1 listening at http://{HOST}:{PORT} (loopback only)")
     try: server.serve_forever()
