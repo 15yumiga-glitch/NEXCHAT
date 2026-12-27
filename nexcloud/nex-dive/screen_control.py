@@ -1,0 +1,46 @@
+"""Explicit, local-only primary-screen preview and click controls for Windows."""
+from __future__ import annotations
+
+import platform
+
+
+def map_preview_to_screen(
+    x: int, y: int, preview_width: int, preview_height: int,
+    screen_width: int, screen_height: int,
+) -> tuple[int, int]:
+    """Map preview coordinates to primary-screen pixels, clamped to bounds."""
+    if min(preview_width, preview_height, screen_width, screen_height) <= 0:
+        raise ValueError("Screen and preview dimensions must be positive.")
+    if not (0 <= x < preview_width and 0 <= y < preview_height):
+        raise ValueError("Click is outside the preview.")
+    sx = min(screen_width - 1, int(x * screen_width / preview_width))
+    sy = min(screen_height - 1, int(y * screen_height / preview_height))
+    return sx, sy
+
+
+def capture_primary_screen():
+    """Capture only when called by the visible UI; never writes or transmits the image."""
+    if platform.system() != "Windows":
+        raise OSError("Screen preview is currently supported on Windows only.")
+    try:
+        from PIL import ImageGrab
+    except ImportError as exc:
+        raise RuntimeError("Pillow is required. Run: py -m pip install -r requirements.txt") from exc
+    return ImageGrab.grab(all_screens=False)
+
+
+def click_primary_screen(x: int, y: int, *, enabled: bool) -> None:
+    """Click one primary-screen pixel only after the visible UI explicitly enables control."""
+    if not enabled:
+        raise PermissionError("Enable screen control in the visible NEX DIVE window first.")
+    if platform.system() != "Windows":
+        raise OSError("Mouse control is currently supported on Windows only.")
+    import ctypes
+    user32 = ctypes.windll.user32
+    width, height = user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
+    if not (0 <= x < width and 0 <= y < height):
+        raise ValueError("Click coordinates are outside the primary screen.")
+    if not user32.SetCursorPos(int(x), int(y)):
+        raise OSError("Could not move the cursor.")
+    user32.mouse_event(0x0002, 0, 0, 0, 0)  # left button down
+    user32.mouse_event(0x0004, 0, 0, 0, 0)  # left button up
