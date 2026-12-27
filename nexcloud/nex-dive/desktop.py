@@ -12,43 +12,256 @@ API = "http://127.0.0.1:8765"
 
 class DiveWindow:
     def __init__(self, root):
-        self.root = root; self.busy = False; self.last_trigger = ""; self.cancel_requested = threading.Event(); self.screen_image = None; self.preview_photo = None; self.screen_control_enabled = False; self.target_window_hwnd = None; self.target_window_title = ""; self.screen_capture_id = 0; self.screen_capture_time = 0.0; self.voice_mode_active = False; self.voice_listener = None; self.voice_last_dispatched = ""; self.voice_pending_phrases = []; self.voice_triggers = []; self.root.title("NEX DIVE"); root.geometry("720x760"); root.minsize(560, 520)
-        root.attributes("-topmost", True); root.configure(bg="#17191f")
-        head = tk.Frame(root, bg="#20232b", padx=12, pady=10); head.pack(fill="x")
-        tk.Label(head, text="NEX DIVE", fg="white", bg="#20232b", font=("Segoe UI",12,"bold")).pack(side="left")
-        tk.Label(head, text="LOCAL AGENT", fg="#9ca3af", bg="#20232b").pack(side="right")
-        self.log = tk.Text(root, bg="#17191f", fg="#e5e7eb", insertbackground="white", relief="flat", wrap="word", padx=12, pady=12, state="disabled")
-        self.log.pack(fill="both", expand=True)
-        screen = tk.LabelFrame(root, text="내 화면 — 이 창에서 직접 요청할 때만 캡처", bg="#20232b", fg="#e5e7eb", padx=8, pady=8)
-        screen.pack(fill="both", expand=True, padx=10, pady=(0, 8))
-        screen_tools = tk.Frame(screen, bg="#20232b"); screen_tools.pack(fill="x")
-        tk.Button(screen_tools, text="화면 새로 보기", command=self.refresh_screen, bg="#343a46", fg="white", relief="flat", padx=8, pady=5).pack(side="left")
-        tk.Button(screen_tools, text="로컬 AI 분석", command=self.analyze_current_screen, bg="#315b80", fg="white", relief="flat", padx=8, pady=5).pack(side="left", padx=4)
-        self.control_button = tk.Button(screen_tools, text="화면 조작: 꺼짐", command=self.toggle_screen_control, bg="#7f343b", fg="white", relief="flat", padx=8, pady=5)
-        self.control_button.pack(side="left", padx=6)
-        key_tools = tk.Frame(screen, bg="#20232b"); key_tools.pack(fill="x", pady=(6, 0))
-        tk.Button(key_tools, text="AI 클릭 위치 찾기", command=self.find_click_target, bg="#315b80", fg="white", relief="flat", padx=8, pady=4).pack(side="left", padx=(0, 6))
-        for key_name, key_label in [("TAB", "Tab"), ("ENTER", "Enter"), ("ESC", "Esc"), ("UP", "↑"), ("DOWN", "↓"), ("LEFT", "←"), ("RIGHT", "→")]:
-            tk.Button(key_tools, text=key_label, command=lambda key=key_name: self.on_key_press(key), bg="#343a46", fg="white", relief="flat", padx=7, pady=4).pack(side="left", padx=(0, 4))
-        self.target_window_button = tk.Button(screen_tools, text="대상 창: 선택 안 됨", command=self.select_target_window, bg="#343a46", fg="white", relief="flat", padx=8, pady=5); self.target_window_button.pack(side="left", padx=4)
-        self.screen_status = tk.Label(screen_tools, text="화면 캡처 안 함", bg="#20232b", fg="#9ca3af"); self.screen_status.pack(side="left", padx=6)
-        self.preview = tk.Label(screen, text="화면을 보려면 ‘화면 새로 보기’를 눌러 줘.", bg="#111318", fg="#9ca3af", width=72, height=18)
-        self.preview.pack(fill="both", expand=True, pady=(8, 0))
+        self.root = root
+        self.busy = False
+        self.last_trigger = ""
+        self.cancel_requested = threading.Event()
+        self.screen_image = None
+        self.preview_photo = None
+        self.screen_control_enabled = False
+        self.target_window_hwnd = None
+        self.target_window_title = ""
+        self.screen_capture_id = 0
+        self.screen_capture_time = 0.0
+        self.voice_mode_active = False
+        self.voice_listener = None
+        self.voice_last_dispatched = ""
+        self.voice_pending_phrases = []
+        self.voice_triggers = []
+        self.expanded = False
+        self.agent_connected = False
+        self.agent_probe_running = False
+
+        root.title("NEX DIVE")
+        root.geometry("310x54")
+        root.minsize(260, 54)
+        root.resizable(False, False)
+        root.attributes("-topmost", True)
+        root.configure(bg="#0b1220")
+
+        # Compact floating capsule, shown by default.
+        self.mini_frame = tk.Frame(root, bg="#101827", padx=8, pady=6,
+                                   highlightthickness=1, highlightbackground="#26364d")
+        self.mini_frame.pack(fill="both", expand=True)
+        mini_left = tk.Frame(self.mini_frame, bg="#101827")
+        mini_left.pack(side="left", fill="y")
+        self.mini_title = tk.Label(mini_left, text="✦ NEX DIVE",
+                                   fg="#e8f1ff", bg="#101827",
+                                   font=("Segoe UI", 10, "bold"))
+        self.mini_title.pack(side="left", padx=(2, 8))
+        self.mini_status_label = tk.Label(mini_left, text="● 연결 확인 중",
+                                          fg="#aab8ca", bg="#101827",
+                                          font=("Segoe UI", 8))
+        self.mini_status_label.pack(side="left")
+        self.mini_voice_button = tk.Button(
+            self.mini_frame, text="🎙", command=self.voice_input,
+            bg="#176044", fg="white", activebackground="#21845d",
+            activeforeground="white", relief="flat", bd=0,
+            font=("Segoe UI", 10), width=3, takefocus=True, cursor="hand2",
+        )
+        self.mini_voice_button.pack(side="right", padx=(5, 0))
+        self.expand_button = tk.Button(
+            self.mini_frame, text="↗", command=self.toggle_expanded,
+            bg="#244b78", fg="white", activebackground="#3475b8",
+            activeforeground="white", relief="flat", bd=0,
+            font=("Segoe UI", 11, "bold"), width=3, takefocus=True, cursor="hand2",
+        )
+        self.expand_button.pack(side="right", padx=(5, 0))
+        for widget in (self.mini_frame, self.mini_title, self.mini_status_label):
+            widget.bind("<ButtonPress-1>", self.begin_drag)
+            widget.bind("<B1-Motion>", self.drag_window)
+
+        # Full controls are kept in a separate frame and only packed when expanded.
+        self.main_frame = tk.Frame(root, bg="#17191f")
+        head = tk.Frame(self.main_frame, bg="#20232b", padx=12, pady=9)
+        head.pack(fill="x")
+        tk.Label(head, text="NEX DIVE", fg="white", bg="#20232b",
+                 font=("Segoe UI", 13, "bold")).pack(side="left")
+        self.agent_status_label = tk.Label(
+            head, text="● 연결 확인 중", fg="#aab8ca",
+            bg="#20232b", font=("Segoe UI", 9),
+        )
+        self.agent_status_label.pack(side="right", padx=(8, 10))
+        tk.Button(
+            head, text="작게 접기", command=self.toggle_expanded,
+            bg="#343a46", fg="white", activebackground="#4b5563",
+            relief="flat", bd=0, padx=10, pady=4, takefocus=True,
+        ).pack(side="right")
+
+        self.log = tk.Text(
+            self.main_frame, bg="#17191f", fg="#e5e7eb",
+            insertbackground="white", relief="flat", wrap="word",
+            padx=12, pady=10, state="disabled", height=8,
+            font=("Malgun Gothic", 10),
+        )
+        self.log.pack(fill="both", expand=True, padx=4, pady=(4, 6))
+
+        screen = tk.LabelFrame(
+            self.main_frame, text="내 화면 — 요청할 때만 로컬 캡처",
+            bg="#20232b", fg="#e5e7eb", padx=8, pady=7, height=235,
+        )
+        screen.pack(fill="x", expand=False, padx=10, pady=(0, 8))
+        screen.pack_propagate(False)
+        screen_tools = tk.Frame(screen, bg="#20232b")
+        screen_tools.pack(fill="x")
+        tk.Button(
+            screen_tools, text="화면 새로 보기", command=self.refresh_screen,
+            bg="#343a46", fg="white", activebackground="#4b5563",
+            relief="flat", padx=8, pady=5, takefocus=True,
+        ).pack(side="left")
+        tk.Button(
+            screen_tools, text="로컬 AI 분석", command=self.analyze_current_screen,
+            bg="#315b80", fg="white", activebackground="#3d76a5",
+            relief="flat", padx=8, pady=5, takefocus=True,
+        ).pack(side="left", padx=4)
+        self.control_button = tk.Button(
+            screen_tools, text="화면 조작: 꺼짐",
+            command=self.toggle_screen_control, bg="#7f343b", fg="white",
+            activebackground="#a3444c", relief="flat", padx=8, pady=5,
+            takefocus=True,
+        )
+        self.control_button.pack(side="left", padx=5)
+        self.target_window_button = tk.Button(
+            screen_tools, text="대상 창 선택",
+            command=self.select_target_window, bg="#343a46", fg="white",
+            activebackground="#4b5563", relief="flat", padx=8, pady=5,
+            takefocus=True,
+        )
+        self.target_window_button.pack(side="left", padx=4)
+        self.screen_status = tk.Label(
+            screen_tools, text="화면 캡처 안 함",
+            bg="#20232b", fg="#aab8ca", font=("Segoe UI", 8),
+        )
+        self.screen_status.pack(side="left", padx=5)
+
+        key_tools = tk.Frame(screen, bg="#20232b")
+        key_tools.pack(fill="x", pady=(5, 0))
+        tk.Button(
+            key_tools, text="AI 클릭 위치 찾기", command=self.find_click_target,
+            bg="#315b80", fg="white", activebackground="#3d76a5",
+            relief="flat", padx=8, pady=4, takefocus=True,
+        ).pack(side="left", padx=(0, 6))
+        for key_name, key_label in [
+            ("TAB", "Tab"), ("ENTER", "Enter"), ("ESC", "Esc"),
+            ("UP", "↑"), ("DOWN", "↓"), ("LEFT", "←"), ("RIGHT", "→"),
+        ]:
+            tk.Button(
+                key_tools, text=key_label,
+                command=lambda key=key_name: self.on_key_press(key),
+                bg="#343a46", fg="white", activebackground="#4b5563",
+                relief="flat", padx=8, pady=4, takefocus=True,
+            ).pack(side="left", padx=(0, 4))
+        self.preview = tk.Label(
+            screen, text="‘화면 새로 보기’를 누르면 이곳에 미리보기가 표시돼.",
+            bg="#111318", fg="#9ca3af", width=72, height=7,
+        )
+        self.preview.pack(fill="both", expand=True, pady=(6, 0))
         self.preview.bind("<Button-1>", self.on_preview_click)
+
+        bottom = tk.Frame(self.main_frame, bg="#20232b", padx=10, pady=9)
+        bottom.pack(fill="x")
+        self.entry_var = tk.StringVar()
+        self.entry = tk.Entry(
+            bottom, textvariable=self.entry_var, bg="#303541",
+            fg="white", insertbackground="white", relief="flat",
+            font=("Malgun Gothic", 10),
+        )
+        self.entry.pack(fill="x", ipady=8)
+        self.entry.bind("<Return>", lambda _event: self.send())
+        tools = tk.Frame(bottom, bg="#20232b")
+        tools.pack(fill="x", pady=(7, 0))
+        tk.Button(
+            tools, text="가르치기", command=self.teach,
+            bg="#343a46", fg="white", activebackground="#4b5563",
+            relief="flat", padx=9, pady=6, takefocus=True,
+        ).pack(side="left")
+        tk.Button(
+            tools, text="배운 작업", command=self.show_tasks,
+            bg="#343a46", fg="white", activebackground="#4b5563",
+            relief="flat", padx=9, pady=6, takefocus=True,
+        ).pack(side="left", padx=5)
+        tk.Button(
+            tools, text="중지", command=self.stop,
+            bg="#7f343b", fg="white", activebackground="#a3444c",
+            relief="flat", padx=10, pady=6, takefocus=True,
+        ).pack(side="left")
+        self.voice_button = tk.Button(
+            tools, text="음성 입력", command=self.voice_input,
+            bg="#276749", fg="white", activebackground="#21845d",
+            relief="flat", padx=9, pady=6, takefocus=True,
+        )
+        self.voice_button.pack(side="right", padx=5)
+        tk.Button(
+            tools, text="보내기", command=self.send,
+            bg="#315bce", fg="white", activebackground="#4778eb",
+            relief="flat", padx=12, pady=6, takefocus=True,
+        ).pack(side="right")
+
         root.protocol("WM_DELETE_WINDOW", self.close)
         self.write("NEX DIVE", "글로 작업을 알려줘. 배운 작업은 다음부터 바로 실행할 수 있어.")
-        bottom = tk.Frame(root, bg="#20232b", padx=10, pady=10); bottom.pack(fill="x")
-        self.entry_var = tk.StringVar()
-        self.entry = tk.Entry(bottom, textvariable=self.entry_var, bg="#303541", fg="white", insertbackground="white", relief="flat")
-        self.entry.pack(fill="x", ipady=9); self.entry.bind("<Return>", lambda _e: self.send())
-        tools = tk.Frame(bottom, bg="#20232b"); tools.pack(fill="x", pady=(8,0))
-        tk.Button(tools, text="가르치기", command=self.teach, bg="#343a46", fg="white", relief="flat", padx=8, pady=6).pack(side="left")
-        tk.Button(tools, text="배운 작업", command=self.show_tasks, bg="#343a46", fg="white", relief="flat", padx=8, pady=6).pack(side="left", padx=4)
-        tk.Button(tools, text="중지", command=self.stop, bg="#7f343b", fg="white", relief="flat", padx=9, pady=6).pack(side="left")
-        self.voice_button = tk.Button(tools, text="음성 입력", command=self.voice_input, bg="#276749", fg="white", relief="flat", padx=8, pady=6)
-        self.voice_button.pack(side="right", padx=5)
-        tk.Button(tools, text="보내기", command=self.send, bg="#5865f2", fg="white", relief="flat", padx=10, pady=6).pack(side="right")
-        self.write("안내", "화면은 버튼을 눌렀을 때만 로컬에서 캡처해. 조작 허용을 켜면 미리보기에서 클릭할 수 있고, 클릭마다 확인을 받아. 음성 입력은 버튼을 눌렀을 때만 마이크가 켜져. 명령이 인식되면 말하는 중에도 바로 실행을 시작해.")
+        self.write("안내", "평소에는 작은 플로팅 창으로 대기해. ↗ 버튼을 누르면 대화와 작업 도구가 열려. 마이크는 🎙 버튼으로 켜고 끌 수 있어.")
+        self.root.after(400, self.check_agent_connection)
+
+    def begin_drag(self, event):
+        self._drag_offset_x = event.x_root - self.root.winfo_x()
+        self._drag_offset_y = event.y_root - self.root.winfo_y()
+
+    def drag_window(self, event):
+        if not hasattr(self, "_drag_offset_x"):
+            return
+        x = event.x_root - self._drag_offset_x
+        y = event.y_root - self._drag_offset_y
+        self.root.geometry(f"+{x}+{y}")
+
+    def toggle_expanded(self):
+        if self.expanded:
+            self.main_frame.pack_forget()
+            self.mini_frame.pack(fill="both", expand=True)
+            self.root.resizable(False, False)
+            self.root.minsize(260, 54)
+            self.root.geometry("310x54")
+            self.expanded = False
+            return
+        self.mini_frame.pack_forget()
+        self.main_frame.pack(fill="both", expand=True)
+        self.root.resizable(True, True)
+        self.root.minsize(700, 620)
+        self.root.geometry("900x760")
+        self.expanded = True
+
+    def check_agent_connection(self):
+        if self.agent_probe_running:
+            return
+        self.agent_probe_running = True
+
+        def probe():
+            connected = False
+            try:
+                req = Request(API + "/health", headers={"Accept": "application/json"})
+                with urlopen(req, timeout=1.5) as response:
+                    payload = json.loads(response.read().decode("utf-8"))
+                    connected = bool(payload.get("ok"))
+            except (URLError, HTTPError, TimeoutError, ValueError, OSError):
+                connected = False
+
+            def apply_result():
+                self.agent_probe_running = False
+                self.agent_connected = connected
+                if connected:
+                    self.mini_status_label.configure(text="● AI 연결됨", fg="#45d483")
+                    self.agent_status_label.configure(text="● LOCAL AGENT 연결됨", fg="#45d483")
+                else:
+                    self.mini_status_label.configure(text="● 연결 끊김", fg="#f07878")
+                    self.agent_status_label.configure(text="● LOCAL AGENT 연결 끊김", fg="#f07878")
+                self.root.after(4000, self.check_agent_connection)
+
+            try:
+                self.root.after(0, apply_result)
+            except tk.TclError:
+                pass
+
+        threading.Thread(target=probe, name="NEX-DIVE-health", daemon=True).start()
+
     def refresh_screen(self):
         self.screen_capture_id += 1
         self.screen_capture_time = time.monotonic()
