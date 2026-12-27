@@ -3,6 +3,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json, platform, subprocess
 from datetime import datetime, timezone
 from learning import ALLOWED_APPS, LearningStore, interpret
+from brain import think
 
 HOST, PORT, SERVICE, MAX_BODY = "127.0.0.1", 8765, "NEX DIVE AGENT", 8192
 store = LearningStore()
@@ -26,12 +27,15 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/health":
             return self.send_json(200, {"ok": True, "service": SERVICE, "version": "0.3.0", "mode": "local-only", "checkedAt": datetime.now(timezone.utc).isoformat()})
         if self.path == "/v1/capabilities":
-            return self.send_json(200, {"service": SERVICE, "capabilities": {"health":"available","allowlistedAppLaunch":"available-on-windows","persistentRoutineLearning":"available","textIntentMatching":"available","voiceRecognition":"not-implemented","aiModelReasoning":"not-connected","screenCapture":"not-implemented","mouseControl":"not-implemented","keyboardControl":"not-implemented","remotePairing":"disabled"}, "allowedApps": sorted(ALLOWED_APPS), "learnedTasks": len(store.list_tasks()), "security":{"bindAddress":HOST,"remoteAccess":False,"arbitraryCommandExecution":False}})
+            return self.send_json(200, {"service": SERVICE, "capabilities": {"health":"available","allowlistedAppLaunch":"available-on-windows","persistentRoutineLearning":"available","textIntentMatching":"available","voiceRecognition":"not-implemented","aiModelReasoning":"symbolic-baseline-available","screenCapture":"not-implemented","mouseControl":"not-implemented","keyboardControl":"not-implemented","remotePairing":"disabled"}, "allowedApps": sorted(ALLOWED_APPS), "learnedTasks": len(store.list_tasks()), "security":{"bindAddress":HOST,"remoteAccess":False,"arbitraryCommandExecution":False}})
         if self.path == "/v1/tasks": return self.send_json(200, {"tasks": store.list_tasks()})
         return self.send_json(404, {"error":"NOT_FOUND"})
     def do_POST(self):
         payload, error = self.read_payload()
         if error: return self.send_json(400, {"error":error})
+        if self.path == "/v1/think":
+            result = think(payload.get("text", ""), store)
+            return self.send_json(200 if result.get("ok") else 422, result)
         if self.path == "/v1/learn":
             try: task = store.teach(payload.get("trigger", ""), payload.get("steps"))
             except (ValueError, TypeError, AttributeError) as exc: return self.send_json(400, {"error":str(exc) or "INVALID_TASK"})
