@@ -47,7 +47,7 @@ class DiveWindow:
         self.voice_button = tk.Button(tools, text="음성 입력", command=self.voice_input, bg="#276749", fg="white", relief="flat", padx=8, pady=6)
         self.voice_button.pack(side="right", padx=5)
         tk.Button(tools, text="보내기", command=self.send, bg="#5865f2", fg="white", relief="flat", padx=10, pady=6).pack(side="right")
-        self.write("안내", "화면은 버튼을 눌렀을 때만 로컬에서 캡처해. 조작 허용을 켜면 미리보기에서 클릭할 수 있고, 클릭마다 확인을 받아. 음성 대화는 아직 연결 전이야.")
+        self.write("안내", "화면은 버튼을 눌렀을 때만 로컬에서 캡처해. 조작 허용을 켜면 미리보기에서 클릭할 수 있고, 클릭마다 확인을 받아. 음성 입력은 버튼을 눌렀을 때만 마이크가 켜져. 명령이 인식되면 말하는 중에도 바로 실행을 시작해.")
     def refresh_screen(self):
         self.screen_capture_id += 1
         self.screen_capture_time = time.monotonic()
