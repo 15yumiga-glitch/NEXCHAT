@@ -1,6 +1,9 @@
+import sys
+import types
 import unittest
+from unittest.mock import patch
 
-from voice import is_action_ready, next_action_segment, next_learned_trigger
+from voice import RealtimeVoiceListener, is_action_ready, next_action_segment, next_learned_trigger
 
 
 class RealtimeVoiceTests(unittest.TestCase):
@@ -52,6 +55,42 @@ class RealtimeVoiceTests(unittest.TestCase):
         self.assertIsNone(
             next_learned_trigger("", "내 작업 시작하지 마", ["내 작업 시작"]),
         )
+
+    def test_listener_delivers_stable_partial_text_and_shuts_down(self):
+        observed = []
+        states = []
+        ended = []
+        holder = {}
+        instances = []
+
+        class FakeRecorder:
+            def __init__(self, **kwargs):
+                self.kwargs = kwargs
+                self.closed = False
+                instances.append(self)
+
+            def text(self, on_final):
+                self.kwargs["on_realtime_transcription_stabilized"]("메모장 열어")
+                self.kwargs["on_recording_stop"]()
+                on_final("메모장 열어")
+                holder["listener"]._stop.set()
+
+            def shutdown(self):
+                self.closed = True
+
+        fake_module = types.ModuleType("RealtimeSTT")
+        fake_module.AudioToTextRecorder = FakeRecorder
+        listener = RealtimeVoiceListener(observed.append, states.append, lambda: ended.append(True))
+        holder["listener"] = listener
+        with patch.dict(sys.modules, {"RealtimeSTT": fake_module}):
+            listener._run()
+
+        self.assertEqual(observed, ["메모장 열어"])
+        self.assertEqual(ended, [True])
+        self.assertTrue(instances[0].closed)
+        self.assertEqual(instances[0].kwargs["language"], "ko")
+        self.assertEqual(instances[0].kwargs["realtime_processing_pause"], 0.1)
+        self.assertEqual(states[-1], "마이크 꺼짐")
 
     def test_rejects_empty_or_oversized_transcript(self):
         self.assertFalse(is_action_ready(""))
