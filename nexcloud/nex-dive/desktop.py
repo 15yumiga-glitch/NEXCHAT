@@ -591,9 +591,11 @@ class DiveWindow:
         total = report.get("total", 0)
         failed = report.get("failed", 0)
         examples = report.get("dataset_examples", 0)
+        new_examples = report.get("new_training_examples", 0)
         self.write(
             "NEX PRACTICE",
-            f"연습 완료 · 성공 {passed}/{total} · 실패 {failed} · 사용자 학습 데이터 {examples}개",
+            f"연습 완료 · 성공 {passed}/{total} · 실패 {failed} · "
+            f"새 검증 학습 예시 {new_examples}개 · 전체 학습 데이터 {examples}개",
         )
         if failed:
             for item in report.get("failures", [])[:5]:
