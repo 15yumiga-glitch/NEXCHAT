@@ -49,6 +49,14 @@ class LearningTests(unittest.TestCase):
         result = interpret("F5 눌러", self.store)
         self.assertEqual(result["steps"], [{"action": "press-key", "key": "F5"}])
 
+    def test_spoken_korean_function_key_is_understood(self):
+        result = interpret("에프 5 눌러", self.store)
+        self.assertEqual(result["steps"], [{"action": "press-key", "key": "F5"}])
+
+    def test_spoken_numpad_key_is_understood(self):
+        result = interpret("NumPad 7 눌러", self.store)
+        self.assertEqual(result["steps"], [{"action": "press-key", "key": "NUMPAD7"}])
+
     def test_spoken_modifier_chord_is_understood(self):
         result = interpret("Ctrl+Shift+S 눌러 줘", self.store)
         self.assertEqual(result["steps"], [{"action": "press-key", "key": "CTRL+SHIFT+S"}])
