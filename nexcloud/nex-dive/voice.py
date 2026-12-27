@@ -70,7 +70,14 @@ def next_learned_trigger(previous_text: str, current_text: str, triggers: list[s
         key=len,
         reverse=True,
     )
-    matches = [trigger for trigger in normalized_triggers if trigger in tail]
+    matches = []
+    for trigger in normalized_triggers:
+        position = tail.find(trigger)
+        if position < 0:
+            continue
+        end = position + len(trigger)
+        if end == len(tail) or tail[end].isspace():
+            matches.append(trigger)
     if not matches or (len(matches) > 1 and len(matches[0]) == len(matches[1])):
         return None
     return matches[0]
