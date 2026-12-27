@@ -22,7 +22,7 @@ large-model reasoning, and visual UI control are not implemented yet. The stop c
 
 ## Run on Windows 11
 In PowerShell, start the agent with: py agent.py
-Or double-click start_nex_dive.bat to start both components; it waits for the local agent health check before opening the desktop window.
+Or double-click start_nex_dive.bat to start both components; it reuses an already-running local agent or starts one, then waits for its health check before opening the desktop window.
 For manual startup, in a second PowerShell window run: py desktop.py
 Type a supported command such as "계산기 열어" or "메모장 열고 계산기 켜 줘". The "중지" button prevents the remaining steps of a multi-app routine from starting.
 
