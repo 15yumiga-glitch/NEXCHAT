@@ -23,6 +23,15 @@ class LearningTests(unittest.TestCase):
         with self.assertRaises(ValueError): self.store.teach("빈 작업", [])
     def test_builtin_intent(self):
         self.assertEqual(interpret("계산기 열어",self.store)["steps"][0]["app"],"calculator")
+    def test_matching_ignores_korean_spacing_variations(self):
+        self.store.teach("작업공간 준비해", [{"app": "notepad"}])
+        result = interpret("작업 공간 준비해 줘", self.store)
+        self.assertEqual(result["kind"], "learned_task")
+    def test_longest_matching_trigger_wins(self):
+        self.store.teach("작업", [{"app": "calculator"}])
+        self.store.teach("작업공간 준비", [{"app": "notepad"}])
+        result = interpret("내 작업공간 준비해 줘", self.store)
+        self.assertEqual(result["steps"][0]["app"], "notepad")
     def test_concurrent_teaching_keeps_all_tasks(self):
         errors = []
         def add(index):
