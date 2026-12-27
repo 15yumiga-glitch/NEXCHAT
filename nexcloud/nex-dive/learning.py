@@ -1,0 +1,72 @@
+"""Persistent, bounded learning for NEX DIVE."""
+from __future__ import annotations
+import json, os, re, tempfile
+from pathlib import Path
+from typing import Any
+
+ALLOWED_APPS = {"calculator": ["calc.exe"], "notepad": ["notepad.exe"], "paint": ["mspaint.exe"], "explorer": ["explorer.exe"]}
+APP_ALIASES = {"계산기": "calculator", "calculator": "calculator", "메모장": "notepad", "notepad": "notepad", "그림판": "paint", "paint": "paint", "파일 탐색기": "explorer", "탐색기": "explorer", "explorer": "explorer"}
+MAX_TASKS, MAX_STEPS, MAX_TEXT = 100, 8, 160
+
+def normalize(text: str) -> str:
+    return re.sub(r"\\s+", " ", text.strip().lower())
+
+class LearningStore:
+    def __init__(self, path: str | None = None):
+        default = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "NEXDIVE" / "learned_tasks.json"
+        self.path = Path(path) if path else default
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+
+    def _read(self) -> dict[str, Any]:
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and isinstance(data.get("tasks"), list): return data
+        except (OSError, json.JSONDecodeError): pass
+        return {"version": 1, "tasks": []}
+
+    def _write(self, data: dict[str, Any]) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        fd, name = tempfile.mkstemp(prefix="nexdive-", suffix=".tmp", dir=self.path.parent)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f: json.dump(data, f, ensure_ascii=False, indent=2)
+            os.replace(name, self.path)
+        finally:
+            try: os.unlink(name)
+            except FileNotFoundError: pass
+
+    def list_tasks(self) -> list[dict[str, Any]]:
+        return self._read()["tasks"]
+
+    def teach(self, trigger: str, steps: list[dict[str, str]]) -> dict[str, Any]:
+        trigger = trigger.strip()
+        if not trigger or len(trigger) > MAX_TEXT: raise ValueError("TRIGGER_LENGTH")
+        if not isinstance(steps, list) or not 1 <= len(steps) <= MAX_STEPS: raise ValueError("STEP_COUNT")
+        clean = []
+        for step in steps:
+            app = step.get("app") if isinstance(step, dict) else None
+            if app not in ALLOWED_APPS: raise ValueError("APP_NOT_ALLOWED")
+            clean.append({"action": "open-app", "app": app})
+        data, key = self._read(), normalize(trigger)
+        task = {"trigger": trigger, "steps": clean}
+        for old in data["tasks"]:
+            if normalize(old.get("trigger", "")) == key:
+                old.update(task); self._write(data); return old
+        if len(data["tasks"]) >= MAX_TASKS: raise ValueError("TASK_LIMIT")
+        data["tasks"].append(task); self._write(data); return task
+
+    def match(self, utterance: str) -> dict[str, Any] | None:
+        phrase = normalize(utterance)
+        for task in self.list_tasks():
+            trigger = normalize(task.get("trigger", ""))
+            if trigger and (phrase == trigger or trigger in phrase): return task
+        return None
+
+def interpret(utterance: str, store: LearningStore) -> dict[str, Any]:
+    if not isinstance(utterance, str) or not utterance.strip() or len(utterance) > 500:
+        return {"ok": False, "status": "needs_input", "message": "말을 다시 입력해 주세요."}
+    task = store.match(utterance)
+    if task: return {"ok": True, "kind": "learned_task", "trigger": task["trigger"], "steps": task["steps"]}
+    phrase = normalize(utterance)
+    for alias, app in sorted(APP_ALIASES.items(), key=lambda item: len(item[0]), reverse=True):
+        if alias in phrase: return {"ok": True, "kind": "action", "steps": [{"action": "open-app", "app": app}]}
+    return {"ok": False, "status": "unknown_intent", "message": "아직 배우지 않은 작업이에요. 안전한 앱 실행 루틴으로 가르칠 수 있어요."}
