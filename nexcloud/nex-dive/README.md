@@ -9,14 +9,15 @@ launches plus explicitly confirmed desktop input actions.
 - brain.py: NEX BRAIN Korean intent classification and safe action planning.
 - learning.py: persistent routine memory, thread-safe writes, deterministic intent matching, and explicit routine removal.
 - training/basic_ko.json: inspectable starter examples for Korean intents.
-- desktop.py: a small always-on-top floating capsule shown by default, with one-click microphone and expand controls; the expanded workspace contains text interaction, a manually refreshed local screen preview, local-AI target finding with marked preview and confirmation-gated clicks, allowlisted keyboard keys sent only to a user-selected window, optional live microphone control, background task handling, and a stop control. Agent status is checked against the local /health endpoint instead of showing a fixed connection label.
+- desktop.py: a small always-on-top floating capsule shown by default, with one-click microphone and expand controls; the expanded workspace contains text interaction, a manually refreshed local screen preview, local-AI target finding with marked preview and confirmation-gated clicks, user-specified keyboard keys/chords sent only to a user-selected window after confirmation, optional live microphone control, a sandbox-practice button, background task handling, and a stop control. Agent status is checked against the local /health endpoint instead of showing a fixed connection label.
 - screen_control.py: primary-screen capture, guarded mouse clicks, and selected-window keyboard input; screenshots stay in memory and are not saved.
 - requirements.txt: Pillow for screen preview rendering.
 - security.py: loopback client, Host, Origin, and Referer checks for the local HTTP agent.
 - vision.py: optional screenshot description and target localization through a local Ollama vision model; screenshots are sent only to 127.0.0.1:11434 when analysis is explicitly requested.
 - voice.py: optional Korean streaming speech recognition through local RealtimeSTT, dispatching stabilized complete commands immediately without a fixed post-speech delay.
 - requirements-voice.txt: optional RealtimeSTT recommended local speech-recognition and CPU VAD dependencies for microphone input.
-- tests/: 78 unit and local API integration tests covering intent planning, learning, screen controls, local request security, and local vision target validation.
+- practice.py: bounded self-practice against synthetic command examples and an in-memory desktop simulator. It never launches real apps or sends real keyboard/mouse input.
+- tests/: 97 unit and local API integration tests covering intent planning, flexible keyboard input, learning, sandbox practice, screen controls, local request security, and local vision target validation.
 - The desktop window includes a guided routine editor: add allowlisted app/key steps individually, reorder or remove them, and save the exact sequence. Unknown actions are rejected instead of guessed. Saved routines can be inspected, executed after a confirmation prompt, edited, and deleted. Saying “기억해” or correcting NEX BRAIN opens the teaching dialog automatically; correction pre-fills the last matched routine so its steps can be replaced.
 
 NEX BRAIN classifies a starter set of Korean requests, avoids launching apps for clear negative or prohibited commands, handles “A 말고 B” alternatives and ordered multi-app commands, and reuses
@@ -37,7 +38,7 @@ Type a supported command such as "계산기 열어" or "메모장 열고 계산�
 ## Teach a routine
 POST JSON to http://127.0.0.1:8765/v1/learn:
 {"trigger":"작업공간 준비해","steps":[{"app":"notepad"},{"app":"calculator"}]}
-Then use the desktop window's "가르치기" button to open the guided editor. Add app/key steps one at a time, change their order with the move buttons, remove mistakes, and save the trigger plus ordered sequence. Keyboard steps are sent only to the selected window and require confirmation each time.
+Then use the desktop window's "가르치기" button to open the guided editor. Add app/key steps one at a time, change their order with the move buttons, remove mistakes, and save the trigger plus ordered sequence. For keyboard steps, enter any supported key or chord such as A, F5, Space, Backspace, or Ctrl+Shift+S. Spoken commands such as "에이 눌러", "F5 눌러", or "컨트롤 쉬프트 에스 눌러" are interpreted as key requests. Keys go only to a visible window that you selected and every key/chord requires confirmation.
 The "배운 작업" button lists saved routines and lets you inspect, run after confirmation, edit, or delete the selected routine. Then say the trigger in the window.
 
 ## NEX BRAIN
@@ -52,4 +53,5 @@ GitHub Actions runs the unit tests automatically when this branch changes.
 - Only calculator, Notepad, Paint, and Explorer can be launched.
 - No shell strings, arbitrary scripts, file deletion, password entry, purchases,
   or unattended external messaging are supported.
-- Routine app steps are validated against the app allowlist; keyboard steps are validated against the fixed key allowlist before storage and require per-action confirmation.
+- App steps are validated against the app allowlist. Keyboard input accepts user-specified single keys and modifier chords, rejects system-critical chords such as Ctrl+Alt+Delete and Win+L, targets only a selected visible window, and requires per-action confirmation. Free-form text typing, passwords, shell commands, and arbitrary scripts are not supported.
+- Self-practice is finite and sandbox-only. It does not explore or click the real desktop without the user's explicit actions.
