@@ -47,6 +47,9 @@ class BrainTests(unittest.TestCase):
         self.assertEqual(result["intent"], "press_key")
         self.assertEqual(result["plan"][0]["key"], "ENTER")
         self.assertEqual(result["plan"][0]["approval"], "required")
+    def test_mixed_app_and_key_plan_preserves_order(self):
+        result = think("메모장 열고 엔터 눌러", self.store)
+        self.assertEqual([step["action"] for step in result["plan"]], ["open-app", "press-key"])
     def test_selecting_second_app_after_mal_go(self):
         result = think("계산기 말고 메모장 열어", self.store)
         self.assertEqual(result["plan"][0]["app"], "notepad")
