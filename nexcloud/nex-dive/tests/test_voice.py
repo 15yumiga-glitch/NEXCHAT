@@ -10,6 +10,8 @@ class RealtimeVoiceTests(unittest.TestCase):
     def test_dispatches_complete_imperative_without_waiting_for_sentence_pause(self):
         self.assertTrue(is_action_ready("메모장 열어"))
         self.assertTrue(is_action_ready("계산기 켜 줘"))
+        self.assertTrue(is_action_ready("메모장 열어 주세요"))
+        self.assertTrue(is_action_ready("설정 버튼 눌러 주세요"))
         self.assertTrue(is_action_ready("설정 버튼 클릭해"))
         self.assertTrue(is_action_ready("작업공간 준비해"))
         self.assertTrue(is_action_ready("멈춰"))
