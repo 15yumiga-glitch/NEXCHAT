@@ -37,23 +37,23 @@ class DiveWindow:
         self.practice_running = False
 
         root.title("NEX DIVE")
-        root.geometry("310x54")
-        root.minsize(260, 54)
+        root.geometry("240x42")
+        root.minsize(200, 42)
         root.resizable(False, False)
         root.attributes("-topmost", True)
         root.configure(bg="#0b1220")
 
         # Compact floating capsule, shown by default.
-        self.mini_frame = tk.Frame(root, bg="#101827", padx=8, pady=6,
+        self.mini_frame = tk.Frame(root, bg="#101827", padx=7, pady=4,
                                    highlightthickness=1, highlightbackground="#26364d")
         self.mini_frame.pack(fill="both", expand=True)
         mini_left = tk.Frame(self.mini_frame, bg="#101827")
         mini_left.pack(side="left", fill="y")
         self.mini_title = tk.Label(mini_left, text="✦ NEX DIVE",
                                    fg="#e8f1ff", bg="#101827",
-                                   font=("Segoe UI", 10, "bold"))
+                                   font=("Segoe UI", 9, "bold"))
         self.mini_title.pack(side="left", padx=(2, 8))
-        self.mini_status_label = tk.Label(mini_left, text="● 연결 확인 중",
+        self.mini_status_label = tk.Label(mini_left, text="●",
                                           fg="#aab8ca", bg="#101827",
                                           font=("Segoe UI", 8))
         self.mini_status_label.pack(side="left")
@@ -61,14 +61,14 @@ class DiveWindow:
             self.mini_frame, text="🎙", command=self.voice_input,
             bg="#176044", fg="white", activebackground="#21845d",
             activeforeground="white", relief="flat", bd=0,
-            font=("Segoe UI", 10), width=3, takefocus=True, cursor="hand2",
+            font=("Segoe UI", 9), width=2, takefocus=True, cursor="hand2",
         )
         self.mini_voice_button.pack(side="right", padx=(5, 0))
         self.expand_button = tk.Button(
             self.mini_frame, text="↗", command=self.toggle_expanded,
             bg="#244b78", fg="white", activebackground="#3475b8",
             activeforeground="white", relief="flat", bd=0,
-            font=("Segoe UI", 11, "bold"), width=3, takefocus=True, cursor="hand2",
+            font=("Segoe UI", 10, "bold"), width=2, takefocus=True, cursor="hand2",
         )
         self.expand_button.pack(side="right", padx=(5, 0))
         for widget in (self.mini_frame, self.mini_title, self.mini_status_label):
@@ -233,8 +233,8 @@ class DiveWindow:
             self.main_frame.pack_forget()
             self.mini_frame.pack(fill="both", expand=True)
             self.root.resizable(False, False)
-            self.root.minsize(260, 54)
-            self.root.geometry("310x54")
+            self.root.minsize(200, 42)
+            self.root.geometry("240x42")
             self.expanded = False
             return
         self.mini_frame.pack_forget()
@@ -265,16 +265,16 @@ class DiveWindow:
                 self.agent_probe_running = False
                 self.agent_connected = connected
                 if connected:
-                    self.mini_status_label.configure(text="● AI 연결됨", fg="#45d483")
+                    self.mini_status_label.configure(text="●", fg="#45d483")
                     self.agent_status_label.configure(text=f"● LOCAL AGENT v{EXPECTED_AGENT_VERSION}", fg="#45d483")
                 elif server_version and server_version != EXPECTED_AGENT_VERSION:
-                    self.mini_status_label.configure(text="● 구버전 업데이트 필요", fg="#f0b45c")
+                    self.mini_status_label.configure(text="●", fg="#f0b45c")
                     self.agent_status_label.configure(
                         text=f"● 구버전 에이전트 v{server_version} · 실행기 재시작 필요",
                         fg="#f0b45c",
                     )
                 else:
-                    self.mini_status_label.configure(text="● 연결 끊김", fg="#f07878")
+                    self.mini_status_label.configure(text="●", fg="#f07878")
                     self.agent_status_label.configure(text="● LOCAL AGENT 연결 끊김", fg="#f07878")
                 if connected and not self.startup_practice_started:
                     self.startup_practice_started = True
