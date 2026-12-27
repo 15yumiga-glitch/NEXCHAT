@@ -1,5 +1,5 @@
 import unittest
-from screen_control import map_preview_to_screen, click_primary_screen
+from screen_control import map_preview_to_screen, click_primary_screen, validate_key
 
 
 class ScreenControlTests(unittest.TestCase):
@@ -22,6 +22,16 @@ class ScreenControlTests(unittest.TestCase):
     def test_rejects_zero_dimensions(self):
         with self.assertRaises(ValueError):
             map_preview_to_screen(0, 0, 0, 50, 1920, 1080)
+
+    def test_allowed_keyboard_keys_are_normalized(self):
+        self.assertEqual(validate_key("enter"), "ENTER")
+        self.assertEqual(validate_key("Left"), "LEFT")
+
+    def test_arbitrary_keyboard_input_is_rejected(self):
+        with self.assertRaises(ValueError):
+            validate_key("CTRL+ALT+DELETE")
+        with self.assertRaises(ValueError):
+            validate_key("a")
 
     def test_click_requires_explicit_enable(self):
         with self.assertRaises(PermissionError):
