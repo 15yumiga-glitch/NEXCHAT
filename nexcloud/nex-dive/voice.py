@@ -27,6 +27,31 @@ def is_action_ready(text: str) -> bool:
     return any(phrase.endswith(ending) for ending in ACTION_ENDINGS)
 
 
+def normalize_live_text(text: str) -> str:
+    if not isinstance(text, str):
+        return ""
+    return " ".join(text.strip().lower().rstrip(" .!?。").split())
+
+
+def next_action_segment(previous_text: str, current_text: str) -> str | None:
+    """Extract a newly completed command from a growing realtime transcript."""
+    current = normalize_live_text(current_text)
+    previous = normalize_live_text(previous_text)
+    if not current:
+        return None
+    if previous:
+        if not current.startswith(previous):
+            return None
+        candidate = current[len(previous):].strip()
+    else:
+        candidate = current
+    for connector in ("그리고 ", "그다음 ", "다음으로 ", "이어서 "):
+        if candidate.startswith(connector):
+            candidate = candidate[len(connector):].strip()
+            break
+    return candidate if is_action_ready(candidate) else None
+
+
 class RealtimeVoiceListener:
     """Explicitly started microphone listener; transcription stays on this PC."""
 
