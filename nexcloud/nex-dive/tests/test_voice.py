@@ -54,6 +54,12 @@ class RealtimeVoiceTests(unittest.TestCase):
             next_learned_trigger("", "내 작업장", ["내 작업"]),
         )
 
+    def test_finds_boundary_match_after_an_earlier_substring_collision(self):
+        self.assertEqual(
+            next_learned_trigger("", "내 작업장 그리고 내 작업", ["내 작업"]),
+            "내 작업",
+        )
+
     def test_does_not_dispatch_learned_trigger_with_negative_ending(self):
         self.assertIsNone(
             next_learned_trigger("", "내 작업 시작하지 마", ["내 작업 시작"]),
