@@ -57,7 +57,7 @@ if errorlevel 1 (
 )
 echo.
 echo [OK] NEX DIVE local voice recognition is installed.
-echo Restart NEX DIVE and press the 음성 입력 button to enable the microphone.
+echo Restart NEX DIVE. The microphone will start automatically; use the mic button to mute it.
 goto finish
 
 :failed
