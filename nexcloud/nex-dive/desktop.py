@@ -366,6 +366,7 @@ class DiveWindow:
         req = Request(API+path, data=data, headers={"Content-Type":"application/json"} if data else {})
         with urlopen(req, timeout=8) as res: return json.loads(res.read().decode("utf-8"))
     def begin_teaching(self):
+        self.voice_pending_phrases.clear()
         if self.voice_mode_active:
             self.voice_input()
         self.teach()
