@@ -1461,15 +1461,28 @@ class DiveWindow:
                         if self.cancel_requested.is_set():
                             self.root.after(0, self.write, "NEX DIVE", "남은 단계를 중지했어.")
                             return
-                        self.root.after(0, self.write, "NEX DIVE", f"{step['key']} 입력을 건너뛰었어.")
+                        self.root.after(0, self.write, "NEX AI", f"{step['key']} 입력을 건너뛰었어.")
                         continue
                     self.root.after(0, self.write, "NEX AI", f"{step['key']} 키 입력 완료")
-                else:
+                elif step.get("action") == "visual-click":
+                    if not self.request_screen_permission_from_worker():
+                        self.root.after(0, self.write, "NEX DIVE", "화면 조작 권한이 없어 클릭하지 않았어.")
+                        continue
+                    fresh_image, fresh_id = self.capture_screen_for_worker()
+                    if fresh_image is None:
+                        self.root.after(0, self.write, "NEX VISION", "화면을 캡처하지 못했어.")
+                        continue
+                    target = locate_click_target(fresh_image, step["target"])
+                    self.root.after(0, self.confirm_ai_click, target, fresh_id)
+                elif step.get("action") == "open-app":
                     done = self.request("/v1/actions/open-app", {"app":step["app"]})
                     self.target_window_hwnd = None
                     self.target_window_title = ""
                     self.root.after(0, self.target_window_button.configure, {"text": "대상 창: 선택 안 됨"})
                     self.root.after(0, self.write, "NEX AI", f"{step['app']} 실행 완료 (PID {done.get('pid')})")
+                elif step.get("action") == "search-web":
+                    opened = self.request("/v1/actions/search-web", {"query":step["query"]}, timeout=120)
+                    self.root.after(0, self.deliver_reply, "NEX DIVE 검색 요약", opened.get("summary", "검색 결과 요약이 없어."))
             if not result.get("plan"):
                 return
         except (URLError, HTTPError, TimeoutError, ValueError, KeyError, RuntimeError) as exc:
