@@ -13,7 +13,7 @@ practice_store = PracticeStore()
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "NEX-DIVE/1.1"
+    server_version = "NEX-DIVE/1.2"
     def send_json(self, status, payload):
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status); self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -35,7 +35,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.is_local_request(): return self.send_json(403, {"error":"LOCAL_ONLY"})
         if self.path == "/health":
-            return self.send_json(200, {"ok": True, "service": SERVICE, "version": "1.1.0", "mode": "local-only", "checkedAt": datetime.now(timezone.utc).isoformat()})
+            return self.send_json(200, {"ok": True, "service": SERVICE, "version": "1.2.0", "mode": "local-only", "checkedAt": datetime.now(timezone.utc).isoformat()})
         if self.path == "/v1/capabilities":
             return self.send_json(200, {"service": SERVICE, "capabilities": {"health":"available","allowlistedAppLaunch":"available-on-windows","persistentRoutineLearning":"available","curatedKoreanExamples":"available","visibleRoutineTeaching":"guided-ordered-step-editor","textIntentMatching":"available","multiAppPlanning":"available","negativeCommandHandling":"available","routineCorrection":"available","routineManagement":"list-inspect-delete-with-confirmation","voiceRecognition":"optional-local-streaming-ko-stt-with-immediate-stable-command-dispatch","voiceRoutineTeaching":"spoken-trigger-with-user-confirmed-teaching-dialog","aiModelReasoning":"symbolic-baseline-available","screenCapture":"manual-local-only","localVisionAnalysis":"optional-ollama-loopback-only","visualTargetLocalization":"local-model-with-manual-confirmation","mouseControl":"explicit-preview-click-confirmation","keyboardControl":"user-specified-keys-and-modifier-chords-on-selected-window-with-confirmation","sandboxSelfPractice":"local-synthetic-cases-no-desktop-actions","userTrainingDataset":"explicitly-taught-phrases-and-action-plans-stored-locally","remotePairing":"disabled"}, "allowedApps": sorted(ALLOWED_APPS), "learnedTasks": len(store.list_tasks()), "trainingExamples": practice_store.status()["examples"], "security":{"bindAddress":HOST,"remoteAccess":False,"loopbackAndOriginChecks":True,"arbitraryCommandExecution":False}})
         if self.path == "/v1/tasks": return self.send_json(200, {"tasks": store.list_tasks()})
