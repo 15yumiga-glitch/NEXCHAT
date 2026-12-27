@@ -200,18 +200,24 @@ def requested_apps(utterance: str) -> tuple[list[str], bool]:
 
 
 
-def requested_key_details(utterance: str) -> tuple[str | None, int | None]:
-    """Extract an explicitly spoken key/chord and its position in a mixed command."""
+def requested_keys_details(utterance: str) -> list[tuple[str, int | None]]:
+    """Extract ordered spoken key presses and their positions in a command."""
     if not isinstance(utterance, str):
-        return None, None
+        return []
     phrase = normalize(utterance)
     if KEY_NEGATIVE.search(phrase):
-        return "", None
+        return [("", None)]
+
     matches = list(KEY_ACTION.finditer(phrase))
-    for action in reversed(matches):
-        prefix = phrase[:action.start()].strip()
-        segments = KEY_SPLIT_WORDS.split(prefix)
-        prefix = segments[-1].strip()
+    found: list[tuple[str, int | None]] = []
+    previous_action_end = 0
+    for action in matches:
+        segment = phrase[previous_action_end:action.start()].strip()
+        previous_action_end = action.end()
+        if not segment:
+            continue
+        pieces = KEY_SPLIT_WORDS.split(segment)
+        prefix = pieces[-1].strip()
         tokens = [token for token in re.split(r"[\s]+", prefix) if token]
         while tokens and tokens[-1] in ("키", "키를", "키가"):
             tokens.pop()
@@ -221,15 +227,28 @@ def requested_key_details(utterance: str) -> tuple[str | None, int | None]:
                 if tokens[-1].endswith(suffix) and len(tokens[-1]) > len(suffix):
                     tokens[-1] = tokens[-1][:-len(suffix)]
                     break
+
+        parsed = None
         for width in range(min(4, len(tokens)), 0, -1):
             candidate = " ".join(tokens[-width:])
             try:
-                key = validate_key(candidate)
+                parsed = validate_key(candidate)
+                position = phrase.rfind(tokens[-width], 0, action.start())
+                break
             except (TypeError, ValueError):
                 continue
-            position = phrase.rfind(tokens[-width])
-            return key, position
-    return None, None
+        if parsed:
+            found.append((parsed, position))
+
+    return sorted(found, key=lambda item: item[1] if item[1] is not None else -1)
+
+
+def requested_key_details(utterance: str) -> tuple[str | None, int | None]:
+    """Compatibility helper that returns the last key from a spoken sequence."""
+    keys = requested_keys_details(utterance)
+    if not keys:
+        return None, None
+    return keys[-1]
 
 
 def requested_key(utterance: str) -> str | None:
@@ -244,26 +263,24 @@ def interpret(utterance: str, store: LearningStore) -> dict[str, Any]:
     task = store.match(phrase)
     if task: return {"ok": True, "kind": "learned_task", "trigger": task["trigger"], "steps": task["steps"]}
 
-    key = requested_key(phrase)
+    key_requests = requested_keys_details(phrase)
     apps, saw_app = requested_apps(phrase)
-    if key == "":
+    if key_requests and key_requests[0][0] == "":
         if apps:
             return {"ok": True, "kind": "action", "steps": [{"action": "open-app", "app": app} for app in apps]}
         return {"ok": True, "kind": "no_action", "steps": []}
-    if key:
-        if apps:
-            target = phrase.rsplit("말고", 1)[-1].strip()
-            _parsed_key, parsed_position = requested_key_details(target)
-            key_position = parsed_position if parsed_position is not None else len(target)
-            ordered = []
-            for app in apps:
-                aliases = [alias for alias, app_name in APP_ALIASES.items() if app_name == app and alias in target]
-                app_position = min((target.find(alias) for alias in aliases), default=len(target))
-                ordered.append((app_position, {"action": "open-app", "app": app}))
-            ordered.append((key_position, {"action": "press-key", "key": key}))
-            ordered.sort(key=lambda item: item[0])
-            return {"ok": True, "kind": "action", "steps": [step for _position, step in ordered]}
-        return {"ok": True, "kind": "action", "steps": [{"action": "press-key", "key": key}]}
+    if key_requests:
+        target = phrase.rsplit("말고", 1)[-1].strip()
+        ordered = []
+        for app in apps:
+            aliases = [alias for alias, app_name in APP_ALIASES.items() if app_name == app and alias in target]
+            app_position = min((target.find(alias) for alias in aliases), default=len(target))
+            ordered.append((app_position, {"action": "open-app", "app": app}))
+        for key_name, key_position in key_requests:
+            position = key_position if key_position is not None else len(target)
+            ordered.append((position, {"action": "press-key", "key": key_name}))
+        ordered.sort(key=lambda item: item[0])
+        return {"ok": True, "kind": "action", "steps": [step for _position, step in ordered]}
     if apps:
         return {"ok": True, "kind": "action", "steps": [{"action": "open-app", "app": app} for app in apps]}
     if saw_app:
