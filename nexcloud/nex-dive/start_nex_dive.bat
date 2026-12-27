@@ -11,7 +11,7 @@ echo ========================================
 echo.
 
 REM Check that the required project files are present.
-for %%F in (agent.py desktop.py brain.py learning.py requirements.txt) do (
+for %%F in (agent.py desktop.py brain.py learning.py practice.py screen_control.py vision.py voice.py requirements.txt) do (
   if not exist "%%F" (
     echo [ERROR] Missing required file: %%F
     echo Extract the complete nex-dive folder from the GitHub ZIP.
@@ -77,16 +77,22 @@ if errorlevel 1 (
 echo.
 
 REM Reuse a healthy local agent; otherwise start it in its own visible window.
-powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $r=Invoke-RestMethod -Uri 'http://127.0.0.1:8765/health' -TimeoutSec 2; if ($r.ok) { exit 0 } } catch {}; exit 1" >nul 2>nul
+powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $r=Invoke-RestMethod -Uri 'http://127.0.0.1:8765/health' -TimeoutSec 2; if ($r.ok -and $r.version -eq '1.1.0') { exit 0 }; if ($r.ok) { exit 2 } } catch {}; exit 1" >nul 2>nul
+if errorlevel 2 (
+  echo [ERROR] An older NEX DIVE Agent is still running on port 8765.
+  echo Close the old "NEX DIVE Agent" command window completely,
+  echo then run this launcher again so the updated agent can start.
+  goto failed
+)
 if errorlevel 1 (
-  echo [INFO] Starting the local NEX DIVE agent...
+  echo [INFO] Starting the updated local NEX DIVE agent...
   start "NEX DIVE Agent" /D "%~dp0" cmd /k %PYTHON_CMD% agent.py
 ) else (
-  echo [OK] Existing local agent is responding.
+  echo [OK] Updated local agent v1.1.0 is already responding.
 )
 
 echo [INFO] Waiting for the local agent...
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$deadline=(Get-Date).AddSeconds(20); do { try { $r=Invoke-RestMethod -Uri 'http://127.0.0.1:8765/health' -TimeoutSec 2; if ($r.ok) { exit 0 } } catch {}; Start-Sleep -Milliseconds 400 } while ((Get-Date) -lt $deadline); exit 1" >nul 2>nul
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$deadline=(Get-Date).AddSeconds(20); do { try { $r=Invoke-RestMethod -Uri 'http://127.0.0.1:8765/health' -TimeoutSec 2; if ($r.ok -and $r.version -eq '1.1.0') { exit 0 } } catch {}; Start-Sleep -Milliseconds 400 } while ((Get-Date) -lt $deadline); exit 1" >nul 2>nul
 if errorlevel 1 (
   echo [ERROR] The local agent did not respond on 127.0.0.1:8765.
   echo Check the separate "NEX DIVE Agent" window for its error message.
