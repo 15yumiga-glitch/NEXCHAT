@@ -112,7 +112,7 @@ class DiveWindow:
             return
         if not messagebox.askyesno(
             "NEX DIVE 키보드 조작 확인",
-            f"현재 활성화된 창에 {key} 키를 한 번 보낼까?",
+            f"선택한 창 ‘{self.target_window_title}’에 {key} 키를 한 번 보낼까?",
             parent=self.root,
         ):
             return
