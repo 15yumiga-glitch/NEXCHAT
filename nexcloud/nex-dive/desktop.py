@@ -11,7 +11,7 @@ API = "http://127.0.0.1:8765"
 
 class DiveWindow:
     def __init__(self, root):
-        self.root = root; self.busy = False; self.last_trigger = ""; self.cancel_requested = threading.Event(); self.screen_image = None; self.preview_photo = None; self.screen_control_enabled = False; self.target_window_hwnd = None; self.target_window_title = ""; self.screen_capture_id = 0; self.screen_capture_time = 0.0; self.voice_mode_active = False; self.voice_listener = None; self.voice_last_dispatched = ""; self.root.title("NEX DIVE"); root.geometry("720x760"); root.minsize(560, 520)
+        self.root = root; self.busy = False; self.last_trigger = ""; self.cancel_requested = threading.Event(); self.screen_image = None; self.preview_photo = None; self.screen_control_enabled = False; self.target_window_hwnd = None; self.target_window_title = ""; self.screen_capture_id = 0; self.screen_capture_time = 0.0; self.voice_mode_active = False; self.voice_listener = None; self.voice_last_dispatched = ""; self.voice_pending_phrases = []; self.root.title("NEX DIVE"); root.geometry("720x760"); root.minsize(560, 520)
         root.attributes("-topmost", True); root.configure(bg="#17191f")
         head = tk.Frame(root, bg="#20232b", padx=12, pady=10); head.pack(fill="x")
         tk.Label(head, text="NEX DIVE", fg="white", bg="#20232b", font=("Segoe UI",12,"bold")).pack(side="left")
@@ -318,7 +318,12 @@ class DiveWindow:
             return
         self.voice_last_dispatched = normalize_live_text(text)
         if self.busy:
-            self.screen_status.configure(text="명령 인식 완료 · 이전 작업이 끝나면 다시 말해 줘.")
+            if len(self.voice_pending_phrases) < 5:
+                self.voice_pending_phrases.append(phrase)
+                self.write("NEX DIVE", f"다음 음성 명령을 대기열에 넣었어: {phrase}")
+                self.screen_status.configure(text=f"음성 명령 대기 중 · {len(self.voice_pending_phrases)}개")
+            else:
+                self.screen_status.configure(text="음성 명령 대기열이 가득 찼어. 작업이 끝난 뒤 다시 말해 줘.")
             return
         self.entry_var.set("")
         self.write("실시간 음성 명령", phrase)
@@ -381,6 +386,7 @@ class DiveWindow:
 
     def stop(self):
         self.voice_mode_active = False
+        self.voice_pending_phrases.clear()
         listener, self.voice_listener = self.voice_listener, None
         if listener:
             listener.stop()
@@ -501,6 +507,7 @@ class DiveWindow:
 
     def close(self):
         self.voice_mode_active = False
+        self.voice_pending_phrases.clear()
         listener, self.voice_listener = self.voice_listener, None
         if listener:
             listener.stop()
@@ -513,6 +520,19 @@ class DiveWindow:
         self.busy = False
         if self.cancel_requested.is_set():
             self.cancel_requested.clear()
+            self.voice_pending_phrases.clear()
+            return
+        if self.voice_mode_active and self.voice_pending_phrases:
+            phrase = self.voice_pending_phrases.pop(0)
+            self.write("실시간 음성 명령", phrase)
+            self.busy = True
+            screen_snapshot = self.screen_image.copy() if self.screen_image is not None else None
+            capture_id = self.screen_capture_id
+            threading.Thread(
+                target=self.process_phrase,
+                args=(phrase, screen_snapshot, capture_id),
+                daemon=True,
+            ).start()
 
 
 if __name__ == "__main__":
