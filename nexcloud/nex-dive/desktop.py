@@ -44,6 +44,7 @@ class DiveWindow:
         self.observation_busy = False
         self.speech_output_enabled = True
         self.speech_process = None
+        self.last_spoken_reply = ""
         self.chat_history = []
 
         root.title("NEX DIVE")
@@ -822,6 +823,7 @@ class DiveWindow:
     def update_voice_state(self, state):
         self.screen_status.configure(text=state)
         if state.startswith("음성 엔진이 설치되지"):
+            self.mini_live_label.configure(text="음성 엔진 설치 필요", fg="#f0b45c")
             self.voice_mode_active = False
             self.voice_button.configure(text="음성 입력", bg="#276749")
             self.mini_voice_button.configure(text="🎙", bg="#176044")
@@ -850,9 +852,17 @@ class DiveWindow:
     def handle_voice_text(self, text):
         if not self.voice_mode_active:
             return
+        normalized = normalize_live_text(text)
+        spoken = normalize_live_text(self.last_spoken_reply)
+        speech_running = self.speech_process is not None and self.speech_process.poll() is None
+        stop_words = ("멈춰", "중지", "취소", "그만")
+        # Ignore the beginning of our own TTS transcript, but let explicit stop
+        # words or a clearly different user utterance interrupt the reply.
+        if speech_running and spoken and spoken.startswith(normalized) and not any(word in normalized for word in stop_words):
+            return
         self.entry_var.set(text)
         self.mini_live_label.configure(text=text[-100:], fg="#e8f1ff")
-        if self.speech_process is not None and self.speech_process.poll() is None:
+        if speech_running:
             stop_speech(self.speech_process)
             self.speech_process = None
         phrase = next_action_segment(self.voice_last_dispatched, text)
@@ -888,6 +898,9 @@ class DiveWindow:
 
     def toggle_speech_output(self):
         self.speech_output_enabled = not self.speech_output_enabled
+        if not self.speech_output_enabled and self.speech_process is not None:
+            stop_speech(self.speech_process)
+            self.speech_process = None
         if self.speech_output_enabled:
             self.speech_button.configure(text="음성 답변: 켜짐", bg="#276749")
             self.write("NEX DIVE", "음성 답변을 켰어. 앞으로 AI 답변을 Windows 기본 음성으로 읽어 줄게.")
@@ -897,6 +910,7 @@ class DiveWindow:
 
     def deliver_reply(self, who, text):
         self.write(who, text)
+        self.last_spoken_reply = text
         self.mini_live_label.configure(text=("AI: " + text.replace("\n", " "))[:100], fg="#8fc7ff")
         if self.speech_output_enabled and text:
             def worker():
@@ -1191,6 +1205,9 @@ class DiveWindow:
 
     def stop(self):
         self.stop_screen_observation()
+        if self.speech_process is not None:
+            stop_speech(self.speech_process)
+            self.speech_process = None
         self.voice_mode_active = False
         self.voice_pending_phrases.clear()
         listener, self.voice_listener = self.voice_listener, None
@@ -1428,6 +1445,9 @@ class DiveWindow:
 
     def close(self):
         self.stop_screen_observation()
+        if self.speech_process is not None:
+            stop_speech(self.speech_process)
+            self.speech_process = None
         if self.practice_schedule_id is not None:
             try:
                 self.root.after_cancel(self.practice_schedule_id)
