@@ -112,6 +112,8 @@ class RealtimeVoiceListener:
         except ImportError:
             self.on_state("음성 엔진이 설치되지 않았어. requirements-voice.txt를 설치해 줘.")
             return
+        if self._stop.is_set():
+            return
 
         try:
             self.on_state("마이크 준비 중 · 음성 인식은 PC 내부에서 처리")
