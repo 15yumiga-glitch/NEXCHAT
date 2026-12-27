@@ -11,6 +11,14 @@ from learning import interpret, normalize
 STOP_WORDS = ("멈춰", "중지", "취소", "그만")
 TEACH_WORDS = ("가르쳐", "배워", "기억해", "학습해")
 CORRECT_WORDS = ("아니", "틀렸어", "잘못", "그게 아니라", "수정해")
+VISUAL_CLICK_WORDS = ("클릭", "눌러")
+VISUAL_CLICK_NEGATIVE = ("클릭하지 마", "클릭 하지 마", "누르지 마", "눌러 주지 마", "눌러주지 마", "누르면 안 돼", "누르면 안돼", "클릭하면 안 돼", "클릭하면 안돼")
+
+
+def wants_visual_click(text: str) -> bool:
+    phrase = normalize(text)
+    return any(word in phrase for word in VISUAL_CLICK_WORDS) and not any(word in phrase for word in VISUAL_CLICK_NEGATIVE)
+
 DATASET = Path(__file__).parent / "training" / "basic_ko.json"
 
 
