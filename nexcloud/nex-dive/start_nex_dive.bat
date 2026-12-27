@@ -19,12 +19,21 @@ for %%F in (agent.py desktop.py brain.py learning.py practice.py screen_control.
   )
 )
 
-REM Prefer the Windows Python launcher and explicitly select Python 3.
+REM Prefer Python 3.12/3.11 so the optional local voice engine can be installed.
 set "PYTHON_CMD="
 where py >nul 2>nul
 if not errorlevel 1 (
-  py -3 -c "import sys; raise SystemExit(0 if sys.version_info >= (3,11) else 1)" >nul 2>nul
-  if not errorlevel 1 set "PYTHON_CMD=py -3"
+  for %%V in (3.12 3.11) do (
+    if not defined PYTHON_CMD (
+      py -%%V -c "import sys; raise SystemExit(0 if sys.version_info >= (3,11) else 1)" >nul 2>nul
+      if not errorlevel 1 set "PYTHON_CMD=py -%%V"
+    )
+  )
+  REM Newer Python versions can run the core UI even if live voice is unavailable.
+  if not defined PYTHON_CMD (
+    py -3 -c "import sys; raise SystemExit(0 if sys.version_info >= (3,11) else 1)" >nul 2>nul
+    if not errorlevel 1 set "PYTHON_CMD=py -3"
+  )
 )
 
 REM Fall back to the python command if the launcher is unavailable.
