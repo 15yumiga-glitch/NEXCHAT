@@ -336,6 +336,9 @@ class DiveWindow:
             self.screen_status.configure(text=f"실시간 인식 중: {text[-55:]}")
             return
         self.voice_last_dispatched = normalize_live_text(text)
+        if any(word in phrase for word in ("멈춰", "중지", "취소", "그만")):
+            self.stop()
+            return
         if self.busy:
             if len(self.voice_pending_phrases) < 5:
                 self.voice_pending_phrases.append(phrase)
