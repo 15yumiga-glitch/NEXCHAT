@@ -33,6 +33,10 @@ class LearningTests(unittest.TestCase):
         result = interpret("계산기 열지 마", self.store)
         self.assertEqual(result["kind"], "no_action")
         self.assertEqual(result["steps"], [])
+    def test_executing_not_is_respected(self):
+        result = interpret("계산기 실행하지 마", self.store)
+        self.assertEqual(result["kind"], "no_action")
+        self.assertEqual(result["steps"], [])
     def test_matching_ignores_korean_spacing_variations(self):
         self.store.teach("작업공간 준비해", [{"app": "notepad"}])
         result = interpret("작업 공간 준비해 줘", self.store)
