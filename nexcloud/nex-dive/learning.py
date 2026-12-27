@@ -62,10 +62,10 @@ class LearningStore:
             data["tasks"].append(task); self._write(data); return task
 
     def match(self, utterance: str) -> dict[str, Any] | None:
-        phrase = re.sub(r"\\s+", "", normalize(utterance))
+        phrase = re.sub(r"\s+", "", normalize(utterance))
         matches = []
         for task in self.list_tasks():
-            trigger = re.sub(r"\\s+", "", normalize(task.get("trigger", "")))
+            trigger = re.sub(r"\s+", "", normalize(task.get("trigger", "")))
             if trigger and trigger in phrase:
                 matches.append((len(trigger), task))
         if not matches:
