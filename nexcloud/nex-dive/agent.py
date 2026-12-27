@@ -8,6 +8,22 @@ from brain import think
 HOST, PORT, SERVICE, MAX_BODY = "127.0.0.1", 8765, "NEX DIVE AGENT", 8192
 store = LearningStore()
 
+
+def is_allowed_local_request(client_ip, host, origin=None, referer=None):
+    try:
+        if not ipaddress.ip_address(client_ip).is_loopback:
+            return False
+    except ValueError:
+        return False
+    if str(host or "").lower() not in {f"{HOST}:{PORT}", f"localhost:{PORT}"}:
+        return False
+    if origin and origin not in {f"http://{HOST}:{PORT}", f"http://localhost:{PORT}"}:
+        return False
+    if referer and not (referer.startswith(f"http://{HOST}:{PORT}/") or referer.startswith(f"http://localhost:{PORT}/")):
+        return False
+    return True
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "NEX-DIVE/0.6"
     def send_json(self, status, payload):
@@ -24,20 +40,10 @@ class Handler(BaseHTTPRequestHandler):
         except (json.JSONDecodeError, UnicodeDecodeError): return None, "INVALID_JSON"
         return (payload, None) if isinstance(payload, dict) else (None, "JSON_OBJECT_REQUIRED")
     def is_local_request(self):
-        try:
-            if not ipaddress.ip_address(self.client_address[0]).is_loopback:
-                return False
-        except ValueError:
-            return False
-        if self.headers.get("Host", "").lower() not in {f"{HOST}:{PORT}", f"localhost:{PORT}"}:
-            return False
-        origin = self.headers.get("Origin")
-        if origin and origin not in {f"http://{HOST}:{PORT}", f"http://localhost:{PORT}"}:
-            return False
-        referer = self.headers.get("Referer")
-        if referer and not (referer.startswith(f"http://{HOST}:{PORT}/") or referer.startswith(f"http://localhost:{PORT}/")):
-            return False
-        return True
+        return is_allowed_local_request(
+            self.client_address[0], self.headers.get("Host"),
+            self.headers.get("Origin"), self.headers.get("Referer"),
+        )
     def do_GET(self):
         if not self.is_local_request(): return self.send_json(403, {"error":"LOCAL_ONLY"})
         if self.path == "/health":
