@@ -10,7 +10,7 @@ launches plus explicitly confirmed desktop input actions.
 - learning.py: persistent routine memory, thread-safe writes, and deterministic intent matching.
 - training/basic_ko.json: inspectable starter examples for Korean intents.
 - desktop.py: always-on-top companion with text interaction and optional live microphone control, a manually refreshed local screen preview, local-AI target finding with marked preview and confirmation-gated clicks, allowlisted keyboard keys sent only to a user-selected window, and an optional local streaming microphone controller with background task handling, and a stop control.
-- screen_control.py: primary-screen capture, guarded mouse clicks, selected-window keyboard input, and Windows voice-typing launch; screenshots stay in memory and are not saved.
+- screen_control.py: primary-screen capture, guarded mouse clicks, selected-window keyboard input, and primary-screen capture; screenshots stay in memory and are not saved.
 - requirements.txt: Pillow for screen preview rendering.
 - security.py: loopback client, Host, Origin, and Referer checks for the local HTTP agent.
 - vision.py: optional screenshot description through a local Ollama vision model;
@@ -28,7 +28,7 @@ primary display locally with Windows DPI awareness (captures expire after 120 se
 
 ## Run on Windows 11
 Install the screen-preview dependency with: py -m pip install -r requirements.txt
-Install optional live Korean voice recognition with: py -m pip install -r requirements-voice.txt (this downloads the local speech-recognition runtime and model files on first start).
+Install optional live Korean voice recognition with: py -m pip install -r requirements-voice.txt. Python 3.11 or 3.12 is recommended for the voice runtime; the first start downloads local Whisper model files.
 Optional local visual analysis: install Ollama, run `ollama pull qwen2.5vl:3b`, and keep Ollama running. Then capture the screen and click “로컬 AI 분석”.
 In PowerShell, start the agent with: py agent.py
 Or double-click start_nex_dive.bat to start both components; it reuses an already-running local agent or starts one, then waits for its health check before opening the desktop window. Live voice recognition is optional and starts only after pressing “음성 입력”; if the optional package is missing, the UI reports the install command.
