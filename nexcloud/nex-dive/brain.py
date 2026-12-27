@@ -31,7 +31,7 @@ def load_examples() -> list[dict]:
         return []
 
 
-def think(text: str, store) -> dict:
+def think(text: str, store, practice_store=None) -> dict:
     if not isinstance(text, str) or not text.strip() or len(text) > 500:
         return {"ok": False, "intent": "needs_input", "reply": "무엇을 할지 다시 말해 줘.", "plan": []}
     phrase = normalize(text)
@@ -49,6 +49,16 @@ def think(text: str, store) -> dict:
             return {"ok": True, "intent": "open_app", "reply": "기본 한국어 학습 예시와 일치했어.", "plan": [{"action": "open-app", "app": app, "risk": "low", "approval": "not_required"}], "execution": "not_started"}
 
     result = interpret(text, store)
+    if not result.get("ok") and practice_store is not None:
+        # Use only an exact, previously verified local phrase; never fuzzy-match.
+        remembered = practice_store.match_exact(text)
+        if remembered:
+            result = {
+                "ok": True,
+                "kind": "verified_training_example",
+                "trigger": remembered.get("text"),
+                "steps": remembered.get("steps", []),
+            }
     if result.get("ok"):
         if result.get("kind") == "no_action":
             return {"ok": True, "intent": "no_action", "reply": "실행하지 말라는 뜻으로 이해했어. 아무 앱도 열지 않을게.", "plan": []}
@@ -64,7 +74,11 @@ def think(text: str, store) -> dict:
             "ok": True,
             "intent": "reuse_learned_task" if result["kind"] == "learned_task" else ("press_key" if has_key else "open_app"),
             "trigger": result.get("trigger"),
-            "reply": "저장된 작업 순서를 찾았어." if result["kind"] == "learned_task" else ("키 입력 요청으로 이해했어. 실행 전에 확인할게." if has_key else "앱 실행 요청으로 이해했어."),
+            "reply": (
+                "저장된 작업 순서를 찾았어." if result["kind"] == "learned_task"
+                else "자가 연습에서 검증된 표현을 찾았어." if result["kind"] == "verified_training_example"
+                else ("키 입력 요청으로 이해했어. 실행 전에 확인할게." if has_key else "앱 실행 요청으로 이해했어.")
+            ),
             "plan": plan,
             "execution": "not_started",
         }
