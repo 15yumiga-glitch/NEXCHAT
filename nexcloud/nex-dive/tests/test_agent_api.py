@@ -132,6 +132,20 @@ class AgentApiTests(unittest.TestCase):
         self.assertEqual(status["examples"], 1)
         self.assertEqual(self.practice_store.list_examples()[0]["steps"][-1]["key"], "CTRL+SHIFT+S")
 
+    def test_reteaching_an_existing_routine_is_recorded_as_user_correction(self):
+        self.request_json(
+            "/v1/learn",
+            {"trigger": "내 작업 수정", "steps": [{"app": "notepad"}]},
+        )
+        corrected = self.request_json(
+            "/v1/learn",
+            {"trigger": "내 작업 수정", "steps": [{"app": "calculator"}]},
+        )
+        self.assertEqual(corrected["trainingSource"], "user_corrected")
+        example = self.practice_store.match_exact("내 작업 수정")
+        self.assertEqual(example["source"], "user_corrected")
+        self.assertEqual(example["steps"][0]["app"], "calculator")
+
     def test_forgetting_a_routine_also_removes_its_training_example(self):
         self.request_json(
             "/v1/learn",
