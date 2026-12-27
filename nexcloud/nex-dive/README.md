@@ -7,13 +7,13 @@ allowlist of desktop app launches.
 ## Current MVP
 - agent.py: loopback-only local HTTP agent at 127.0.0.1:8765.
 - brain.py: NEX BRAIN Korean intent classification and safe action planning.
-- learning.py: persistent routine memory and deterministic intent matching.
+- learning.py: persistent routine memory, thread-safe writes, and deterministic intent matching.
 - training/basic_ko.json: inspectable starter examples for Korean intents.
 - desktop.py: small always-on-top companion window with text interaction.
 - tests/: unit tests for intent planning, learning, reuse, and action allowlisting.
 - The desktop window includes buttons to teach a routine and inspect saved routines.
 
-The first NEX BRAIN baseline classifies a small set of Korean requests, reuses
+The first NEX BRAIN baseline classifies a small set of Korean requests, avoids launching apps when a clear negative command is detected, handles simple “A 말고 B” alternatives, and reuses
 user-taught routines, and returns a structured plan through POST /v1/think.
 The starter examples are transparent rule-based examples, not neural-network
 fine-tuning. Learning stores user-defined routines as structured steps. Speech
