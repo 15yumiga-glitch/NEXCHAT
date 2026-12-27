@@ -47,6 +47,18 @@ class BrainTests(unittest.TestCase):
         self.assertEqual(result["intent"], "press_key")
         self.assertEqual(result["plan"][0]["key"], "ENTER")
         self.assertEqual(result["plan"][0]["approval"], "required")
+
+    def test_understands_user_named_letter_key_with_approval(self):
+        result = think("A 눌러 줘", self.store)
+        self.assertEqual(result["intent"], "press_key")
+        self.assertEqual(result["plan"][0]["key"], "A")
+        self.assertEqual(result["plan"][0]["approval"], "required")
+
+    def test_understands_spoken_modifier_chord_with_approval(self):
+        result = think("컨트롤 쉬프트 에스 눌러", self.store)
+        self.assertEqual(result["intent"], "press_key")
+        self.assertEqual(result["plan"][0]["key"], "CTRL+SHIFT+S")
+        self.assertEqual(result["plan"][0]["approval"], "required")
     def test_positive_visual_click_request_is_detected(self):
         from brain import wants_visual_click
         self.assertTrue(wants_visual_click("설정 버튼 눌러"))
