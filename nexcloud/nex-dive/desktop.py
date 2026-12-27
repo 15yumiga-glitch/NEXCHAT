@@ -37,6 +37,11 @@ class DiveWindow:
         aliases = {"메모장":"notepad", "계산기":"calculator", "그림판":"paint", "파일 탐색기":"explorer", "탐색기":"explorer"}
         apps = [aliases.get(item.strip().lower(), item.strip().lower()) for item in raw.split(",") if item.strip()]
         try:
+            existing = self.request("/v1/tasks").get("tasks", [])
+            same = next((task for task in existing if task.get("trigger", "").strip().casefold() == trigger.strip().casefold()), None)
+            if same and not messagebox.askyesno("NEX DIVE 학습", f"'{trigger}' 작업이 이미 있어. 새 순서로 덮어쓸까?", parent=self.root):
+                self.write("NEX LEARNING", "기존 작업을 유지했어.")
+                return
             self.request("/v1/learn", {"trigger": trigger, "steps": [{"app": app} for app in apps]})
             self.write("NEX LEARNING", f"'{trigger}' 작업을 저장했어. 다음부터 이 말로 불러올 수 있어.")
         except (URLError, HTTPError, TimeoutError, ValueError) as exc:
