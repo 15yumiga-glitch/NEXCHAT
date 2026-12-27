@@ -2,8 +2,9 @@
 
 Practice cases are evaluated against the intent parser only. They never send
 keyboard/mouse input, launch applications, capture the screen, or access a mic.
-Only phrases and action plans explicitly saved by the user enter the local
-training dataset; raw audio and screenshots are never recorded.
+User-taught phrases and curated seed-labelled variations enter the local training
+dataset only after their app/key plans pass the in-memory simulator. Raw audio
+and screenshots are never recorded. Exact verified phrases can be reused later.
 """
 from __future__ import annotations
 
@@ -111,6 +112,7 @@ class PracticeStore:
                 pass
 
     def record_user_example(self, text: str, steps: Any, source: str = "user_taught") -> dict[str, Any]:
+        """Store a user-approved routine or a seed-labelled phrase verified in practice."""
         if not isinstance(text, str) or not text.strip() or len(text) > 160:
             raise ValueError("TRAINING_TEXT_INVALID")
         if source not in {"user_taught", "user_corrected", "self_practice_verified"}:
