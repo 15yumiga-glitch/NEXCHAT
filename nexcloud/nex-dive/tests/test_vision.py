@@ -17,7 +17,7 @@ class FakeResponse:
     def __exit__(self, *_args):
         return False
     def read(self):
-        return b'{"message":{"content":"브라우저 창이 보여."}}'
+        return '{"message":{"content":"브라우저 창이 보여."}}'.encode("utf-8")
 
 
 class VisionTests(unittest.TestCase):
