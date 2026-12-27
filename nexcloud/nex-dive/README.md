@@ -1,6 +1,6 @@
 # NEX DIVE — local-first learning desktop agent
 
-NEX DIVE is an experimental Windows desktop companion. This v0.6 foundation release
+NEX DIVE is an experimental Windows desktop companion. This v0.7 foundation release
 runs locally, stores user-taught routines on the PC, and executes only a short
 allowlist of desktop app launches.
 
@@ -22,7 +22,7 @@ The starter examples are transparent rule-based examples, not neural-network
 fine-tuning. Learning stores user-defined routines as structured steps, tolerates Korean spacing differences, and prefers the most specific matching trigger. Speech recognition, continuous voice conversation, screen demonstration learning,
 continuous in-app voice recognition, large-model reasoning, and autonomous visual planning are not implemented yet. The “음성 입력” button opens Windows 11 voice typing (Win+H) after focusing the command field; Windows handles the microphone, and the user presses Enter to submit the recognized text. The
 first screen-control step is manual: the user clicks “화면 새로 보기” to capture the
-primary display locally with Windows DPI awareness, then explicitly enables control; every preview click and each supported key (Tab, Enter, Esc, arrow keys) requires a separate confirmation. Keyboard input is sent only to a window the user explicitly selected. The microphone is never opened by NEX DIVE itself. Captures are not stored or sent to the agent server. The stop control prevents remaining steps in a multi-app routine from starting; it cannot close apps that have already launched.
+primary display locally with Windows DPI awareness, then explicitly enables control; every preview click and each supported key (Tab, Enter, Esc, arrow keys) requires a separate confirmation. Keyboard input is sent only to a visible window the user explicitly selected from the window list. The microphone is never opened by NEX DIVE itself. Captures are not stored or sent to the agent server. The stop control prevents remaining steps in a multi-app routine from starting; it cannot close apps that have already launched.
 
 ## Run on Windows 11
 Install the screen-preview dependency with: py -m pip install -r requirements.txt
