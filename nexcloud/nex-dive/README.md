@@ -14,7 +14,7 @@ launches plus explicitly confirmed desktop input actions.
 - requirements.txt: Pillow for screen preview rendering.
 - security.py: loopback client, Host, Origin, and Referer checks for the local HTTP agent.
 - vision.py: optional screenshot description through a local Ollama vision model; the image is sent only to 127.0.0.1:11434.
-- tests/: 53 unit tests covering intent planning, learning, screen controls, local request security, and local vision target validation.
+- tests/: 52 unit tests covering intent planning, learning, screen controls, local request security, and local vision target validation.
 - The desktop window includes buttons to teach a routine and inspect saved routines. Saying “기억해” or correcting NEX BRAIN opens the teaching dialog automatically; correction pre-fills the last matched routine so its steps can be replaced.
 
 NEX BRAIN classifies a starter set of Korean requests, avoids launching apps for clear negative or prohibited commands, handles “A 말고 B” alternatives and ordered multi-app commands, and reuses
