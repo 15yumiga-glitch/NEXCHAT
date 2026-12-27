@@ -19,6 +19,40 @@ def normalize_key(text: str) -> str:
     return re.sub(r"\s+", "", normalize(text))
 
 
+APP_LABELS = {
+    "메모장": "notepad", "notepad": "notepad",
+    "계산기": "calculator", "calculator": "calculator",
+    "그림판": "paint", "paint": "paint",
+    "파일 탐색기": "explorer", "탐색기": "explorer", "explorer": "explorer",
+}
+KEY_LABELS = {
+    "enter": "ENTER", "엔터": "ENTER", "엔터키": "ENTER",
+    "tab": "TAB", "탭": "TAB", "esc": "ESC", "이스케이프": "ESC",
+    "위쪽": "UP", "위 화살표": "UP", "up": "UP",
+    "아래쪽": "DOWN", "아래 화살표": "DOWN", "down": "DOWN",
+    "왼쪽": "LEFT", "왼쪽 화살표": "LEFT", "left": "LEFT",
+    "오른쪽": "RIGHT", "오른쪽 화살표": "RIGHT", "right": "RIGHT",
+}
+
+
+def parse_routine_steps(raw: str) -> list[dict[str, str]]:
+    """Parse a user-authored sequence; reject unknown actions instead of guessing."""
+    if not isinstance(raw, str) or not raw.strip():
+        raise ValueError("STEP_SEQUENCE_REQUIRED")
+    items = [part.strip().lower() for part in raw.split(",") if part.strip()]
+    if not 1 <= len(items) <= MAX_STEPS:
+        raise ValueError("STEP_COUNT")
+    steps = []
+    for item in items:
+        if item in APP_LABELS:
+            steps.append({"app": APP_LABELS[item]})
+        elif item in KEY_LABELS:
+            steps.append({"key": KEY_LABELS[item]})
+        else:
+            raise ValueError(f"UNKNOWN_STEP:{item}")
+    return steps
+
+
 class LearningStore:
     """JSON-backed routine store; a lock prevents concurrent request corruption."""
     def __init__(self, path: str | None = None):
