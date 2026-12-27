@@ -1,6 +1,6 @@
 import unittest
 
-from voice import is_action_ready, next_action_segment
+from voice import is_action_ready, next_action_segment, next_learned_trigger
 
 
 class RealtimeVoiceTests(unittest.TestCase):
@@ -30,6 +30,23 @@ class RealtimeVoiceTests(unittest.TestCase):
 
     def test_ignores_transcript_revision_that_changes_previous_words(self):
         self.assertIsNone(next_action_segment("메모장 열어", "메모장을 켜 줘"))
+
+    def test_dispatches_custom_learned_trigger_without_imperative_ending(self):
+        self.assertEqual(
+            next_learned_trigger("", "내 작업 시작", ["내 작업 시작"]),
+            "내 작업 시작",
+        )
+
+    def test_extracts_learned_trigger_after_previous_command(self):
+        self.assertEqual(
+            next_learned_trigger("메모장 열어", "메모장 열어 그리고 작업 공간 준비", ["작업 공간 준비"]),
+            "작업 공간 준비",
+        )
+
+    def test_does_not_dispatch_learned_trigger_with_negative_ending(self):
+        self.assertIsNone(
+            next_learned_trigger("", "내 작업 시작하지 마", ["내 작업 시작"]),
+        )
 
     def test_rejects_empty_or_oversized_transcript(self):
         self.assertFalse(is_action_ready(""))
