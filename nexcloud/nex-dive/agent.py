@@ -1,27 +1,13 @@
 """NEX DIVE local Windows agent with bounded learned routines."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import json, platform, subprocess, ipaddress
+import json, platform, subprocess
 from datetime import datetime, timezone
 from learning import ALLOWED_APPS, LearningStore, interpret
 from brain import think
+from security import is_allowed_local_request
 
 HOST, PORT, SERVICE, MAX_BODY = "127.0.0.1", 8765, "NEX DIVE AGENT", 8192
 store = LearningStore()
-
-
-def is_allowed_local_request(client_ip, host, origin=None, referer=None):
-    try:
-        if not ipaddress.ip_address(client_ip).is_loopback:
-            return False
-    except ValueError:
-        return False
-    if str(host or "").lower() not in {f"{HOST}:{PORT}", f"localhost:{PORT}"}:
-        return False
-    if origin and origin not in {f"http://{HOST}:{PORT}", f"http://localhost:{PORT}"}:
-        return False
-    if referer and not (referer.startswith(f"http://{HOST}:{PORT}/") or referer.startswith(f"http://localhost:{PORT}/")):
-        return False
-    return True
 
 
 class Handler(BaseHTTPRequestHandler):
