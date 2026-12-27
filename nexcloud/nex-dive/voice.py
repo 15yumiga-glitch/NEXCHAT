@@ -122,6 +122,7 @@ class RealtimeVoiceListener:
         try:
             self.on_state("마이크 준비 중 · 음성 인식은 PC 내부에서 처리")
             self._recorder = AudioToTextRecorder(
+                use_microphone=True,
                 language="ko",
                 model="small",
                 realtime_model_type="tiny",
