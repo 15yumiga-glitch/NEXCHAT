@@ -49,16 +49,26 @@ def think(text: str, store, practice_store=None) -> dict:
             return {"ok": True, "intent": "open_app", "reply": "기본 한국어 학습 예시와 일치했어.", "plan": [{"action": "open-app", "app": app, "risk": "low", "approval": "not_required"}], "execution": "not_started"}
 
     result = interpret(text, store)
-    if not result.get("ok") and practice_store is not None:
-        # Use only an exact, previously verified local phrase; never fuzzy-match.
-        remembered = practice_store.match_exact(text)
-        if remembered:
-            result = {
-                "ok": True,
-                "kind": "verified_training_example",
-                "trigger": remembered.get("text"),
-                "steps": remembered.get("steps", []),
-            }
+    remembered = practice_store.match_exact(text) if practice_store is not None else None
+    # A user-taught routine takes priority. Otherwise, an exact self-practice
+    # example can correct a phrase the general rule parser does not understand.
+    if remembered and (
+        remembered.get("source") == "self_practice_verified"
+        and result.get("kind") != "learned_task"
+    ):
+        result = {
+            "ok": True,
+            "kind": "verified_training_example",
+            "trigger": remembered.get("text"),
+            "steps": remembered.get("steps", []),
+        }
+    elif not result.get("ok") and remembered:
+        result = {
+            "ok": True,
+            "kind": "verified_training_example",
+            "trigger": remembered.get("text"),
+            "steps": remembered.get("steps", []),
+        }
     if result.get("ok"):
         if result.get("kind") == "no_action":
             return {"ok": True, "intent": "no_action", "reply": "실행하지 말라는 뜻으로 이해했어. 아무 앱도 열지 않을게.", "plan": []}
