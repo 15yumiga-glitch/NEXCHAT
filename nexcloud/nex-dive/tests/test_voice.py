@@ -103,6 +103,7 @@ class RealtimeVoiceTests(unittest.TestCase):
         self.assertEqual(ended, [True])
         self.assertTrue(instances[0].closed)
         self.assertEqual(instances[0].kwargs["language"], "ko")
+        self.assertTrue(instances[0].kwargs["use_microphone"])
         self.assertEqual(instances[0].kwargs["realtime_processing_pause"], 0.1)
         self.assertEqual(states[-1], "마이크 꺼짐")
 
