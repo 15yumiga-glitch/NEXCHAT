@@ -12,7 +12,8 @@ allowlist of desktop app launches.
 - desktop.py: always-on-top companion with text interaction, a manually refreshed local screen preview, confirmation-gated preview clicks, allowlisted keyboard keys, and a button that opens Windows voice typing, plus background task handling, and a stop control.
 - screen_control.py: primary-screen capture and guarded mouse click helpers; screenshots stay in memory and are not uploaded or saved.
 - requirements.txt: Pillow for screen preview rendering.
-- tests/: 29 unit tests covering intent planning, learning, routine reuse, screen coordinate mapping, and input permission allowlists.
+- security.py: loopback client, Host, Origin, and Referer checks for the local HTTP agent.
+- tests/: 36 unit tests covering intent planning, learning, screen controls, and local request security.
 - The desktop window includes buttons to teach a routine and inspect saved routines. Saying “기억해” or correcting NEX BRAIN opens the teaching dialog automatically; correction pre-fills the last matched routine so its steps can be replaced.
 
 NEX BRAIN classifies a starter set of Korean requests, avoids launching apps for clear negative or prohibited commands, handles “A 말고 B” alternatives and ordered multi-app commands, and reuses
@@ -44,7 +45,7 @@ desktop app still uses the bounded action endpoint for supported app launches.
 GitHub Actions runs the unit tests automatically when this branch changes.
 
 ## Safety boundaries
-- The agent binds only to loopback; never expose it directly to the internet.
+- The agent binds only to loopback, checks local Host/Origin/Referer values, and must never be exposed directly to the internet.
 - Only calculator, Notepad, Paint, and Explorer can be launched.
 - No shell strings, arbitrary scripts, file deletion, password entry, purchases,
   or unattended external messaging are supported.
