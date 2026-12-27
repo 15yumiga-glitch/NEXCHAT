@@ -3,14 +3,14 @@ import json, threading, tkinter as tk
 from tkinter import messagebox, simpledialog
 from PIL import ImageTk
 from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen, press_key, start_windows_voice_typing, set_process_dpi_awareness, list_visible_windows
-from vision import analyze_screen
+from vision import analyze_screen, locate_click_target
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
 API = "http://127.0.0.1:8765"
 
 class DiveWindow:
     def __init__(self, root):
-        self.root = root; self.busy = False; self.last_trigger = ""; self.cancel_requested = threading.Event(); self.screen_image = None; self.preview_photo = None; self.screen_control_enabled = False; self.target_window_hwnd = None; self.target_window_title = ""; self.root.title("NEX DIVE"); root.geometry("720x760"); root.minsize(560, 520)
+        self.root = root; self.busy = False; self.last_trigger = ""; self.cancel_requested = threading.Event(); self.screen_image = None; self.preview_photo = None; self.screen_control_enabled = False; self.target_window_hwnd = None; self.target_window_title = ""; self.screen_capture_id = 0; self.root.title("NEX DIVE"); root.geometry("720x760"); root.minsize(560, 520)
         root.attributes("-topmost", True); root.configure(bg="#17191f")
         head = tk.Frame(root, bg="#20232b", padx=12, pady=10); head.pack(fill="x")
         tk.Label(head, text="NEX DIVE", fg="white", bg="#20232b", font=("Segoe UI",12,"bold")).pack(side="left")
@@ -25,6 +25,7 @@ class DiveWindow:
         self.control_button = tk.Button(screen_tools, text="화면 조작: 꺼짐", command=self.toggle_screen_control, bg="#7f343b", fg="white", relief="flat", padx=8, pady=5)
         self.control_button.pack(side="left", padx=6)
         key_tools = tk.Frame(screen, bg="#20232b"); key_tools.pack(fill="x", pady=(6, 0))
+        tk.Button(key_tools, text="AI 클릭 위치 찾기", command=self.find_click_target, bg="#315b80", fg="white", relief="flat", padx=8, pady=4).pack(side="left", padx=(0, 6))
         for key_name, key_label in [("TAB", "Tab"), ("ENTER", "Enter"), ("ESC", "Esc"), ("UP", "↑"), ("DOWN", "↓"), ("LEFT", "←"), ("RIGHT", "→")]:
             tk.Button(key_tools, text=key_label, command=lambda key=key_name: self.on_key_press(key), bg="#343a46", fg="white", relief="flat", padx=7, pady=4).pack(side="left", padx=(0, 4))
         self.target_window_button = tk.Button(screen_tools, text="대상 창: 선택 안 됨", command=self.select_target_window, bg="#343a46", fg="white", relief="flat", padx=8, pady=5); self.target_window_button.pack(side="left", padx=4)
@@ -45,6 +46,7 @@ class DiveWindow:
         tk.Button(tools, text="보내기", command=self.send, bg="#5865f2", fg="white", relief="flat", padx=10, pady=6).pack(side="right")
         self.write("안내", "화면은 버튼을 눌렀을 때만 로컬에서 캡처해. 조작 허용을 켜면 미리보기에서 클릭할 수 있고, 클릭마다 확인을 받아. 음성 대화는 아직 연결 전이야.")
     def refresh_screen(self):
+        self.screen_capture_id += 1
         self.screen_image = None
         self.preview.configure(image="", text="화면을 불러오는 중…")
         self.preview_photo = None
@@ -77,6 +79,79 @@ class DiveWindow:
         except (RuntimeError, ValueError) as exc:
             self.root.after(0, self.write, "NEX VISION", str(exc))
             self.root.after(0, self.screen_status.configure, {"text": "로컬 AI 분석 실패"})
+
+    def find_click_target(self):
+        if self.screen_image is None:
+            messagebox.showinfo("NEX DIVE", "먼저 ‘화면 새로 보기’를 눌러 화면을 캡처해 줘.", parent=self.root)
+            return
+        if not self.screen_control_enabled:
+            messagebox.showinfo("NEX DIVE", "AI가 찾은 위치를 클릭하려면 먼저 ‘화면 조작’ 허용을 켜 줘.", parent=self.root)
+            return
+        instruction = simpledialog.askstring(
+            "NEX DIVE AI 클릭",
+            "화면에서 어떤 요소를 찾아 클릭할까?\\n예: 설정 버튼",
+            parent=self.root,
+        )
+        if not instruction:
+            return
+        image_copy = self.screen_image.copy()
+        capture_id = self.screen_capture_id
+        self.screen_status.configure(text="로컬 AI가 클릭 위치를 찾는 중…")
+        threading.Thread(
+            target=self.process_click_target,
+            args=(image_copy, instruction, capture_id),
+            daemon=True,
+        ).start()
+
+    def process_click_target(self, image_copy, instruction, capture_id):
+        try:
+            target = locate_click_target(image_copy, instruction)
+            self.root.after(0, self.confirm_ai_click, target, capture_id)
+        except (RuntimeError, ValueError, OSError) as exc:
+            self.root.after(0, self.write, "NEX VISION", str(exc))
+            self.root.after(0, self.screen_status.configure, {"text": "AI 클릭 위치 탐색 실패"})
+
+    def confirm_ai_click(self, target, capture_id):
+        if capture_id != self.screen_capture_id or self.screen_image is None:
+            self.screen_status.configure(text="화면이 바뀌어서 이전 분석 결과를 폐기했어. 다시 캡처해 줘.")
+            return
+        if not target.get("found"):
+            self.write("NEX VISION", target.get("reason", "요청한 대상을 찾지 못했어."))
+            self.screen_status.configure(text="AI가 클릭 대상을 찾지 못했어.")
+            return
+        if not self.screen_control_enabled:
+            self.screen_status.configure(text="화면 조작이 꺼져 있어 클릭하지 않았어.")
+            return
+        x, y = target["x"], target["y"]
+        from PIL import ImageDraw
+        marked = self.screen_image.copy()
+        draw = ImageDraw.Draw(marked)
+        radius = max(12, min(marked.size) // 45)
+        draw.ellipse((x-radius, y-radius, x+radius, y+radius), outline="#ff3b30", width=5)
+        marked.thumbnail((680, 420))
+        self.preview_photo = ImageTk.PhotoImage(marked)
+        self.preview.configure(image=self.preview_photo, text="")
+        reason = target.get("reason", "요청한 요소로 추정한 위치")
+        if not messagebox.askyesno(
+            "NEX DIVE AI 클릭 확인",
+            f"AI가 찾은 위치 ({x}, {y})를 표시했어.\\n{reason}\\n이 위치를 실제로 한 번 클릭할까?",
+            parent=self.root,
+        ):
+            self.screen_status.configure(text="AI 클릭을 취소했어.")
+            return
+        try:
+            self.root.attributes("-topmost", False)
+            try:
+                click_primary_screen(x, y, enabled=self.screen_control_enabled)
+            finally:
+                self.root.attributes("-topmost", True)
+            self.screen_status.configure(text=f"AI 위치 클릭 완료 · ({x}, {y})")
+            self.screen_image = None
+            self.preview.configure(image="", text="화면이 바뀌었을 수 있어. 다시 새로고침 해 줘.")
+            self.preview_photo = None
+            self.screen_capture_id += 1
+        except (OSError, PermissionError, ValueError) as exc:
+            messagebox.showerror("NEX DIVE AI 클릭", str(exc), parent=self.root)
 
     def toggle_screen_control(self):
         self.screen_control_enabled = not self.screen_control_enabled
