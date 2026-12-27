@@ -49,6 +49,19 @@ class AgentApiTests(unittest.TestCase):
         with urlopen(request, timeout=3) as response:
             return json.loads(response.read().decode("utf-8"))
 
+    def test_search_web_endpoint_opens_encoded_google_query(self):
+        with patch.object(self.agent.webbrowser, "open_new_tab", return_value=True) as opened:
+            result = self.request_json("/v1/actions/search-web", {"query": "파이썬 초보 강좌"})
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["action"], "search-web")
+        self.assertEqual(result["query"], "파이썬 초보 강좌")
+        self.assertIn("q=%ED%8C%8C%EC%9D%B4%EC%8D%AC", opened.call_args.args[0])
+
+    def test_search_web_endpoint_rejects_empty_query(self):
+        with self.assertRaises(HTTPError) as caught:
+            self.request_json("/v1/actions/search-web", {"query": ""})
+        self.assertEqual(caught.exception.code, 400)
+
     def test_local_chat_endpoint_returns_model_reply(self):
         with patch.object(self.agent, "chat_reply", return_value="안녕! 무엇을 도와줄까?"):
             result = self.request_json("/v1/chat", {"messages": [{"role": "user", "content": "안녕"}]})
@@ -102,7 +115,7 @@ class AgentApiTests(unittest.TestCase):
         with urlopen(request, timeout=3) as response:
             payload = json.loads(response.read().decode("utf-8"))
         self.assertTrue(payload["ok"])
-        self.assertEqual(payload["version"], "1.3.0")
+        self.assertEqual(payload["version"], "1.4.0")
 
     def test_learned_routine_is_returned_as_ordered_think_plan(self):
         self.request_json(
