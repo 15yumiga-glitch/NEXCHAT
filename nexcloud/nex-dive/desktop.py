@@ -291,7 +291,10 @@ class DiveWindow:
         self.write("NEX DIVE", "마이크가 켜졌어. 말하는 중 명령이 인식되면 문장이 끝나기 전에도 실행을 시작해. 버튼을 다시 누르면 마이크가 꺼져.")
 
     def on_voice_state(self, state):
-        self.root.after(0, self.update_voice_state, state)
+        try:
+            self.root.after(0, self.update_voice_state, state)
+        except tk.TclError:
+            pass
 
     def update_voice_state(self, state):
         self.screen_status.configure(text=state)
@@ -300,10 +303,16 @@ class DiveWindow:
             self.voice_button.configure(text="음성 입력", bg="#276749")
 
     def on_voice_text(self, text):
-        self.root.after(0, self.handle_voice_text, text)
+        try:
+            self.root.after(0, self.handle_voice_text, text)
+        except tk.TclError:
+            pass
 
     def on_voice_utterance_end(self):
-        self.root.after(0, setattr, self, "voice_last_dispatched", "")
+        try:
+            self.root.after(0, setattr, self, "voice_last_dispatched", "")
+        except tk.TclError:
+            pass
 
     def handle_voice_text(self, text):
         if not self.voice_mode_active:
