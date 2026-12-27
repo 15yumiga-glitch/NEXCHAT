@@ -5,6 +5,7 @@ from PIL import ImageTk
 from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen, press_key, set_process_dpi_awareness, list_visible_windows
 from vision import analyze_screen, locate_click_target
 from voice import RealtimeVoiceListener, next_action_segment, next_learned_trigger, normalize_live_text
+from learning import parse_routine_steps, normalize_key
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
 API = "http://127.0.0.1:8765"
@@ -377,34 +378,142 @@ class DiveWindow:
         self.teach()
 
     def teach(self, initial_trigger=None, initial_steps=None):
-        trigger = simpledialog.askstring("NEX DIVE 학습", "어떤 말로 이 작업을 실행할까?\n예: 작업공간 준비해", initialvalue=initial_trigger or self.last_trigger, parent=self.root)
-        if not trigger: return
-        raw = simpledialog.askstring("실행 순서", "앱과 키를 순서대로 입력해 줘.\n예: 메모장, Enter, Tab\n허용 앱: 메모장, 계산기, 그림판, 파일 탐색기\n허용 키: Enter, Tab, Esc, 방향키", initialvalue=initial_steps or "", parent=self.root)
-        if not raw: return
-        aliases = {"메모장":"notepad", "계산기":"calculator", "그림판":"paint", "파일 탐색기":"explorer", "탐색기":"explorer"}
-        key_aliases = {"enter":"ENTER", "엔터":"ENTER", "엔터키":"ENTER", "탭":"TAB", "tab":"TAB", "esc":"ESC", "이스케이프":"ESC", "위쪽":"UP", "위 화살표":"UP", "아래쪽":"DOWN", "아래 화살표":"DOWN", "왼쪽":"LEFT", "왼쪽 화살표":"LEFT", "오른쪽":"RIGHT", "오른쪽 화살표":"RIGHT"}
+        dialog = tk.Toplevel(self.root)
+        dialog.title("NEX DIVE — 단계별로 가르치기")
+        dialog.geometry("560x500")
+        dialog.transient(self.root)
+        dialog.grab_set()
+        dialog.configure(bg="#20232b")
+
+        tk.Label(dialog, text="어떤 말로 이 작업을 실행할까?",
+                 bg="#20232b", fg="white", anchor="w",
+                 padx=14, pady=8).pack(fill="x")
+        trigger_var = tk.StringVar(value=initial_trigger or self.last_trigger)
+        trigger_entry = tk.Entry(dialog, textvariable=trigger_var,
+                                 bg="#17191f", fg="white",
+                                 insertbackground="white", relief="flat")
+        trigger_entry.pack(fill="x", padx=14, pady=(0, 12))
+        tk.Label(dialog, text="실행 순서를 한 단계씩 추가해 줘. 등록한 순서대로 실행돼.",
+                 bg="#20232b", fg="#cbd5e1", anchor="w",
+                 padx=14).pack(fill="x")
+
         steps = []
-        for item in raw.split(","):
-            token = item.strip().lower()
-            if not token: continue
-            if token in aliases:
-                steps.append({"app": aliases[token]})
-            elif token in key_aliases:
-                steps.append({"key": key_aliases[token]})
-            else:
-                steps.append({"app": token})
-        try:
-            existing = self.request("/v1/tasks").get("tasks", [])
-            same = next((task for task in existing if task.get("trigger", "").strip().casefold() == trigger.strip().casefold()), None)
-            if same and not messagebox.askyesno("NEX DIVE 학습", f"'{trigger}' 작업이 이미 있어. 새 순서로 덮어쓸까?", parent=self.root):
-                self.write("NEX LEARNING", "기존 작업을 유지했어.")
+        labels = {
+            "notepad": "메모장 열기", "calculator": "계산기 열기",
+            "paint": "그림판 열기", "explorer": "파일 탐색기 열기",
+            "ENTER": "Enter 키", "TAB": "Tab 키", "ESC": "Esc 키",
+            "UP": "위쪽 화살표", "DOWN": "아래쪽 화살표",
+            "LEFT": "왼쪽 화살표", "RIGHT": "오른쪽 화살표",
+        }
+        listing = tk.Listbox(dialog, bg="#17191f", fg="#e5e7eb",
+                             selectbackground="#5865f2",
+                             activestyle="dotbox", height=10,
+                             exportselection=False)
+        listing.pack(fill="both", expand=True, padx=14, pady=10)
+
+        def render_steps():
+            listing.delete(0, "end")
+            for index, step in enumerate(steps, 1):
+                value = step.get("app") or step.get("key")
+                listing.insert("end", f"{index}. {labels.get(value, value)}")
+
+        def add_step(kind):
+            choices = (["메모장", "계산기", "그림판", "파일 탐색기"]
+                       if kind == "app" else
+                       ["Enter", "Tab", "Esc", "위쪽", "아래쪽", "왼쪽", "오른쪽"])
+            chosen = simpledialog.askstring(
+                "단계 추가",
+                "추가할 항목을 정확히 입력해 줘:\n" + " · ".join(choices),
+                parent=dialog,
+            )
+            if not chosen:
                 return
-            self.request("/v1/learn", {"trigger": trigger, "steps": steps})
-            self.last_trigger = trigger
-            self.refresh_voice_triggers()
-            self.write("NEX LEARNING", f"'{trigger}' 작업을 저장했어. 다음부터 이 말로 불러올 수 있어.")
-        except (URLError, HTTPError, TimeoutError, ValueError) as exc:
-            messagebox.showerror("NEX DIVE", f"학습 저장 실패: {exc}")
+            try:
+                parsed = parse_routine_steps(chosen)
+                if len(parsed) != 1 or (kind == "app" and "app" not in parsed[0]) or (kind == "key" and "key" not in parsed[0]):
+                    raise ValueError("WRONG_STEP_TYPE")
+                if len(steps) >= 8:
+                    messagebox.showinfo("단계 추가", "한 작업에는 최대 8단계까지 저장할 수 있어.", parent=dialog)
+                    return
+                steps.extend(parsed)
+                render_steps()
+            except ValueError:
+                messagebox.showwarning("단계 추가", "목록에 있는 앱 또는 키만 추가할 수 있어.", parent=dialog)
+
+        def remove_step():
+            selected = listing.curselection()
+            if selected:
+                steps.pop(selected[0])
+                render_steps()
+
+        def move_step(offset):
+            selected = listing.curselection()
+            if not selected:
+                return
+            index = selected[0]
+            target = index + offset
+            if not 0 <= target < len(steps):
+                return
+            steps[index], steps[target] = steps[target], steps[index]
+            render_steps()
+            listing.selection_set(target)
+
+        if initial_steps:
+            try:
+                steps.extend(parse_routine_steps(initial_steps))
+            except ValueError:
+                pass
+        render_steps()
+
+        controls = tk.Frame(dialog, bg="#20232b", padx=14)
+        controls.pack(fill="x")
+        for title, callback in [
+            ("앱 추가", lambda: add_step("app")),
+            ("키 추가", lambda: add_step("key")),
+            ("위로", lambda: move_step(-1)),
+            ("아래로", lambda: move_step(1)),
+            ("선택 삭제", remove_step),
+        ]:
+            tk.Button(controls, text=title, command=callback,
+                      bg="#343a46", fg="white", relief="flat",
+                      padx=8, pady=6).pack(side="left", padx=(0, 5), pady=6)
+
+        footer = tk.Frame(dialog, bg="#20232b", padx=14, pady=12)
+        footer.pack(fill="x")
+
+        def save():
+            trigger = trigger_var.get().strip()
+            if not trigger:
+                messagebox.showwarning("NEX DIVE", "실행할 음성 명령을 입력해 줘.", parent=dialog)
+                return
+            if not 1 <= len(steps) <= 8:
+                messagebox.showwarning("NEX DIVE", "1~8개의 단계를 추가해 줘.", parent=dialog)
+                return
+            try:
+                existing = self.request("/v1/tasks").get("tasks", [])
+                same = next((task for task in existing
+                             if normalize_key(task.get("trigger", "")) == normalize_key(trigger)), None)
+                if same and not messagebox.askyesno(
+                    "NEX DIVE 학습",
+                    f"'{same.get('trigger', trigger)}' 작업이 이미 있어. 새 순서로 덮어쓸까?",
+                    parent=dialog,
+                ):
+                    return
+                self.request("/v1/learn", {"trigger": trigger, "steps": steps})
+                self.last_trigger = trigger
+                self.refresh_voice_triggers()
+                self.write("NEX LEARNING", f"'{trigger}' 작업을 {len(steps)}단계로 저장했어.")
+                dialog.destroy()
+            except (URLError, HTTPError, TimeoutError, ValueError) as exc:
+                messagebox.showerror("NEX DIVE", f"학습 저장 실패: {exc}", parent=dialog)
+
+        tk.Button(footer, text="작업 저장", command=save,
+                  bg="#315b80", fg="white", relief="flat",
+                  padx=16, pady=8).pack(side="right")
+        tk.Button(footer, text="취소", command=dialog.destroy,
+                  bg="#343a46", fg="white", relief="flat",
+                  padx=16, pady=8).pack(side="right", padx=8)
+        trigger_entry.focus_set()
 
     def show_tasks(self):
         try:
