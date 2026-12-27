@@ -11,10 +11,10 @@ allowlist of desktop app launches.
 - training/basic_ko.json: inspectable starter examples for Korean intents.
 - desktop.py: small always-on-top companion window with text interaction, background task handling, and a stop control.
 - tests/: unit tests for intent planning, learning, reuse, and action allowlisting.
-- The desktop window includes buttons to teach a routine and inspect saved routines.
+- The desktop window includes buttons to teach a routine and inspect saved routines. Saying “기억해” or correcting NEX BRAIN opens the teaching dialog automatically.
 
 The first NEX BRAIN baseline classifies a small set of Korean requests, avoids launching apps when a clear negative command is detected, handles simple “A 말고 B” alternatives, and reuses
-user-taught routines, and returns a structured plan through POST /v1/think.
+user-taught routines. It returns a structured plan through POST /v1/think.
 The starter examples are transparent rule-based examples, not neural-network
 fine-tuning. Learning stores user-defined routines as structured steps. Speech
 recognition, continuous voice conversation, screen demonstration capture,
