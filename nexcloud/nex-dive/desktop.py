@@ -83,6 +83,9 @@ class DiveWindow:
         try:
             result = self.request("/v1/think", {"text":phrase})
             self.root.after(0, self.write, "NEX AI", result.get("reply", "요청을 이해하지 못했어."))
+            if result.get("requires_teaching"):
+                self.root.after(0, self.teach)
+                return
             if not result.get("ok"): return
             for step in result.get("plan", []):
                 if self.cancel_requested.is_set():
