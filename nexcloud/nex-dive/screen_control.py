@@ -69,15 +69,53 @@ def click_primary_screen(x: int, y: int, *, enabled: bool) -> None:
 
 
 
-def press_key(key: str, *, enabled: bool) -> None:
-    """Send one allowlisted key only while visible screen control is enabled."""
+def list_visible_windows() -> list[tuple[int, str]]:
+    """List visible titled windows, excluding NEX DIVE itself."""
+    if platform.system() != "Windows":
+        raise OSError("Window selection is currently supported on Windows only.")
+    import ctypes, os
+    user32 = ctypes.windll.user32
+    current_pid = os.getpid()
+    found = []
+    enum_proc = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+
+    def collect(hwnd, _):
+        if not user32.IsWindowVisible(hwnd):
+            return True
+        pid = ctypes.c_ulong()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if pid.value == current_pid:
+            return True
+        length = user32.GetWindowTextLengthW(hwnd)
+        if length <= 0:
+            return True
+        title = ctypes.create_unicode_buffer(length + 1)
+        user32.GetWindowTextW(hwnd, title, length + 1)
+        if title.value.strip():
+            found.append((int(hwnd), title.value.strip()))
+        return True
+
+    callback = enum_proc(collect)
+    user32.EnumWindows(callback, 0)
+    return found
+
+
+def press_key(key: str, *, enabled: bool, target_hwnd: int | None = None) -> None:
+    """Send one allowlisted key to a user-selected visible window."""
     if not enabled:
         raise PermissionError("Enable screen control in the visible NEX DIVE window first.")
     if platform.system() != "Windows":
         raise OSError("Keyboard control is currently supported on Windows only.")
+    if not target_hwnd:
+        raise ValueError("Select a target window before sending a key.")
     normalized = validate_key(key)
-    import ctypes
+    import ctypes, time
     user32 = ctypes.windll.user32
+    if not user32.IsWindow(ctypes.c_void_p(target_hwnd)) or not user32.IsWindowVisible(ctypes.c_void_p(target_hwnd)):
+        raise ValueError("The selected target window is no longer available.")
+    if not user32.SetForegroundWindow(ctypes.c_void_p(target_hwnd)):
+        raise OSError("Windows did not allow focusing the selected target window.")
+    time.sleep(0.12)
     vk = ALLOWED_KEYS[normalized]
     user32.keybd_event(vk, 0, 0, 0)
     user32.keybd_event(vk, 0, 0x0002, 0)
