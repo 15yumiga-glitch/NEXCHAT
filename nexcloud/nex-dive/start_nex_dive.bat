@@ -7,6 +7,12 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+py -c "import sys; raise SystemExit(0 if sys.version_info >= (3,11) else 1)"
+if errorlevel 1 (
+  echo NEX DIVE requires Python 3.11 or newer.
+  pause
+  exit /b 1
+)
 start "NEX DIVE Agent" cmd /k py agent.py
 powershell -NoProfile -Command "$deadline=(Get-Date).AddSeconds(15); do { try { $health=Invoke-RestMethod -Uri 'http://127.0.0.1:8765/health' -TimeoutSec 1; if ($health.ok) { exit 0 } } catch {}; Start-Sleep -Milliseconds 300 } while ((Get-Date) -lt $deadline); exit 1"
 if errorlevel 1 (
