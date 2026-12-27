@@ -27,11 +27,24 @@ class ScreenControlTests(unittest.TestCase):
         self.assertEqual(validate_key("enter"), "ENTER")
         self.assertEqual(validate_key("Left"), "LEFT")
 
-    def test_arbitrary_keyboard_input_is_rejected(self):
-        with self.assertRaises(ValueError):
+    def test_user_defined_keyboard_keys_are_normalized(self):
+        self.assertEqual(validate_key("a"), "A")
+        self.assertEqual(validate_key("Ctrl+Shift+S"), "CTRL+SHIFT+S")
+        self.assertEqual(validate_key("F5"), "F5")
+        self.assertEqual(validate_key("스페이스바"), "SPACE")
+        self.assertEqual(validate_key("컨트롤 쉬프트 에스"), "CTRL+SHIFT+S")
+
+    def test_system_critical_chords_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "SYSTEM_CRITICAL"):
             validate_key("CTRL+ALT+DELETE")
+        with self.assertRaisesRegex(ValueError, "SYSTEM_CRITICAL"):
+            validate_key("WIN+L")
+
+    def test_invalid_multi_key_chord_is_rejected(self):
         with self.assertRaises(ValueError):
-            validate_key("a")
+            validate_key("A+B")
+        with self.assertRaises(ValueError):
+            validate_key("CTRL+SHIFT")
 
     def test_click_requires_explicit_enable(self):
         with self.assertRaises(PermissionError):
