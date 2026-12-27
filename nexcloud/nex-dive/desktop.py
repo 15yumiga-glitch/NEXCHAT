@@ -194,6 +194,11 @@ class DiveWindow:
             relief="flat", padx=9, pady=6, takefocus=True,
         )
         self.practice_button.pack(side="left", padx=5)
+        tk.Button(
+            tools, text="학습 데이터", command=self.show_training_data,
+            bg="#343a46", fg="white", activebackground="#4b5563",
+            relief="flat", padx=9, pady=6, takefocus=True,
+        ).pack(side="left", padx=3)
         self.voice_button = tk.Button(
             tools, text="음성 입력", command=self.voice_input,
             bg="#276749", fg="white", activebackground="#21845d",
@@ -461,6 +466,91 @@ class DiveWindow:
             self.select_target_window(on_selected=ask_for_key)
         else:
             ask_for_key()
+
+    def show_training_data(self):
+        try:
+            examples = self.request("/v1/practice/examples").get("examples", [])
+            status = self.request("/v1/practice/status")
+        except (URLError, HTTPError, TimeoutError, ValueError) as exc:
+            messagebox.showerror("NEX DIVE 학습 데이터", f"데이터를 불러오지 못했어: {exc}", parent=self.root)
+            return
+
+        dialog = tk.Toplevel(self.root)
+        dialog.title("NEX DIVE — 학습 데이터")
+        dialog.geometry("640x460")
+        dialog.minsize(520, 340)
+        dialog.transient(self.root)
+        dialog.configure(bg="#20232b")
+
+        last_run = status.get("last_run") or {}
+        summary = (
+            f"사용자 학습 데이터 {len(examples)}개 · 자체 연습 {status.get('runs', 0)}회"
+        )
+        if last_run:
+            summary += (
+                f" · 최근 연습 {last_run.get('passed', 0)}/"
+                f"{last_run.get('total', 0)} 성공"
+            )
+        tk.Label(
+            dialog, text=summary, bg="#20232b", fg="#7fe0a4",
+            anchor="w", padx=12, pady=10,
+        ).pack(fill="x")
+
+        body = tk.Frame(dialog, bg="#20232b", padx=12, pady=6)
+        body.pack(fill="both", expand=True)
+        listing = tk.Listbox(
+            body, bg="#111827", fg="#e5e7eb",
+            selectbackground="#315bce", activestyle="dotbox",
+            exportselection=False,
+        )
+        listing.pack(side="left", fill="both", expand=True)
+        scrollbar = tk.Scrollbar(body, command=listing.yview)
+        scrollbar.pack(side="right", fill="y")
+        listing.configure(yscrollcommand=scrollbar.set)
+
+        details = tk.Text(
+            dialog, height=7, bg="#17191f", fg="#dbeafe",
+            relief="flat", wrap="word", padx=10, pady=8,
+            state="disabled",
+        )
+        details.pack(fill="x", padx=12, pady=(4, 10))
+
+        if not examples:
+            listing.insert("end", "아직 저장된 예제가 없어. ‘가르치기’에서 작업을 저장하면 쌓여.")
+        else:
+            for example in examples:
+                listing.insert("end", f"{example.get('text', '(명령 없음)')}  ·  {example.get('source', 'user')}")
+        
+        def show_example(_event=None):
+            selected = listing.curselection()
+            if not selected or selected[0] >= len(examples):
+                return
+            example = examples[selected[0]]
+            steps = []
+            for step in example.get("steps", []):
+                if step.get("action") == "open-app":
+                    steps.append(f"앱 실행: {step.get('app')}")
+                elif step.get("action") == "press-key":
+                    steps.append(f"키 입력: {step.get('key')}")
+            text = (
+                f"명령: {example.get('text', '')}\n"
+                f"저장 출처: {example.get('source', '')}\n"
+                f"실행 순서: {' → '.join(steps)}"
+            )
+            details.configure(state="normal")
+            details.delete("1.0", "end")
+            details.insert("end", text)
+            details.configure(state="disabled")
+
+        listing.bind("<<ListboxSelect>>", show_example)
+        if examples:
+            listing.selection_set(0)
+            show_example()
+        tk.Button(
+            dialog, text="닫기", command=dialog.destroy,
+            bg="#343a46", fg="white", relief="flat",
+            padx=14, pady=7, takefocus=True,
+        ).pack(anchor="e", padx=12, pady=(0, 10))
 
     def run_practice(self):
         if self.practice_running:
