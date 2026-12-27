@@ -9,7 +9,7 @@ allowlist of desktop app launches.
 - brain.py: NEX BRAIN Korean intent classification and safe action planning.
 - learning.py: persistent routine memory, thread-safe writes, and deterministic intent matching.
 - training/basic_ko.json: inspectable starter examples for Korean intents.
-- desktop.py: small always-on-top companion window with text interaction.
+- desktop.py: small always-on-top companion window with text interaction, background task handling, and a stop control.
 - tests/: unit tests for intent planning, learning, reuse, and action allowlisting.
 - The desktop window includes buttons to teach a routine and inspect saved routines.
 
@@ -18,7 +18,7 @@ user-taught routines, and returns a structured plan through POST /v1/think.
 The starter examples are transparent rule-based examples, not neural-network
 fine-tuning. Learning stores user-defined routines as structured steps. Speech
 recognition, continuous voice conversation, screen demonstration capture,
-large-model reasoning, and visual UI control are not implemented yet.
+large-model reasoning, and visual UI control are not implemented yet. The stop control prevents remaining steps in a multi-app routine from starting; it cannot close apps that have already launched.
 
 ## Run on Windows 11
 In PowerShell, start the agent with: py agent.py
