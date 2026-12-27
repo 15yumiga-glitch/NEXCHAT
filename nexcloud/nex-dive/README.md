@@ -7,7 +7,7 @@ launches plus explicitly confirmed desktop input actions.
 ## Current MVP
 - agent.py: loopback-only local HTTP agent at 127.0.0.1:8765.
 - brain.py: NEX BRAIN Korean intent classification and safe action planning.
-- learning.py: persistent routine memory, thread-safe writes, and deterministic intent matching.
+- learning.py: persistent routine memory, thread-safe writes, deterministic intent matching, and explicit routine removal.
 - training/basic_ko.json: inspectable starter examples for Korean intents.
 - desktop.py: always-on-top companion with text interaction, a manually refreshed local screen preview, local-AI target finding with marked preview and confirmation-gated clicks, allowlisted keyboard keys sent only to a user-selected window, optional live microphone control, background task handling, and a stop control.
 - screen_control.py: primary-screen capture, guarded mouse clicks, and selected-window keyboard input; screenshots stay in memory and are not saved.
@@ -16,7 +16,7 @@ launches plus explicitly confirmed desktop input actions.
 - vision.py: optional screenshot description and target localization through a local Ollama vision model; screenshots are sent only to 127.0.0.1:11434 when analysis is explicitly requested.
 - voice.py: optional Korean streaming speech recognition through local RealtimeSTT, dispatching stabilized complete commands immediately without a fixed post-speech delay.
 - requirements-voice.txt: optional RealtimeSTT recommended local speech-recognition and CPU VAD dependencies for microphone input.
-- tests/: 66 unit tests covering intent planning, learning, screen controls, local request security, and local vision target validation.
+- tests/: 68 unit tests covering intent planning, learning, screen controls, local request security, and local vision target validation.
 - The desktop window includes buttons to teach a routine and inspect saved routines. Saying “기억해” or correcting NEX BRAIN opens the teaching dialog automatically; correction pre-fills the last matched routine so its steps can be replaced.
 
 NEX BRAIN classifies a starter set of Korean requests, avoids launching apps for clear negative or prohibited commands, handles “A 말고 B” alternatives and ordered multi-app commands, and reuses
