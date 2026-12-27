@@ -149,6 +149,23 @@ class PracticeStore:
             ]
         return matches[0] if len(matches) == 1 else None
 
+    def forget_example(self, text: str) -> bool:
+        """Remove a phrase's local training record when its learned routine is deleted."""
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError("TRAINING_TEXT_REQUIRED")
+        key = normalize_key(text)
+        with self._lock:
+            data = self._read()
+            kept = [
+                item for item in data["examples"]
+                if normalize_key(str(item.get("text", ""))) != key
+            ]
+            if len(kept) == len(data["examples"]):
+                return False
+            data["examples"] = kept
+            self._write(data)
+            return True
+
     def list_examples(self) -> list[dict[str, Any]]:
         with self._lock:
             return list(self._read()["examples"])
