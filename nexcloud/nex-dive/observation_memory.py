@@ -44,4 +44,4 @@ def recent_observations(limit: int = 5) -> list[dict]:
             return []
     if not isinstance(current, list):
         return []
-    return [item for item in current[-max(0, min(limit, 20)):] if isinstance(item, dict)]
+    return [item for item in current[-max(0, min(limit, MAX_ITEMS)):] if isinstance(item, dict)]
