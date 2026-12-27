@@ -38,7 +38,7 @@ class RealtimeVoiceListener:
     ):
         self.on_text = on_text
         self.on_state = on_state or (lambda _state: None)
-        self.on_utterance_end = on_utterance_end or (lambda: None)
+        self._on_utterance_end_callback = on_utterance_end or (lambda: None)
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._recorder = None
@@ -70,7 +70,7 @@ class RealtimeVoiceListener:
                 init_realtime_after_seconds=0.2,
                 on_realtime_transcription_stabilized=self._on_stable_text,
                 on_recording_start=lambda: self.on_state("듣는 중 · 실시간 음성 인식 켜짐"),
-                on_recording_stop=self.on_utterance_end,
+                on_recording_stop=self._handle_utterance_end,
                 spinner=False,
                 level=40,
             )
@@ -93,15 +93,9 @@ class RealtimeVoiceListener:
         if not self._stop.is_set() and isinstance(text, str) and text.strip():
             self.on_text(text.strip())
 
-    def on_utterance_end(self) -> None:
+    def _handle_utterance_end(self) -> None:
         if not self._stop.is_set():
-            self.on_utterance_end_callback()
-
-    def on_utterance_end_callback(self) -> None:
-        self.on_utterance_end_handler()
-
-    def on_utterance_end_handler(self) -> None:
-        self.on_utterance_end()
+            self._on_utterance_end_callback()
 
     def stop(self) -> None:
         self._stop.set()
