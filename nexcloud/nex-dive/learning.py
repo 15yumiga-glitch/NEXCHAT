@@ -267,9 +267,13 @@ def interpret(utterance: str, store: LearningStore) -> dict[str, Any]:
     apps, saw_app = requested_apps(phrase)
     if key_requests and key_requests[0][0] == "":
         if apps:
+            if len(apps) > MAX_STEPS:
+                return {"ok": False, "status": "too_many_steps", "message": f"한 번에 최대 {MAX_STEPS}단계까지만 실행할 수 있어요."}
             return {"ok": True, "kind": "action", "steps": [{"action": "open-app", "app": app} for app in apps]}
         return {"ok": True, "kind": "no_action", "steps": []}
     if key_requests:
+        if len(key_requests) + len(apps) > MAX_STEPS:
+            return {"ok": False, "status": "too_many_steps", "message": f"한 번에 최대 {MAX_STEPS}단계까지만 실행할 수 있어요."}
         target = phrase.rsplit("말고", 1)[-1].strip()
         ordered = []
         for app in apps:
