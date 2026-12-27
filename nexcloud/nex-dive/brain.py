@@ -61,6 +61,7 @@ def think(text: str, store) -> dict:
         return {
             "ok": True,
             "intent": "reuse_learned_task" if result["kind"] == "learned_task" else "open_app",
+            "trigger": result.get("trigger"),
             "reply": "저장된 작업 순서를 찾았어." if result["kind"] == "learned_task" else "앱 실행 요청으로 이해했어.",
             "plan": [{"action": step["action"], "app": step["app"], "risk": "low", "approval": "not_required"} for step in steps],
             "execution": "not_started",
