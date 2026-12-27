@@ -1,5 +1,5 @@
 """Minimal always-on-top NEX DIVE desktop companion."""
-import json, threading, tkinter as tk
+import json, threading, time, tkinter as tk
 from tkinter import messagebox, simpledialog
 from PIL import ImageTk
 from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen, press_key, start_windows_voice_typing, set_process_dpi_awareness, list_visible_windows
@@ -10,7 +10,7 @@ API = "http://127.0.0.1:8765"
 
 class DiveWindow:
     def __init__(self, root):
-        self.root = root; self.busy = False; self.last_trigger = ""; self.cancel_requested = threading.Event(); self.screen_image = None; self.preview_photo = None; self.screen_control_enabled = False; self.target_window_hwnd = None; self.target_window_title = ""; self.screen_capture_id = 0; self.voice_mode_active = False; self.voice_send_after = None; self.root.title("NEX DIVE"); root.geometry("720x760"); root.minsize(560, 520)
+        self.root = root; self.busy = False; self.last_trigger = ""; self.cancel_requested = threading.Event(); self.screen_image = None; self.preview_photo = None; self.screen_control_enabled = False; self.target_window_hwnd = None; self.target_window_title = ""; self.screen_capture_id = 0; self.screen_capture_time = 0.0; self.voice_mode_active = False; self.voice_send_after = None; self.root.title("NEX DIVE"); root.geometry("720x760"); root.minsize(560, 520)
         root.attributes("-topmost", True); root.configure(bg="#17191f")
         head = tk.Frame(root, bg="#20232b", padx=12, pady=10); head.pack(fill="x")
         tk.Label(head, text="NEX DIVE", fg="white", bg="#20232b", font=("Segoe UI",12,"bold")).pack(side="left")
@@ -50,6 +50,7 @@ class DiveWindow:
         self.write("안내", "화면은 버튼을 눌렀을 때만 로컬에서 캡처해. 조작 허용을 켜면 미리보기에서 클릭할 수 있고, 클릭마다 확인을 받아. 음성 대화는 아직 연결 전이야.")
     def refresh_screen(self):
         self.screen_capture_id += 1
+        self.screen_capture_time = time.monotonic()
         self.screen_image = None
         self.preview.configure(image="", text="화면을 불러오는 중…")
         self.preview_photo = None
@@ -84,8 +85,8 @@ class DiveWindow:
             self.root.after(0, self.screen_status.configure, {"text": "로컬 AI 분석 실패"})
 
     def find_click_target(self):
-        if self.screen_image is None:
-            messagebox.showinfo("NEX DIVE", "먼저 ‘화면 새로 보기’를 눌러 화면을 캡처해 줘.", parent=self.root)
+        if self.screen_image is None or time.monotonic() - self.screen_capture_time > 120:
+            messagebox.showinfo("NEX DIVE", "화면 캡처가 없거나 오래됐어. 먼저 ‘화면 새로 보기’를 눌러 줘.", parent=self.root)
             return
         if not self.screen_control_enabled:
             messagebox.showinfo("NEX DIVE", "AI가 찾은 위치를 클릭하려면 먼저 ‘화면 조작’ 허용을 켜 줘.", parent=self.root)
@@ -115,7 +116,7 @@ class DiveWindow:
             self.root.after(0, self.screen_status.configure, {"text": "AI 클릭 위치 탐색 실패"})
 
     def confirm_ai_click(self, target, capture_id):
-        if capture_id != self.screen_capture_id or self.screen_image is None:
+        if capture_id != self.screen_capture_id or self.screen_image is None or time.monotonic() - self.screen_capture_time > 120:
             self.screen_status.configure(text="화면이 바뀌어서 이전 분석 결과를 폐기했어. 다시 캡처해 줘.")
             return
         if not target.get("found"):
@@ -233,7 +234,7 @@ class DiveWindow:
         if not self.screen_control_enabled:
             self.screen_status.configure(text="먼저 ‘화면 조작’ 허용을 켜 줘.")
             return
-        if self.screen_image is None:
+        if self.screen_image is None or time.monotonic() - self.screen_capture_time > 120:
             self.screen_status.configure(text="먼저 화면을 새로 보기 해 줘.")
             return
         widget_width = max(1, self.preview.winfo_width())
