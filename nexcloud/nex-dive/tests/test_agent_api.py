@@ -125,6 +125,15 @@ class AgentApiTests(unittest.TestCase):
         self.assertEqual(status["examples"], 1)
         self.assertEqual(self.practice_store.list_examples()[0]["steps"][-1]["key"], "CTRL+SHIFT+S")
 
+    def test_training_examples_endpoint_lists_saved_examples(self):
+        self.request_json(
+            "/v1/learn",
+            {"trigger": "창 정리", "steps": [{"key": "F5"}]},
+        )
+        response = self.request_json("/v1/practice/examples")
+        self.assertEqual(len(response["examples"]), 1)
+        self.assertEqual(response["examples"][0]["text"], "창 정리")
+
     def test_self_practice_runs_in_sandbox_and_reports_results(self):
         response = self.request_json("/v1/practice/run", {})
         self.assertTrue(response["ok"])
