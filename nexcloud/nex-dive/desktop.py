@@ -30,9 +30,9 @@ class DiveWindow:
         req = Request(API+path, data=data, headers={"Content-Type":"application/json"} if data else {})
         with urlopen(req, timeout=8) as res: return json.loads(res.read().decode("utf-8"))
     def teach(self):
-        trigger = simpledialog.askstring("NEX DIVE 학습", "어떤 말로 이 작업을 실행할까?\\n예: 작업공간 준비해", parent=self.root)
+        trigger = simpledialog.askstring("NEX DIVE 학습", "어떤 말로 이 작업을 실행할까?\n예: 작업공간 준비해", parent=self.root)
         if not trigger: return
-        raw = simpledialog.askstring("실행 순서", "실행할 앱을 순서대로 입력해 줘.\\n예: 메모장, 계산기\\n허용 앱: 메모장, 계산기, 그림판, 파일 탐색기", parent=self.root)
+        raw = simpledialog.askstring("실행 순서", "실행할 앱을 순서대로 입력해 줘.\n예: 메모장, 계산기\n허용 앱: 메모장, 계산기, 그림판, 파일 탐색기", parent=self.root)
         if not raw: return
         aliases = {"메모장":"notepad", "계산기":"calculator", "그림판":"paint", "파일 탐색기":"explorer", "탐색기":"explorer"}
         apps = [aliases.get(item.strip().lower(), item.strip().lower()) for item in raw.split(",") if item.strip()]
@@ -49,7 +49,7 @@ class DiveWindow:
             if not tasks:
                 self.write("NEX MEMORY", "아직 저장된 작업이 없어.")
                 return
-            summary = "\\n".join(f"• {task.get('trigger')}: " + " → ".join(step.get("app", "") for step in task.get("steps", [])) for task in tasks)
+            summary = "\n".join(f"• {task.get('trigger')}: " + " → ".join(step.get("app", "") for step in task.get("steps", [])) for task in tasks)
             messagebox.showinfo("NEX MEMORY — 배운 작업", summary)
         except (URLError, HTTPError, TimeoutError, ValueError) as exc:
             messagebox.showerror("NEX DIVE", f"기억을 불러오지 못했어: {exc}")
