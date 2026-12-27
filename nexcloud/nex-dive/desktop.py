@@ -1356,7 +1356,11 @@ class DiveWindow:
         outcome = {"image": None, "capture_id": None, "error": None}
 
         def capture():
+            was_visible = self.root.state() != "withdrawn"
             try:
+                if was_visible:
+                    self.root.withdraw()
+                    self.root.update_idletasks()
                 image = capture_primary_screen()
                 self.screen_capture_id += 1
                 self.screen_capture_time = time.monotonic()
@@ -1376,6 +1380,12 @@ class DiveWindow:
             except (OSError, RuntimeError) as exc:
                 outcome["error"] = str(exc)
             finally:
+                if was_visible:
+                    try:
+                        self.root.deiconify()
+                        self.root.attributes("-topmost", True)
+                    except tk.TclError:
+                        pass
                 completed.set()
 
         self.root.after(0, capture)
