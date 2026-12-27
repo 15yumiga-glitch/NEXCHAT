@@ -6,14 +6,18 @@ allowlist of desktop app launches.
 
 ## Current MVP
 - agent.py: loopback-only local HTTP agent at 127.0.0.1:8765.
+- brain.py: NEX BRAIN Korean intent classification and safe action planning.
 - learning.py: persistent routine memory and deterministic intent matching.
+- training/basic_ko.json: inspectable starter examples for Korean intents.
 - desktop.py: small always-on-top companion window with text interaction.
 - tests/test_learning.py: tests for learning, reuse, and action allowlisting.
 
-Learning currently stores user-defined routines as structured steps. It is not
-neural-network fine-tuning and does not silently observe the screen. Speech
+The first NEX BRAIN baseline classifies a small set of Korean requests, reuses
+user-taught routines, and returns a structured plan through POST /v1/think.
+The starter examples are transparent rule-based examples, not neural-network
+fine-tuning. Learning stores user-defined routines as structured steps. Speech
 recognition, continuous voice conversation, screen demonstration capture,
-general-purpose AI planning, and visual UI control are not implemented yet.
+large-model reasoning, and visual UI control are not implemented yet.
 
 ## Run on Windows 11
 In PowerShell, start the agent with: py agent.py
@@ -24,6 +28,11 @@ Type a supported command such as "계산기 열어".
 POST JSON to http://127.0.0.1:8765/v1/learn:
 {"trigger":"작업공간 준비해","steps":[{"app":"notepad"},{"app":"calculator"}]}
 Then send "작업공간 준비해" to the interpret endpoint or desktop window.
+
+## NEX BRAIN
+POST JSON to http://127.0.0.1:8765/v1/think with {"text":"메모장 켜 줘"}.
+This returns an intent and a plan; it does not execute the plan. The current
+desktop app still uses the bounded action endpoint for supported app launches.
 
 ## Safety boundaries
 - The agent binds only to loopback; never expose it directly to the internet.
