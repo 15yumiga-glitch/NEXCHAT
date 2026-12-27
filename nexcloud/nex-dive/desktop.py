@@ -3,7 +3,7 @@ import json, threading, time, tkinter as tk
 from tkinter import messagebox, simpledialog
 from PIL import ImageTk
 from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen, press_key, set_process_dpi_awareness, list_visible_windows
-from vision import analyze_screen, locate_click_target
+from vision import analyze_screen, locate_click_target, vision_model_available
 from observation_memory import record_observation, recent_observations
 from speech_output import speak_text, stop_speech
 from voice import RealtimeVoiceListener, next_action_segment, next_learned_trigger, normalize_live_text
@@ -89,6 +89,13 @@ class DiveWindow:
             activeforeground="white", relief="flat", bd=0,
             font=("Segoe UI", 10, "bold"), width=2, takefocus=True, cursor="hand2",
         )
+        self.mini_vision_button = tk.Button(
+            self.mini_frame, text="◉", command=self.toggle_screen_observation,
+            bg="#244b78", fg="white", activebackground="#3475b8",
+            activeforeground="white", relief="flat", bd=0,
+            font=("Segoe UI", 9), width=2, takefocus=True, cursor="hand2",
+        )
+        self.mini_vision_button.pack(side="right", padx=(5, 0))
         self.expand_button.pack(side="right", padx=(5, 0))
         for widget in (self.mini_frame, self.mini_title, self.mini_status_label):
             widget.bind("<ButtonPress-1>", self.begin_drag)
@@ -249,6 +256,7 @@ class DiveWindow:
         self.root.after(400, self.check_agent_connection)
         # Start the microphone automatically; the visible mic button always provides a mute switch.
         self.root.after(1400, self.voice_input)
+        self.root.after(2200, self.check_local_vision_model)
 
     def begin_drag(self, event):
         self._drag_offset_x = event.x_root - self.root.winfo_x()
@@ -357,10 +365,28 @@ class DiveWindow:
             self.root.after(0, self.write, "NEX VISION", str(exc))
             self.root.after(0, self.screen_status.configure, {"text": "로컬 AI 분석 실패"})
 
+    def check_local_vision_model(self):
+        """Auto-enable continuous observation only when the requested local model exists."""
+        def probe():
+            available = vision_model_available()
+            try:
+                self.root.after(0, self.apply_vision_model_status, available)
+            except tk.TclError:
+                pass
+        threading.Thread(target=probe, name="NEX-DIVE-vision-health", daemon=True).start()
+
+    def apply_vision_model_status(self, available):
+        if available and not self.observation_active:
+            self.write("NEX VISION", "로컬 비전 모델을 확인했어. 실시간 화면 관찰을 시작할게. ◉ 버튼으로 언제든 중지할 수 있어.")
+            self.toggle_screen_observation()
+        elif not available:
+            self.screen_status.configure(text="로컬 비전 모델 연결 대기 · Ollama 설정은 나중에 진행")
+
     def toggle_screen_observation(self):
         self.observation_active = not self.observation_active
         if self.observation_active:
             self.observation_button.configure(text="화면 관찰 중지", bg="#9a5b24")
+            self.mini_vision_button.configure(text="◉", bg="#9a5b24")
             self.screen_status.configure(text="화면 관찰 중 · 반복 캡처 · 로컬 분석")
             self.write("NEX VISION", "화면 관찰을 시작했어. 화면 설명만 기록하고 클릭이나 키 입력은 하지 않아. 버튼이나 중지 명령으로 언제든 멈출 수 있어.")
             self.observe_screen_once()
@@ -377,6 +403,7 @@ class DiveWindow:
             self.observation_job_id = None
         if hasattr(self, "observation_button"):
             self.observation_button.configure(text="화면 관찰 시작", bg="#315b80")
+        self.mini_vision_button.configure(text="◉", bg="#244b78")
         if hasattr(self, "screen_status"):
             self.screen_status.configure(text="화면 관찰 중지됨")
 
