@@ -4,13 +4,14 @@ from tkinter import messagebox, simpledialog
 from PIL import ImageTk
 from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen, press_key, start_windows_voice_typing, set_process_dpi_awareness, list_visible_windows
 from vision import analyze_screen, locate_click_target
+from voice import RealtimeVoiceListener, is_action_ready
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
 API = "http://127.0.0.1:8765"
 
 class DiveWindow:
     def __init__(self, root):
-        self.root = root; self.busy = False; self.last_trigger = ""; self.cancel_requested = threading.Event(); self.screen_image = None; self.preview_photo = None; self.screen_control_enabled = False; self.target_window_hwnd = None; self.target_window_title = ""; self.screen_capture_id = 0; self.screen_capture_time = 0.0; self.voice_mode_active = False; self.voice_send_after = None; self.root.title("NEX DIVE"); root.geometry("720x760"); root.minsize(560, 520)
+        self.root = root; self.busy = False; self.last_trigger = ""; self.cancel_requested = threading.Event(); self.screen_image = None; self.preview_photo = None; self.screen_control_enabled = False; self.target_window_hwnd = None; self.target_window_title = ""; self.screen_capture_id = 0; self.screen_capture_time = 0.0; self.voice_mode_active = False; self.voice_listener = None; self.voice_last_dispatched = ""; self.root.title("NEX DIVE"); root.geometry("720x760"); root.minsize(560, 520)
         root.attributes("-topmost", True); root.configure(bg="#17191f")
         head = tk.Frame(root, bg="#20232b", padx=12, pady=10); head.pack(fill="x")
         tk.Label(head, text="NEX DIVE", fg="white", bg="#20232b", font=("Segoe UI",12,"bold")).pack(side="left")
@@ -38,7 +39,6 @@ class DiveWindow:
         bottom = tk.Frame(root, bg="#20232b", padx=10, pady=10); bottom.pack(fill="x")
         self.entry_var = tk.StringVar()
         self.entry = tk.Entry(bottom, textvariable=self.entry_var, bg="#303541", fg="white", insertbackground="white", relief="flat")
-        self.entry_var.trace_add("write", self.on_entry_change)
         self.entry.pack(fill="x", ipady=9); self.entry.bind("<Return>", lambda _e: self.send())
         tools = tk.Frame(bottom, bg="#20232b"); tools.pack(fill="x", pady=(8,0))
         tk.Button(tools, text="가르치기", command=self.teach, bg="#343a46", fg="white", relief="flat", padx=8, pady=6).pack(side="left")
@@ -271,41 +271,65 @@ class DiveWindow:
     def voice_input(self):
         if self.voice_mode_active:
             self.voice_mode_active = False
-            if self.voice_send_after:
-                self.root.after_cancel(self.voice_send_after)
-                self.voice_send_after = None
+            listener, self.voice_listener = self.voice_listener, None
+            if listener:
+                listener.stop()
             self.voice_button.configure(text="음성 입력", bg="#276749")
-            self.screen_status.configure(text="자동 전송 꺼짐 · Windows 음성 입력은 Windows에서 종료")
+            self.screen_status.configure(text="마이크 꺼짐")
+            self.write("NEX DIVE", "실시간 음성 인식을 중지했어.")
             return
         self.voice_mode_active = True
-        self.voice_button.configure(text="음성 자동 전송: 켜짐", bg="#276749")
-        self.entry.focus_set()
-        self.screen_status.configure(text="Windows 음성 입력 · 말한 뒤 2.5초 쉬면 자동 전송")
-        self.root.after(150, self._open_windows_voice_typing)
+        self.voice_last_dispatched = ""
+        self.voice_button.configure(text="음성 듣는 중 · 끄기", bg="#9a5b24")
+        self.screen_status.configure(text="마이크 준비 중 · PC 내부 실시간 음성 인식")
+        self.voice_listener = RealtimeVoiceListener(
+            on_text=self.on_voice_text,
+            on_state=self.on_voice_state,
+            on_utterance_end=self.on_voice_utterance_end,
+        )
+        self.voice_listener.start()
+        self.write("NEX DIVE", "마이크가 켜졌어. 말하는 중 명령이 인식되면 문장이 끝나기 전에도 실행을 시작해. 버튼을 다시 누르면 마이크가 꺼져.")
 
-    def on_entry_change(self, *_args):
-        if not self.voice_mode_active or not self.entry_var.get().strip():
-            return
-        if self.voice_send_after:
-            self.root.after_cancel(self.voice_send_after)
-        self.voice_send_after = self.root.after(2500, self.auto_send_voice)
+    def on_voice_state(self, state):
+        self.root.after(0, self.update_voice_state, state)
 
-    def auto_send_voice(self):
-        self.voice_send_after = None
-        if self.voice_mode_active and self.entry_var.get().strip() and not self.busy:
-            self.write("NEX DIVE", "음성 입력이 잠시 멈춰 명령을 전송할게.")
-            self.send()
-
-    def _open_windows_voice_typing(self):
-        if not self.voice_mode_active:
-            return
-        try:
-            start_windows_voice_typing()
-            self.write("NEX DIVE", "Windows 음성 입력이 열렸어. 말한 뒤 잠시 멈추면 명령이 자동 전송돼. 음성 입력 버튼을 다시 누르면 꺼져.")
-        except OSError as exc:
+    def update_voice_state(self, state):
+        self.screen_status.configure(text=state)
+        if state.startswith("음성 엔진이 설치되지") or state.startswith("음성 인식 오류:"):
             self.voice_mode_active = False
             self.voice_button.configure(text="음성 입력", bg="#276749")
-            messagebox.showerror("NEX DIVE 음성 입력", str(exc), parent=self.root)
+
+    def on_voice_text(self, text):
+        self.root.after(0, self.handle_voice_text, text)
+
+    def on_voice_utterance_end(self):
+        self.root.after(0, setattr, self, "voice_last_dispatched", "")
+
+    def handle_voice_text(self, text):
+        if not self.voice_mode_active:
+            return
+        self.entry_var.set(text)
+        if not is_action_ready(text):
+            self.screen_status.configure(text=f"실시간 인식 중: {text[-55:]}")
+            return
+        phrase = " ".join(text.split())
+        if phrase == self.voice_last_dispatched:
+            return
+        if self.busy:
+            self.screen_status.configure(text="명령 인식 완료 · 이전 작업이 끝나면 다시 말해 줘.")
+            return
+        self.voice_last_dispatched = phrase
+        self.entry_var.set("")
+        self.write("실시간 음성 명령", phrase)
+        self.busy = True
+        self.cancel_requested.clear()
+        screen_snapshot = self.screen_image.copy() if self.screen_image is not None else None
+        capture_id = self.screen_capture_id
+        threading.Thread(
+            target=self.process_phrase,
+            args=(phrase, screen_snapshot, capture_id),
+            daemon=True,
+        ).start()
 
     def write(self, who, text):
         self.log.configure(state="normal"); self.log.insert("end", f"{who}\n{text}\n\n"); self.log.see("end"); self.log.configure(state="disabled")
@@ -356,9 +380,9 @@ class DiveWindow:
 
     def stop(self):
         self.voice_mode_active = False
-        if self.voice_send_after:
-            self.root.after_cancel(self.voice_send_after)
-            self.voice_send_after = None
+        listener, self.voice_listener = self.voice_listener, None
+        if listener:
+            listener.stop()
         self.voice_button.configure(text="음성 입력", bg="#276749")
         self.screen_status.configure(text="중지됨 · Windows 음성 입력은 Windows에서 종료")
         self.screen_control_enabled = False
@@ -372,11 +396,6 @@ class DiveWindow:
             self.write("NEX DIVE", "현재 실행 중인 작업은 없어.")
 
     def send(self):
-        self.voice_mode_active = False
-        if self.voice_send_after:
-            self.root.after_cancel(self.voice_send_after)
-            self.voice_send_after = None
-        self.voice_button.configure(text="음성 입력", bg="#276749")
         phrase = self.entry.get().strip()
         if not phrase: return
         if self.busy:
@@ -481,9 +500,9 @@ class DiveWindow:
 
     def close(self):
         self.voice_mode_active = False
-        if self.voice_send_after:
-            self.root.after_cancel(self.voice_send_after)
-            self.voice_send_after = None
+        listener, self.voice_listener = self.voice_listener, None
+        if listener:
+            listener.stop()
         self.screen_control_enabled = False
         self.screen_image = None
         self.preview_photo = None
