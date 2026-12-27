@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "language": "ko",
+  "purpose": "NEX BRAIN baseline intent examples; transparent rules, not neural training data",
+  "examples": [
+    {"text": "계산기 열어", "intent": "open_app", "app": "calculator"},
+    {"text": "계산기 실행해 줘", "intent": "open_app", "app": "calculator"},
+    {"text": "메모장 켜 줘", "intent": "open_app", "app": "notepad"},
+    {"text": "메모장 열어", "intent": "open_app", "app": "notepad"},
+    {"text": "그림판 실행", "intent": "open_app", "app": "paint"},
+    {"text": "파일 탐색기 열어", "intent": "open_app", "app": "explorer"},
+    {"text": "작업공간 준비해", "intent": "reuse_learned_task"},
+    {"text": "그만해", "intent": "stop"},
+    {"text": "취소해", "intent": "stop"},
+    {"text": "아니, 그게 아니라", "intent": "correction"},
+    {"text": "이 작업을 기억해", "intent": "teach"}
+  ]
+}
