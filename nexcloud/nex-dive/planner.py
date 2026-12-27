@@ -14,6 +14,7 @@ from urllib.error import URLError
 
 from learning import ALLOWED_APPS
 from screen_control import validate_key
+from practice import simulate_plan
 
 OLLAMA_CHAT_URL = "http://127.0.0.1:11434/api/chat"
 DEFAULT_MODEL = "llama3.2:3b"
@@ -92,6 +93,8 @@ def validate_model_plan(raw: str) -> dict:
             clean.append({"action": "search-web", "query": query.strip()})
         else:
             raise ValueError("허용되지 않은 작업 종류가 포함되어 있어.")
+    # Rehearse the full plan in an in-memory simulator before it can reach the desktop.
+    simulate_plan(clean)
     intent = "conversation" if not clean else ("web_search" if clean[0]["action"] == "search-web" else "local_model_plan")
     return {
         "ok": True,
