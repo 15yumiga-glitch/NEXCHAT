@@ -77,6 +77,43 @@ class LearningStore:
         return matches[0][1]
 
 
+ACTION_WORDS = ("열", "켜", "실행", "띄우", "시작", "open", "launch")
+NEGATIVE_ACTION = re.compile(r"^\s*(?:안\s*(?:열|켜|실행|띄우|시작)|(?:열|켜|실행|띄우|시작)지\s*(?:마|않)|하지\s*마)")
+
+
+def requested_apps(utterance: str) -> tuple[list[str], bool]:
+    """Extract explicitly requested allowlisted apps in spoken order.
+
+    Returns (apps, saw_app_mention). A negated mention is not launched.
+    """
+    phrase = normalize(utterance)
+    target = phrase.rsplit("말고", 1)[-1].strip()
+    if not any(word in target for word in ACTION_WORDS):
+        return [], False
+    mentions = []
+    aliases = sorted(APP_ALIASES.items(), key=lambda item: len(item[0]), reverse=True)
+    for alias, app in aliases:
+        start = 0
+        while True:
+            index = target.find(alias, start)
+            if index < 0:
+                break
+            end = index + len(alias)
+            mentions.append((index, -len(alias), end, app, bool(NEGATIVE_ACTION.search(target[end:]))))
+            start = end
+    mentions.sort()
+    selected = []
+    occupied_until = -1
+    saw = bool(mentions)
+    for index, _neg_length, end, app, negated in mentions:
+        if index < occupied_until:
+            continue
+        occupied_until = end
+        if not negated and app not in selected:
+            selected.append(app)
+    return selected, saw
+
+
 def interpret(utterance: str, store: LearningStore) -> dict[str, Any]:
     if not isinstance(utterance, str) or not utterance.strip() or len(utterance) > 500:
         return {"ok": False, "status": "needs_input", "message": "말을 다시 입력해 주세요."}
@@ -84,10 +121,9 @@ def interpret(utterance: str, store: LearningStore) -> dict[str, Any]:
     task = store.match(phrase)
     if task: return {"ok": True, "kind": "learned_task", "trigger": task["trigger"], "steps": task["steps"]}
 
-    # "A 말고 B 열어" means the user selected B, not A.
-    target_phrase = phrase.rsplit("말고", 1)[-1].strip()
-    aliases = sorted(APP_ALIASES.items(), key=lambda item: len(item[0]), reverse=True)
-    for alias, app in aliases:
-        if alias in target_phrase:
-            return {"ok": True, "kind": "action", "steps": [{"action": "open-app", "app": app}]}
+    apps, saw_app = requested_apps(phrase)
+    if apps:
+        return {"ok": True, "kind": "action", "steps": [{"action": "open-app", "app": app} for app in apps]}
+    if saw_app:
+        return {"ok": True, "kind": "no_action", "steps": []}
     return {"ok": False, "status": "unknown_intent", "message": "아직 배우지 않은 작업이에요. 안전한 앱 실행 루틴으로 가르칠 수 있어요."}
