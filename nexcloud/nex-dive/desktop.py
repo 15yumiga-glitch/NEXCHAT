@@ -42,6 +42,9 @@ class DiveWindow:
         root.resizable(False, False)
         root.attributes("-topmost", True)
         root.configure(bg="#0b1220")
+        # Start near the top-center; the user can drag it anywhere afterward.
+        initial_x = max(0, (root.winfo_screenwidth() - 240) // 2)
+        root.geometry(f"240x42+{initial_x}+18")
 
         # Compact floating capsule, shown by default.
         self.mini_frame = tk.Frame(root, bg="#101827", padx=7, pady=4,
