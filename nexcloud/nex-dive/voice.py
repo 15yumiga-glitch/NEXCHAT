@@ -136,6 +136,7 @@ class RealtimeVoiceListener:
                 on_recording_start=lambda: self.on_state("듣는 중 · 실시간 음성 인식 켜짐"),
                 on_recording_stop=self._handle_utterance_end,
                 spinner=False,
+                no_log_file=True,
                 level=40,
             )
             self.on_state("음성 인식 준비 완료 · 말하면 바로 분석")
