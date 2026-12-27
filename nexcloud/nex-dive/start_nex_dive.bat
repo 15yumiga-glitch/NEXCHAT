@@ -1,63 +1,123 @@
 @echo off
-setlocal
+setlocal EnableExtensions
+title NEX DIVE Launcher
 cd /d "%~dp0"
 
+echo.
+echo ========================================
+echo             NEX DIVE
+echo       Windows startup and diagnostics
+echo ========================================
+echo.
+
+REM Check that the required project files are present.
+for %%F in (agent.py desktop.py brain.py learning.py requirements.txt) do (
+  if not exist "%%F" (
+    echo [ERROR] Missing required file: %%F
+    echo Extract the complete nex-dive folder from the GitHub ZIP.
+    goto failed
+  )
+)
+
+REM Prefer the Windows Python launcher and explicitly select Python 3.
+set "PYTHON_CMD="
 where py >nul 2>nul
-if errorlevel 1 (
-  echo Python launcher (py) was not found. Install Python 3.11 or newer.
-  pause
-  exit /b 1
-)
-py -c "import sys; raise SystemExit(0 if sys.version_info >= (3,11) else 1)"
-if errorlevel 1 (
-  echo NEX DIVE requires Python 3.11 or newer.
-  pause
-  exit /b 1
+if not errorlevel 1 (
+  py -3 -c "import sys; raise SystemExit(0 if sys.version_info >= (3,11) else 1)" >nul 2>nul
+  if not errorlevel 1 set "PYTHON_CMD=py -3"
 )
 
-py -c "import PIL" >nul 2>nul
-if errorlevel 1 (
-  echo Installing NEX DIVE screen preview dependency...
-  py -m pip install --user -r requirements.txt
-  if errorlevel 1 (
-    echo Dependency installation failed. Check your internet connection and try again.
-    pause
-    exit /b 1
+REM Fall back to the python command if the launcher is unavailable.
+if not defined PYTHON_CMD (
+  where python >nul 2>nul
+  if not errorlevel 1 (
+    python -c "import sys; raise SystemExit(0 if sys.version_info >= (3,11) else 1)" >nul 2>nul
+    if not errorlevel 1 set "PYTHON_CMD=python"
   )
 )
 
-py -c "import RealtimeSTT" >nul 2>nul
+if not defined PYTHON_CMD (
+  echo [ERROR] Python 3.11 or newer was not found.
+  echo Install Python 3.11 or 3.12, enable "Add Python to PATH",
+  echo then run this file again.
+  goto failed
+)
+
+echo [OK] Python:
+%PYTHON_CMD% --version
+echo.
+
+REM Install core dependencies only when they are missing.
+%PYTHON_CMD% -c "import PIL" >nul 2>nul
 if errorlevel 1 (
+  echo [INFO] Installing required screen-preview dependency...
+  %PYTHON_CMD% -m pip install --upgrade pip
+  if errorlevel 1 goto install_failed
+  %PYTHON_CMD% -m pip install -r requirements.txt
+  if errorlevel 1 goto install_failed
+)
+
+%PYTHON_CMD% -c "import PIL" >nul 2>nul
+if errorlevel 1 (
+  echo [ERROR] Pillow is still unavailable after installation.
+  goto failed
+)
+echo [OK] Core dependencies are ready.
+echo.
+
+REM Live voice is optional. Never block the basic app from starting.
+%PYTHON_CMD% -c "from RealtimeSTT import AudioToTextRecorder" >nul 2>nul
+if errorlevel 1 (
+  echo [INFO] Optional live voice package is not installed.
+  echo You can install it later by running install_voice.bat.
+  echo NEX DIVE will start without live microphone recognition.
+) else (
+  echo [OK] Live voice package is installed.
+)
+echo.
+
+REM Reuse a healthy local agent; otherwise start it in its own visible window.
+powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $r=Invoke-RestMethod -Uri 'http://127.0.0.1:8765/health' -TimeoutSec 2; if ($r.ok) { exit 0 } } catch {}; exit 1" >nul 2>nul
+if errorlevel 1 (
+  echo [INFO] Starting the local NEX DIVE agent...
+  start "NEX DIVE Agent" /D "%~dp0" cmd /k %PYTHON_CMD% agent.py
+) else (
+  echo [OK] Existing local agent is responding.
+)
+
+echo [INFO] Waiting for the local agent...
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$deadline=(Get-Date).AddSeconds(20); do { try { $r=Invoke-RestMethod -Uri 'http://127.0.0.1:8765/health' -TimeoutSec 2; if ($r.ok) { exit 0 } } catch {}; Start-Sleep -Milliseconds 400 } while ((Get-Date) -lt $deadline); exit 1" >nul 2>nul
+if errorlevel 1 (
+  echo [ERROR] The local agent did not respond on 127.0.0.1:8765.
+  echo Check the separate "NEX DIVE Agent" window for its error message.
+  goto failed
+)
+echo [OK] Local agent is ready.
+echo.
+
+echo [INFO] Opening NEX DIVE desktop...
+%PYTHON_CMD% desktop.py
+set "APP_EXIT=%ERRORLEVEL%"
+if not "%APP_EXIT%"=="0" (
   echo.
-  echo Optional live Korean voice recognition is not installed.
-  choice /c YN /n /m "Install it now? [Y/N] "
-  if errorlevel 2 goto voice_skipped
-  py -c "import sys; raise SystemExit(0 if (3,11) <= sys.version_info[:2] <= (3,12) else 1)"
-  if errorlevel 1 (
-    echo Live voice requires Python 3.11 or 3.12. Install a supported Python version first.
-    goto voice_skipped
-  )
-  echo Installing local streaming voice dependencies. This may take several minutes...
-  py -m pip install --user -r requirements-voice.txt
-  if errorlevel 1 (
-    echo Voice installation failed. You can retry with install_voice.bat.
-    goto voice_skipped
-  )
-  py -c "from RealtimeSTT import AudioToTextRecorder"
-  if errorlevel 1 (
-    echo Voice engine verification failed. Retry with install_voice.bat.
-    goto voice_skipped
-  )
-  echo Local live voice recognition is ready.
+  echo [ERROR] NEX DIVE desktop stopped with exit code %APP_EXIT%.
+  echo Copy the error text above and send it for diagnosis.
+) else (
+  echo.
+  echo NEX DIVE desktop was closed.
 )
-:voice_skipped
+goto finish
 
-powershell -NoProfile -Command "try { $health=Invoke-RestMethod -Uri 'http://127.0.0.1:8765/health' -TimeoutSec 1; if ($health.ok) { exit 0 } } catch {}; exit 1"
-if errorlevel 1 start "NEX DIVE Agent" cmd /k py agent.py
-powershell -NoProfile -Command "$deadline=(Get-Date).AddSeconds(15); do { try { $health=Invoke-RestMethod -Uri 'http://127.0.0.1:8765/health' -TimeoutSec 1; if ($health.ok) { exit 0 } } catch {}; Start-Sleep -Milliseconds 300 } while ((Get-Date) -lt $deadline); exit 1"
-if errorlevel 1 (
-  echo NEX DIVE agent did not become ready within 15 seconds.
-  pause
-  exit /b 1
-)
-py desktop.py
+:install_failed
+echo.
+echo [ERROR] Dependency installation failed.
+echo Check your internet connection and the installation messages above.
+goto failed
+
+:failed
+echo.
+echo NEX DIVE could not start. This window will remain open.
+:finish
+echo.
+pause
+endlocal
