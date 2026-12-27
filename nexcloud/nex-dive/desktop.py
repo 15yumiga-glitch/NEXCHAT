@@ -309,9 +309,14 @@ class DiveWindow:
 
     def update_voice_state(self, state):
         self.screen_status.configure(text=state)
-        if state.startswith("음성 엔진이 설치되지") or state.startswith("음성 인식 오류:"):
+        if state.startswith("음성 엔진이 설치되지"):
             self.voice_mode_active = False
             self.voice_button.configure(text="음성 입력", bg="#276749")
+            self.write("설치 안내", "PowerShell에서 다음 명령을 실행해 줘: py -m pip install -r requirements-voice.txt")
+        elif state.startswith("음성 인식 오류:"):
+            self.voice_mode_active = False
+            self.voice_button.configure(text="음성 입력", bg="#276749")
+            self.write("음성 오류", state)
 
     def on_voice_text(self, text):
         try:
