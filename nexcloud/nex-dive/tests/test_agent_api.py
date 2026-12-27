@@ -172,6 +172,14 @@ class AgentApiTests(unittest.TestCase):
         self.assertEqual(report["failed"], 0)
         self.assertEqual(self.request_json("/v1/practice/status")["runs"], 1)
 
+    def test_self_practice_examples_are_reused_for_future_commands(self):
+        self.request_json("/v1/practice/run", {})
+        result = self.request_json("/v1/think", {"text": "메모장 오픈해 줘"})
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["intent"], "open_app")
+        self.assertEqual(result["plan"][0]["app"], "notepad")
+        self.assertEqual(result["execution"], "not_started")
+
 
 if __name__ == "__main__":
     unittest.main()
