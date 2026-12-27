@@ -58,7 +58,10 @@ def analyze_screen(image, model: str | None = None, timeout: int = 90) -> str:
         raise RuntimeError("로컬 비전 모델의 응답을 읽지 못했어.") from exc
     if not isinstance(result, dict):
         raise RuntimeError("로컬 비전 모델 응답 형식이 올바르지 않아.")
-    text = result.get("message", {}).get("content", "")
+    message = result.get("message")
+    if not isinstance(message, dict):
+        raise RuntimeError("로컬 비전 모델 응답에 메시지가 없어.")
+    text = message.get("content", "")
     if not isinstance(text, str) or not text.strip():
         raise RuntimeError("비전 모델이 설명을 반환하지 않았어.")
     return text.strip()
