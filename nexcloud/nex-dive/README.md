@@ -1,6 +1,6 @@
 # NEX DIVE — local-first learning desktop agent
 
-NEX DIVE is an experimental Windows desktop companion. This v0.7 foundation release
+NEX DIVE is an experimental Windows desktop companion. This v0.8 foundation release
 runs locally, stores user-taught routines on the PC, and executes only a short
 allowlist of desktop app launches.
 
