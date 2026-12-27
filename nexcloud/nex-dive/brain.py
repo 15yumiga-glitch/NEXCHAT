@@ -26,6 +26,7 @@ def load_examples() -> list[dict]:
 
 
 def _negative_app_request(phrase: str) -> bool:
+    phrase = phrase.rsplit("말고", 1)[-1].strip()
     for alias in sorted(APP_ALIASES, key=len, reverse=True):
         if alias in phrase:
             tail = phrase.split(alias, 1)[1]
