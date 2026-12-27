@@ -489,6 +489,7 @@ class DiveWindow:
             if listener:
                 listener.stop()
             self.voice_button.configure(text="음성 입력", bg="#276749")
+            self.mini_voice_button.configure(text="🎙", bg="#176044")
             self.screen_status.configure(text="마이크 꺼짐")
             self.write("NEX DIVE", "실시간 음성 인식을 중지했어.")
             return
@@ -496,6 +497,7 @@ class DiveWindow:
         self.voice_last_dispatched = ""
         self.refresh_voice_triggers()
         self.voice_button.configure(text="음성 듣는 중 · 끄기", bg="#9a5b24")
+        self.mini_voice_button.configure(text="●", bg="#9a5b24")
         self.screen_status.configure(text="마이크 준비 중 · PC 내부 실시간 음성 인식")
         self.voice_listener = RealtimeVoiceListener(
             on_text=self.on_voice_text,
@@ -526,10 +528,12 @@ class DiveWindow:
         if state.startswith("음성 엔진이 설치되지"):
             self.voice_mode_active = False
             self.voice_button.configure(text="음성 입력", bg="#276749")
+            self.mini_voice_button.configure(text="🎙", bg="#176044")
             self.write("설치 안내", "PowerShell에서 다음 명령을 실행해 줘: py -m pip install -r requirements-voice.txt")
         elif state.startswith("음성 인식 오류:"):
             self.voice_mode_active = False
             self.voice_button.configure(text="음성 입력", bg="#276749")
+            self.mini_voice_button.configure(text="🎙", bg="#176044")
             self.write("음성 오류", state)
 
     def on_voice_text(self, text):
@@ -863,6 +867,7 @@ class DiveWindow:
         if listener:
             listener.stop()
         self.voice_button.configure(text="음성 입력", bg="#276749")
+        self.mini_voice_button.configure(text="🎙", bg="#176044")
         self.screen_status.configure(text="마이크 꺼짐 · 작업 중지 요청")
         self.screen_control_enabled = False
         self.control_button.configure(text="화면 조작: 꺼짐", bg="#7f343b")
