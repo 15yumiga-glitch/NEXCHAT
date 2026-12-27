@@ -5,6 +5,7 @@ import unittest
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.request import Request, urlopen
+from urllib.error import HTTPError
 from unittest.mock import patch
 
 from learning import LearningStore
@@ -56,6 +57,33 @@ class AgentApiTests(unittest.TestCase):
         self.assertTrue(forgotten["ok"])
         self.assertTrue(forgotten["removed"])
         self.assertEqual(self.request_json("/v1/tasks")["tasks"], [])
+
+    def test_forget_endpoint_rejects_external_origin(self):
+        request = Request(
+            self.url + "/v1/forget",
+            data=json.dumps({"trigger": "작업"}).encode("utf-8"),
+            headers={
+                "Host": "127.0.0.1:8765",
+                "Origin": "https://attacker.example",
+                "Content-Type": "application/json",
+            },
+        )
+        with self.assertRaises(HTTPError) as caught:
+            urlopen(request, timeout=3)
+        self.assertEqual(caught.exception.code, 403)
+
+    def test_forget_endpoint_rejects_invalid_trigger(self):
+        request = Request(
+            self.url + "/v1/forget",
+            data=json.dumps({"trigger": ""}).encode("utf-8"),
+            headers={
+                "Host": "127.0.0.1:8765",
+                "Content-Type": "application/json",
+            },
+        )
+        with self.assertRaises(HTTPError) as caught:
+            urlopen(request, timeout=3)
+        self.assertEqual(caught.exception.code, 400)
 
     def test_forget_unknown_routine_is_safe_noop(self):
         result = self.request_json("/v1/forget", {"trigger": "없는 작업"})
