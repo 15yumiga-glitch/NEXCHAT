@@ -1,6 +1,6 @@
 """Minimal always-on-top NEX DIVE desktop companion."""
 import json, tkinter as tk
-from tkinter import messagebox
+from tkinter import messagebox, simpledialog
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
 API = "http://127.0.0.1:8765"
@@ -18,7 +18,10 @@ class DiveWindow:
         bottom = tk.Frame(root, bg="#20232b", padx=10, pady=10); bottom.pack(fill="x")
         self.entry = tk.Entry(bottom, bg="#303541", fg="white", insertbackground="white", relief="flat")
         self.entry.pack(fill="x", ipady=9); self.entry.bind("<Return>", lambda _e: self.send())
-        tk.Button(bottom, text="보내기", command=self.send, bg="#5865f2", fg="white", relief="flat", padx=12, pady=7).pack(anchor="e", pady=(8,0))
+        tools = tk.Frame(bottom, bg="#20232b"); tools.pack(fill="x", pady=(8,0))
+        tk.Button(tools, text="가르치기", command=self.teach, bg="#343a46", fg="white", relief="flat", padx=10, pady=6).pack(side="left")
+        tk.Button(tools, text="배운 작업", command=self.show_tasks, bg="#343a46", fg="white", relief="flat", padx=10, pady=6).pack(side="left", padx=6)
+        tk.Button(tools, text="보내기", command=self.send, bg="#5865f2", fg="white", relief="flat", padx=12, pady=6).pack(side="right")
         self.write("안내", "현재는 텍스트 대화와 저장된 루틴 재사용을 지원해. 음성 대화는 아직 연결 전이야.")
     def write(self, who, text):
         self.log.configure(state="normal"); self.log.insert("end", f"{who}\n{text}\n\n"); self.log.see("end"); self.log.configure(state="disabled")
@@ -26,6 +29,31 @@ class DiveWindow:
         data = json.dumps(payload).encode() if payload is not None else None
         req = Request(API+path, data=data, headers={"Content-Type":"application/json"} if data else {})
         with urlopen(req, timeout=8) as res: return json.loads(res.read().decode("utf-8"))
+    def teach(self):
+        trigger = simpledialog.askstring("NEX DIVE 학습", "어떤 말로 이 작업을 실행할까?\\n예: 작업공간 준비해", parent=self.root)
+        if not trigger: return
+        raw = simpledialog.askstring("실행 순서", "실행할 앱을 순서대로 입력해 줘.\\n예: 메모장, 계산기\\n허용 앱: 메모장, 계산기, 그림판, 파일 탐색기", parent=self.root)
+        if not raw: return
+        aliases = {"메모장":"notepad", "계산기":"calculator", "그림판":"paint", "파일 탐색기":"explorer", "탐색기":"explorer"}
+        apps = [aliases.get(item.strip().lower(), item.strip().lower()) for item in raw.split(",") if item.strip()]
+        try:
+            self.request("/v1/learn", {"trigger": trigger, "steps": [{"app": app} for app in apps]})
+            self.write("NEX LEARNING", f"'{trigger}' 작업을 저장했어. 다음부터 이 말로 불러올 수 있어.")
+        except (URLError, HTTPError, TimeoutError, ValueError) as exc:
+            messagebox.showerror("NEX DIVE", f"학습 저장 실패: {exc}")
+
+    def show_tasks(self):
+        try:
+            result = self.request("/v1/tasks")
+            tasks = result.get("tasks", [])
+            if not tasks:
+                self.write("NEX MEMORY", "아직 저장된 작업이 없어.")
+                return
+            summary = "\\n".join(f"• {task.get('trigger')}: " + " → ".join(step.get("app", "") for step in task.get("steps", [])) for task in tasks)
+            messagebox.showinfo("NEX MEMORY — 배운 작업", summary)
+        except (URLError, HTTPError, TimeoutError, ValueError) as exc:
+            messagebox.showerror("NEX DIVE", f"기억을 불러오지 못했어: {exc}")
+
     def send(self):
         phrase = self.entry.get().strip()
         if not phrase: return
