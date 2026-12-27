@@ -90,6 +90,13 @@ class AgentApiTests(unittest.TestCase):
             urlopen(request, timeout=3)
         self.assertEqual(caught.exception.code, 400)
 
+    def test_health_reports_current_agent_version(self):
+        request = Request(self.url + "/health", headers={"Host": "127.0.0.1:8765"})
+        with urlopen(request, timeout=3) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["version"], "1.1.0")
+
     def test_learned_routine_is_returned_as_ordered_think_plan(self):
         self.request_json(
             "/v1/learn",
