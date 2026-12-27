@@ -33,6 +33,7 @@ class BrainTests(unittest.TestCase):
         self.store.teach("내 작업공간 준비", [{"app": "notepad"}])
         result = think("내 작업공간 준비", self.store)
         self.assertEqual(result["intent"], "reuse_learned_task")
+        self.assertEqual(result["trigger"], "내 작업공간 준비")
         self.assertEqual(result["plan"][0]["app"], "notepad")
     def test_negated_app_request_does_not_launch(self):
         result = think("계산기 열지 마", self.store)
