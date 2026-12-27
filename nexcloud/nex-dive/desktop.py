@@ -4,7 +4,7 @@ from tkinter import messagebox, simpledialog
 from PIL import ImageTk
 from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen, press_key, set_process_dpi_awareness, list_visible_windows
 from vision import analyze_screen, locate_click_target
-from voice import RealtimeVoiceListener, is_action_ready
+from voice import RealtimeVoiceListener, next_action_segment, normalize_live_text
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
 API = "http://127.0.0.1:8765"
@@ -312,13 +312,14 @@ class DiveWindow:
         if not is_action_ready(text):
             self.screen_status.configure(text=f"실시간 인식 중: {text[-55:]}")
             return
-        phrase = normalize(text)
-        if phrase == self.voice_last_dispatched:
+        phrase = next_action_segment(self.voice_last_dispatched, text)
+        if not phrase:
+            self.screen_status.configure(text=f"실시간 인식 중: {text[-55:]}")
             return
+        self.voice_last_dispatched = normalize_live_text(text)
         if self.busy:
             self.screen_status.configure(text="명령 인식 완료 · 이전 작업이 끝나면 다시 말해 줘.")
             return
-        self.voice_last_dispatched = phrase
         self.entry_var.set("")
         self.write("실시간 음성 명령", phrase)
         self.busy = True
