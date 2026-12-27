@@ -14,6 +14,11 @@ def normalize(text: str) -> str:
     return re.sub(r"\s+", " ", text.strip().lower())
 
 
+def normalize_key(text: str) -> str:
+    """Normalize trigger identity while ignoring optional whitespace."""
+    return re.sub(r"\s+", "", normalize(text))
+
+
 class LearningStore:
     """JSON-backed routine store; a lock prevents concurrent request corruption."""
     def __init__(self, path: str | None = None):
