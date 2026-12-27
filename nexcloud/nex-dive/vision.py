@@ -13,6 +13,25 @@ OLLAMA_CHAT_URL = "http://127.0.0.1:11434/api/chat"
 DEFAULT_MODEL = "qwen2.5vl:3b"
 
 
+def vision_model_available(timeout: float = 1.2) -> bool:
+    """Check whether the configured local Ollama vision model is already installed."""
+    request = Request("http://127.0.0.1:11434/api/tags", headers={"Accept": "application/json"})
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (URLError, OSError, json.JSONDecodeError, UnicodeDecodeError):
+        return False
+    models = payload.get("models", []) if isinstance(payload, dict) else []
+    expected = os.environ.get("NEX_DIVE_VISION_MODEL", DEFAULT_MODEL)
+    for item in models:
+        if not isinstance(item, dict):
+            continue
+        name = item.get("name") or item.get("model")
+        if isinstance(name, str) and name == expected:
+            return True
+    return False
+
+
 def image_to_base64(image) -> str:
     buffer = io.BytesIO()
     image.save(buffer, format="PNG")
