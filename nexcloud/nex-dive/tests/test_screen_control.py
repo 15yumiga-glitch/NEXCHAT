@@ -38,6 +38,8 @@ class ScreenControlTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "SYSTEM_CRITICAL"):
             validate_key("CTRL+ALT+DELETE")
         with self.assertRaisesRegex(ValueError, "SYSTEM_CRITICAL"):
+            validate_key("ALT+CTRL+DEL")
+        with self.assertRaisesRegex(ValueError, "SYSTEM_CRITICAL"):
             validate_key("WIN+L")
 
     def test_spoken_f_key_and_extended_named_keys_are_normalized(self):
