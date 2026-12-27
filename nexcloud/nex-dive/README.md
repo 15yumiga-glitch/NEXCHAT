@@ -17,7 +17,7 @@ launches plus explicitly confirmed desktop input actions.
 - voice.py: optional Korean streaming speech recognition through local RealtimeSTT, dispatching stabilized complete commands immediately without a fixed post-speech delay.
 - requirements-voice.txt: optional RealtimeSTT recommended local speech-recognition and CPU VAD dependencies for microphone input.
 - tests/: 78 unit and local API integration tests covering intent planning, learning, screen controls, local request security, and local vision target validation.
-- The desktop window includes a guided routine editor: add allowlisted app/key steps individually, reorder or remove them, and save the exact sequence. Unknown actions are rejected instead of guessed. Saved routines can be inspected, edited, and deleted. Saying “기억해” or correcting NEX BRAIN opens the teaching dialog automatically; correction pre-fills the last matched routine so its steps can be replaced.
+- The desktop window includes a guided routine editor: add allowlisted app/key steps individually, reorder or remove them, and save the exact sequence. Unknown actions are rejected instead of guessed. Saved routines can be inspected, executed after a confirmation prompt, edited, and deleted. Saying “기억해” or correcting NEX BRAIN opens the teaching dialog automatically; correction pre-fills the last matched routine so its steps can be replaced.
 
 NEX BRAIN classifies a starter set of Korean requests, avoids launching apps for clear negative or prohibited commands, handles “A 말고 B” alternatives and ordered multi-app commands, and reuses
 user-taught routines. It returns a structured plan through POST /v1/think.
@@ -38,7 +38,7 @@ Type a supported command such as "계산기 열어" or "메모장 열고 계산�
 POST JSON to http://127.0.0.1:8765/v1/learn:
 {"trigger":"작업공간 준비해","steps":[{"app":"notepad"},{"app":"calculator"}]}
 Then use the desktop window's "가르치기" button to open the guided editor. Add app/key steps one at a time, change their order with the move buttons, remove mistakes, and save the trigger plus ordered sequence. Keyboard steps are sent only to the selected window and require confirmation each time.
-The "배운 작업" button lists saved routines. Then say the trigger in the window.
+The "배운 작업" button lists saved routines and lets you inspect, run after confirmation, edit, or delete the selected routine. Then say the trigger in the window.
 
 ## NEX BRAIN
 POST JSON to http://127.0.0.1:8765/v1/think with {"text":"메모장 켜 줘"}.
