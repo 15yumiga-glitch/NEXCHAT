@@ -2,7 +2,7 @@
 import json, threading, tkinter as tk
 from tkinter import messagebox, simpledialog
 from PIL import ImageTk
-from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen
+from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen, press_key
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
 API = "http://127.0.0.1:8765"
@@ -22,6 +22,9 @@ class DiveWindow:
         tk.Button(screen_tools, text="화면 새로 보기", command=self.refresh_screen, bg="#343a46", fg="white", relief="flat", padx=8, pady=5).pack(side="left")
         self.control_button = tk.Button(screen_tools, text="화면 조작: 꺼짐", command=self.toggle_screen_control, bg="#7f343b", fg="white", relief="flat", padx=8, pady=5)
         self.control_button.pack(side="left", padx=6)
+        key_tools = tk.Frame(screen, bg="#20232b"); key_tools.pack(fill="x", pady=(6, 0))
+        for key_name, key_label in [("TAB", "Tab"), ("ENTER", "Enter"), ("ESC", "Esc"), ("UP", "↑"), ("DOWN", "↓"), ("LEFT", "←"), ("RIGHT", "→")]:
+            tk.Button(key_tools, text=key_label, command=lambda key=key_name: self.on_key_press(key), bg="#343a46", fg="white", relief="flat", padx=7, pady=4).pack(side="left", padx=(0, 4))
         self.screen_status = tk.Label(screen_tools, text="화면 캡처 안 함", bg="#20232b", fg="#9ca3af"); self.screen_status.pack(side="left", padx=6)
         self.preview = tk.Label(screen, text="화면을 보려면 ‘화면 새로 보기’를 눌러 줘.", bg="#111318", fg="#9ca3af", width=72, height=18)
         self.preview.pack(fill="both", expand=True, pady=(8, 0))
@@ -66,6 +69,22 @@ class DiveWindow:
             self.preview.configure(cursor="")
             self.screen_status.configure(text="화면 조작 꺼짐")
             self.write("NEX DIVE", "화면 조작을 껐어.")
+
+    def on_key_press(self, key):
+        if not self.screen_control_enabled:
+            self.screen_status.configure(text="먼저 ‘화면 조작’ 허용을 켜 줘.")
+            return
+        if not messagebox.askyesno(
+            "NEX DIVE 키보드 조작 확인",
+            f"현재 활성화된 창에 {key} 키를 한 번 보낼까?",
+            parent=self.root,
+        ):
+            return
+        try:
+            press_key(key, enabled=self.screen_control_enabled)
+            self.screen_status.configure(text=f"{key} 키 전송 · 화면 확인 필요")
+        except (OSError, PermissionError, ValueError) as exc:
+            messagebox.showerror("NEX DIVE 키보드 조작", str(exc), parent=self.root)
 
     def on_preview_click(self, event):
         if not self.screen_control_enabled:
