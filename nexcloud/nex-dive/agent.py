@@ -1,6 +1,6 @@
 """NEX DIVE local Windows agent with bounded learned routines."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import json, platform, subprocess
+import json, platform, subprocess, ipaddress
 from datetime import datetime, timezone
 from learning import ALLOWED_APPS, LearningStore, interpret
 from brain import think
@@ -23,7 +23,23 @@ class Handler(BaseHTTPRequestHandler):
         try: payload = json.loads(self.rfile.read(length))
         except (json.JSONDecodeError, UnicodeDecodeError): return None, "INVALID_JSON"
         return (payload, None) if isinstance(payload, dict) else (None, "JSON_OBJECT_REQUIRED")
+    def is_local_request(self):
+        try:
+            if not ipaddress.ip_address(self.client_address[0]).is_loopback:
+                return False
+        except ValueError:
+            return False
+        if self.headers.get("Host", "").lower() not in {f"{HOST}:{PORT}", f"localhost:{PORT}"}:
+            return False
+        origin = self.headers.get("Origin")
+        if origin and origin not in {f"http://{HOST}:{PORT}", f"http://localhost:{PORT}"}:
+            return False
+        referer = self.headers.get("Referer")
+        if referer and not (referer.startswith(f"http://{HOST}:{PORT}/") or referer.startswith(f"http://localhost:{PORT}/")):
+            return False
+        return True
     def do_GET(self):
+        if not self.is_local_request(): return self.send_json(403, {"error":"LOCAL_ONLY"})
         if self.path == "/health":
             return self.send_json(200, {"ok": True, "service": SERVICE, "version": "0.6.0", "mode": "local-only", "checkedAt": datetime.now(timezone.utc).isoformat()})
         if self.path == "/v1/capabilities":
@@ -31,6 +47,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/v1/tasks": return self.send_json(200, {"tasks": store.list_tasks()})
         return self.send_json(404, {"error":"NOT_FOUND"})
     def do_POST(self):
+        if not self.is_local_request(): return self.send_json(403, {"error":"LOCAL_ONLY"})
         payload, error = self.read_payload()
         if error: return self.send_json(400, {"error":error})
         if self.path == "/v1/think":
