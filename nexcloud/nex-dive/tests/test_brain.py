@@ -23,8 +23,12 @@ class BrainTests(unittest.TestCase):
         self.assertEqual(result["intent"], "stop")
         self.assertEqual(result["plan"], [])
     def test_teaching_and_correction_are_explicit(self):
-        self.assertEqual(think("이 작업을 기억해", self.store)["intent"], "teach")
-        self.assertEqual(think("아니 그게 아니라", self.store)["intent"], "correction")
+        teach = think("이 작업을 기억해", self.store)
+        correction = think("아니 그게 아니라", self.store)
+        self.assertEqual(teach["intent"], "teach")
+        self.assertTrue(teach["requires_teaching"])
+        self.assertEqual(correction["intent"], "correction")
+        self.assertTrue(correction["requires_teaching"])
     def test_learned_task_is_reused(self):
         self.store.teach("내 작업공간 준비", [{"app": "notepad"}])
         result = think("내 작업공간 준비", self.store)
