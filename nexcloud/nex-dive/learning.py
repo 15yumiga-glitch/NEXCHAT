@@ -215,6 +215,12 @@ def requested_key_details(utterance: str) -> tuple[str | None, int | None]:
         tokens = [token for token in re.split(r"[\s]+", prefix) if token]
         while tokens and tokens[-1] in ("키", "키를", "키가"):
             tokens.pop()
+        if tokens:
+            # Accept attached Korean particles and the no-space "A키/F5키" form.
+            for suffix in ("키를", "키가", "키는", "키", "을", "를", "은", "는", "이", "가"):
+                if tokens[-1].endswith(suffix) and len(tokens[-1]) > len(suffix):
+                    tokens[-1] = tokens[-1][:-len(suffix)]
+                    break
         for width in range(min(4, len(tokens)), 0, -1):
             candidate = " ".join(tokens[-width:])
             try:
