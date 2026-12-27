@@ -1,16 +1,125 @@
-"""Explicit, local-only primary-screen preview and click controls for Windows."""
+"""Explicit local screen and keyboard controls for Windows.
+
+Keyboard input accepts user-specified single keys and chords, but never free-form
+text injection. Actions still require an explicitly selected visible window and
+a confirmation in the desktop UI.
+"""
 from __future__ import annotations
 
 import platform
+import re
 
-ALLOWED_KEYS = {"ENTER": 0x0D, "ESC": 0x1B, "TAB": 0x09, "LEFT": 0x25, "UP": 0x26, "RIGHT": 0x27, "DOWN": 0x28}
+SPECIAL_KEYS = {
+    "ENTER": 0x0D, "RETURN": 0x0D, "ESC": 0x1B, "ESCAPE": 0x1B,
+    "TAB": 0x09, "SPACE": 0x20, "BACKSPACE": 0x08, "DELETE": 0x2E,
+    "DEL": 0x2E, "INSERT": 0x2D, "HOME": 0x24, "END": 0x23,
+    "PAGEUP": 0x21, "PAGEDOWN": 0x22, "UP": 0x26, "DOWN": 0x28,
+    "LEFT": 0x25, "RIGHT": 0x27, "CAPSLOCK": 0x14, "PRINTSCREEN": 0x2C,
+}
+MODIFIER_VKS = {"CTRL": 0x11, "ALT": 0x12, "SHIFT": 0x10, "WIN": 0x5B}
+MODIFIER_ALIASES = {
+    "CONTROL": "CTRL", "CONTROLKEY": "CTRL", "컨트롤": "CTRL", "컨트롤키": "CTRL", "Ctrl": "CTRL",
+    "알트": "ALT", "알트키": "ALT", "Alt": "ALT",
+    "시프트": "SHIFT", "쉬프트": "SHIFT", "Shift": "SHIFT",
+    "윈도우": "WIN", "윈도우키": "WIN", "Win": "WIN",
+}
+KEY_ALIASES = {
+    "엔터": "ENTER", "엔터키": "ENTER", "리턴": "ENTER",
+    "이스케이프": "ESC", "이스케이프키": "ESC", "탭": "TAB", "탭키": "TAB",
+    "스페이스": "SPACE", "스페이스바": "SPACE", "백스페이스": "BACKSPACE",
+    "삭제": "DELETE", "딜리트": "DELETE", "인서트": "INSERT",
+    "홈": "HOME", "엔드": "END", "페이지업": "PAGEUP", "페이지다운": "PAGEDOWN",
+    "위쪽": "UP", "위 화살표": "UP", "아래쪽": "DOWN", "아래 화살표": "DOWN",
+    "왼쪽": "LEFT", "왼쪽 화살표": "LEFT", "오른쪽": "RIGHT", "오른쪽 화살표": "RIGHT",
+}
+KOREAN_LETTER_NAMES = {
+    "에이": "A", "비": "B", "씨": "C", "디": "D", "이": "E", "에프": "F",
+    "지": "G", "에이치": "H", "아이": "I", "제이": "J", "케이": "K",
+    "엘": "L", "엠": "M", "엔": "N", "오": "O", "피": "P", "큐": "Q",
+    "알": "R", "에스": "S", "티": "T", "유": "U", "브이": "V",
+    "더블유": "W", "엑스": "X", "와이": "Y", "제트": "Z",
+}
+BLOCKED_CHORDS = {"CTRL+ALT+DELETE", "ALT+CTRL+DELETE", "WIN+L"}
 
 
 def validate_key(key: str) -> str:
-    normalized = str(key).strip().upper()
-    if normalized not in ALLOWED_KEYS:
-        raise ValueError("Only Enter, Esc, Tab, and arrow keys are allowed.")
+    """Return a normalized user-specified key or chord.
+
+    Accepts A-Z, 0-9, F1-F24, common navigation/editing keys, punctuation,
+    and chords containing CTRL/ALT/SHIFT/WIN plus exactly one non-modifier.
+    """
+    if not isinstance(key, str):
+        raise ValueError("KEY_MUST_BE_TEXT")
+    raw = key.strip()
+    if not raw or len(raw) > 32:
+        raise ValueError("KEY_REQUIRED")
+    raw = re.sub(r"\s*\+\s*", "+", raw)
+    raw = re.sub(r"\s+", " ", raw).strip()
+    for alias, canonical in MODIFIER_ALIASES.items():
+        raw = re.sub(rf"(?<![A-Za-z가-힣]){re.escape(alias)}(?![A-Za-z가-힣])", canonical, raw, flags=re.IGNORECASE)
+    for alias, canonical in sorted(KEY_ALIASES.items(), key=lambda item: len(item[0]), reverse=True):
+        raw = raw.replace(alias, canonical)
+    raw = re.sub(r"\s+", "+", raw.upper())
+    parts = [part for part in raw.split("+") if part]
+    if not parts or len(parts) > 4 or len(set(parts)) != len(parts):
+        raise ValueError("INVALID_KEY_CHORD")
+
+    modifiers = [part for part in parts if part in MODIFIER_VKS]
+    regular = [part for part in parts if part not in MODIFIER_VKS]
+    if len(regular) != 1:
+        raise ValueError("ONE_NON_MODIFIER_KEY_REQUIRED")
+    base = regular[0]
+    valid_base = (
+        base in SPECIAL_KEYS
+        or bool(re.fullmatch(r"F(?:[1-9]|1[0-9]|2[0-4])", base))
+        or bool(re.fullmatch(r"[A-Z0-9]", base))
+        or (len(base) == 1 and base.isascii() and not base.isspace() and not base.isalnum())
+    )
+    if not valid_base:
+        raise ValueError("UNSUPPORTED_KEY")
+    canonical_order = [name for name in ("CTRL", "ALT", "SHIFT", "WIN") if name in modifiers]
+    normalized = "+".join(canonical_order + [base])
+    if normalized in BLOCKED_CHORDS:
+        raise ValueError("SYSTEM_CRITICAL_CHORD_BLOCKED")
     return normalized
+
+
+def key_virtual_code(key: str) -> tuple[int, list[int]]:
+    """Resolve a normalized key to a Windows virtual key plus implicit modifiers."""
+    normalized = validate_key(key)
+    parts = normalized.split("+")
+    base = parts[-1]
+    implicit_modifiers = []
+    if base in SPECIAL_KEYS:
+        vk = SPECIAL_KEYS[base]
+    elif re.fullmatch(r"F(?:[1-9]|1[0-9]|2[4])", base):
+        vk = 0x70 + int(base[1:]) - 1
+    elif re.fullmatch(r"[A-Z0-9]", base):
+        vk = ord(base)
+    else:
+        if platform.system() != "Windows":
+            raise OSError("Character key mapping is available on Windows only.")
+        import ctypes
+        mapped = ctypes.windll.user32.VkKeyScanW(ord(base))
+        if mapped == -1:
+            raise ValueError("KEY_NOT_MAPPABLE")
+        vk = mapped & 0xFF
+        shift_state = (mapped >> 8) & 0xFF
+        if shift_state & 1:
+            implicit_modifiers.append(MODIFIER_VKS["SHIFT"])
+        if shift_state & 2:
+            implicit_modifiers.append(MODIFIER_VKS["CTRL"])
+        if shift_state & 4:
+            implicit_modifiers.append(MODIFIER_VKS["ALT"])
+    explicit = [MODIFIER_VKS[item] for item in parts[:-1]]
+    modifiers = list(dict.fromkeys(explicit + implicit_modifiers))
+    return vk, modifiers
+
+
+EXTENDED_KEYS = {
+    SPECIAL_KEYS[name] for name in
+    ("DELETE", "INSERT", "HOME", "END", "PAGEUP", "PAGEDOWN", "UP", "DOWN", "LEFT", "RIGHT", "PRINTSCREEN")
+}
 
 
 def map_preview_to_screen(
@@ -64,9 +173,8 @@ def click_primary_screen(x: int, y: int, *, enabled: bool) -> None:
         raise ValueError("Click coordinates are outside the primary screen.")
     if not user32.SetCursorPos(int(x), int(y)):
         raise OSError("Could not move the cursor.")
-    user32.mouse_event(0x0002, 0, 0, 0, 0)  # left button down
-    user32.mouse_event(0x0004, 0, 0, 0, 0)  # left button up
-
+    user32.mouse_event(0x0002, 0, 0, 0, 0)
+    user32.mouse_event(0x0004, 0, 0, 0, 0)
 
 
 def list_visible_windows() -> list[tuple[int, str]]:
@@ -101,7 +209,7 @@ def list_visible_windows() -> list[tuple[int, str]]:
 
 
 def press_key(key: str, *, enabled: bool, target_hwnd: int | None = None) -> None:
-    """Send one allowlisted key to a user-selected visible window."""
+    """Send one explicitly approved key/chord to the selected visible target."""
     if not enabled:
         raise PermissionError("Enable screen control in the visible NEX DIVE window first.")
     if platform.system() != "Windows":
@@ -111,15 +219,27 @@ def press_key(key: str, *, enabled: bool, target_hwnd: int | None = None) -> Non
     normalized = validate_key(key)
     import ctypes, time
     user32 = ctypes.windll.user32
-    if not user32.IsWindow(ctypes.c_void_p(target_hwnd)) or not user32.IsWindowVisible(ctypes.c_void_p(target_hwnd)):
+    hwnd = ctypes.c_void_p(target_hwnd)
+    if not user32.IsWindow(hwnd) or not user32.IsWindowVisible(hwnd):
         raise ValueError("The selected target window is no longer available.")
-    if not user32.SetForegroundWindow(ctypes.c_void_p(target_hwnd)):
+    if not user32.SetForegroundWindow(hwnd):
         raise OSError("Windows did not allow focusing the selected target window.")
     time.sleep(0.12)
-    vk = ALLOWED_KEYS[normalized]
-    user32.keybd_event(vk, 0, 0, 0)
-    user32.keybd_event(vk, 0, 0x0002, 0)
 
+    vk, modifiers = key_virtual_code(normalized)
+    key_up = 0x0002
+    extended = 0x0001
+    pressed = []
+    try:
+        for modifier in modifiers:
+            user32.keybd_event(modifier, 0, 0, 0)
+            pressed.append(modifier)
+        flags = extended if vk in EXTENDED_KEYS else 0
+        user32.keybd_event(vk, 0, flags, 0)
+        user32.keybd_event(vk, 0, flags | key_up, 0)
+    finally:
+        for modifier in reversed(pressed):
+            user32.keybd_event(modifier, 0, key_up, 0)
 
 
 def start_windows_voice_typing() -> None:
