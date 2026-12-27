@@ -91,7 +91,7 @@ class DiveWindow:
             self.screen_status.configure(text="화면 조작 꺼짐")
             self.write("NEX DIVE", "화면 조작을 껐어.")
 
-    def select_target_window(self):
+    def select_target_window(self, on_selected=None, on_cancel=None):
         try:
             windows = list_visible_windows()
         except OSError as exc:
@@ -118,9 +118,14 @@ class DiveWindow:
             self.target_window_hwnd, self.target_window_title = windows[selection[0]]
             self.target_window_button.configure(text=f"대상: {self.target_window_title[:16]}")
             dialog.destroy()
+            if on_selected: on_selected()
         actions = tk.Frame(dialog, bg="#20232b", padx=10, pady=8); actions.pack(fill="x")
         tk.Button(actions, text="선택", command=choose, bg="#276749", fg="white", relief="flat", padx=12, pady=6).pack(side="right")
-        tk.Button(actions, text="취소", command=dialog.destroy, bg="#343a46", fg="white", relief="flat", padx=12, pady=6).pack(side="right", padx=6)
+        def cancel_selection():
+            dialog.destroy()
+            if on_cancel: on_cancel()
+        dialog.protocol("WM_DELETE_WINDOW", cancel_selection)
+        tk.Button(actions, text="취소", command=cancel_selection, bg="#343a46", fg="white", relief="flat", padx=12, pady=6).pack(side="right", padx=6)
 
     def on_key_press(self, key):
         if not self.screen_control_enabled:
@@ -265,6 +270,20 @@ class DiveWindow:
         self.cancel_requested.clear()
         threading.Thread(target=self.process_phrase, args=(phrase,), daemon=True).start()
 
+    def wait_for_target_window(self):
+        completed = threading.Event()
+        outcome = {"selected": False}
+        self.root.after(
+            0,
+            self.select_target_window,
+            lambda: (outcome.update(selected=True), completed.set()),
+            completed.set,
+        )
+        while not completed.wait(0.1):
+            if self.cancel_requested.is_set():
+                return False
+        return outcome["selected"]
+
     def confirm_and_press_key(self, key):
         completed = threading.Event()
         outcome = {"approved": False}
@@ -285,6 +304,8 @@ class DiveWindow:
                 messagebox.showerror("NEX DIVE 키보드 조작", str(exc), parent=self.root)
             finally:
                 completed.set()
+        if not self.target_window_hwnd and not self.wait_for_target_window():
+            return False
         self.root.after(0, ask_on_ui)
         while not completed.wait(0.1):
             if self.cancel_requested.is_set():
@@ -315,6 +336,9 @@ class DiveWindow:
                     self.root.after(0, self.write, "NEX AI", f"{step['key']} 키 입력 완료")
                 else:
                     done = self.request("/v1/actions/open-app", {"app":step["app"]})
+                    self.target_window_hwnd = None
+                    self.target_window_title = ""
+                    self.root.after(0, self.target_window_button.configure, {"text": "대상 창: 선택 안 됨"})
                     self.root.after(0, self.write, "NEX AI", f"{step['app']} 실행 완료 (PID {done.get('pid')})")
             if not result.get("plan"):
                 return
