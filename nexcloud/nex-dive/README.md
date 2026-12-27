@@ -10,7 +10,7 @@ allowlist of desktop app launches.
 - learning.py: persistent routine memory, thread-safe writes, and deterministic intent matching.
 - training/basic_ko.json: inspectable starter examples for Korean intents.
 - desktop.py: always-on-top companion with text interaction, a manually refreshed local screen preview, confirmation-gated preview clicks, allowlisted keyboard keys sent only to a user-selected window, and a button that opens Windows voice typing, plus background task handling, and a stop control.
-- screen_control.py: primary-screen capture and guarded mouse click helpers; screenshots stay in memory and are not uploaded or saved.
+- screen_control.py: primary-screen capture, guarded mouse clicks, selected-window keyboard input, and Windows voice-typing launch; screenshots stay in memory and are not saved.
 - requirements.txt: Pillow for screen preview rendering.
 - security.py: loopback client, Host, Origin, and Referer checks for the local HTTP agent.
 - vision.py: optional screenshot description through a local Ollama vision model; the image is sent only to 127.0.0.1:11434.
@@ -20,8 +20,7 @@ allowlist of desktop app launches.
 NEX BRAIN classifies a starter set of Korean requests, avoids launching apps for clear negative or prohibited commands, handles “A 말고 B” alternatives and ordered multi-app commands, and reuses
 user-taught routines. It returns a structured plan through POST /v1/think.
 The starter examples are transparent rule-based examples, not neural-network
-fine-tuning. Learning stores user-defined routines as structured steps, tolerates Korean spacing differences, and prefers the most specific matching trigger. Speech recognition, continuous voice conversation, screen demonstration learning,
-continuous in-app voice recognition, autonomous visual planning, and direct semantic click-target selection are not implemented yet. Local visual description is available only when the optional Ollama vision model is installed. The “음성 입력” button opens Windows 11 voice typing (Win+H) after focusing the command field; Windows handles the microphone, and the user presses Enter to submit the recognized text. The
+fine-tuning. Learning stores user-defined routines as structured steps, tolerates Korean spacing differences, and prefers the most specific matching trigger. Continuous in-app voice recognition, screen demonstration learning, autonomous visual planning, and direct semantic click-target selection are not implemented yet. Local visual description is available only when the optional Ollama vision model is installed. The “음성 입력” button opens Windows 11 voice typing (Win+H) after focusing the command field; Windows handles the microphone, and the user presses Enter to submit the recognized text. The
 first screen-control step is manual: the user clicks “화면 새로 보기” to capture the
 primary display locally with Windows DPI awareness, then optionally clicks “로컬 AI 분석” (requires a local Ollama vision model) and explicitly enables control; every preview click and each supported key (Tab, Enter, Esc, arrow keys) requires a separate confirmation. Keyboard input is sent only to a visible window the user explicitly selected from the window list. The microphone is never opened by NEX DIVE itself. Captures are not stored or sent to the agent server. If the user requests AI analysis, the screenshot is sent only to the local Ollama service on 127.0.0.1:11434; no cloud vision API is used. The stop control prevents remaining steps in a multi-app routine from starting; it cannot close apps that have already launched.
 
@@ -36,7 +35,7 @@ Type a supported command such as "계산기 열어" or "메모장 열고 계산�
 ## Teach a routine
 POST JSON to http://127.0.0.1:8765/v1/learn:
 {"trigger":"작업공간 준비해","steps":[{"app":"notepad"},{"app":"calculator"}]}
-Then use the desktop window's "가르치기" button to save a trigger and app sequence.
+Then use the desktop window's "가르치기" button to save a trigger and an ordered app/key sequence. Keyboard steps are sent only to the selected window and require confirmation each time.
 The "배운 작업" button lists saved routines. Then say the trigger in the window.
 
 ## NEX BRAIN
@@ -51,4 +50,4 @@ GitHub Actions runs the unit tests automatically when this branch changes.
 - Only calculator, Notepad, Paint, and Explorer can be launched.
 - No shell strings, arbitrary scripts, file deletion, password entry, purchases,
   or unattended external messaging are supported.
-- Routine steps are validated against the allowlist before storage and execution.
+- Routine app steps are validated against the app allowlist; keyboard steps are validated against the fixed key allowlist before storage and require per-action confirmation.
