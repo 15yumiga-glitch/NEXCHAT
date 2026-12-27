@@ -7,7 +7,7 @@ API = "http://127.0.0.1:8765"
 
 class DiveWindow:
     def __init__(self, root):
-        self.root = root; self.busy = False; self.cancel_requested = threading.Event(); root.title("NEX DIVE"); root.geometry("360x430")
+        self.root = root; self.busy = False; self.last_trigger = ""; self.cancel_requested = threading.Event(); root.title("NEX DIVE"); root.geometry("360x430")
         root.attributes("-topmost", True); root.configure(bg="#17191f")
         head = tk.Frame(root, bg="#20232b", padx=12, pady=10); head.pack(fill="x")
         tk.Label(head, text="NEX DIVE", fg="white", bg="#20232b", font=("Segoe UI",12,"bold")).pack(side="left")
@@ -44,6 +44,7 @@ class DiveWindow:
                 self.write("NEX LEARNING", "기존 작업을 유지했어.")
                 return
             self.request("/v1/learn", {"trigger": trigger, "steps": [{"app": app} for app in apps]})
+            self.last_trigger = trigger
             self.write("NEX LEARNING", f"'{trigger}' 작업을 저장했어. 다음부터 이 말로 불러올 수 있어.")
         except (URLError, HTTPError, TimeoutError, ValueError) as exc:
             messagebox.showerror("NEX DIVE", f"학습 저장 실패: {exc}")
@@ -82,6 +83,8 @@ class DiveWindow:
     def process_phrase(self, phrase):
         try:
             result = self.request("/v1/think", {"text":phrase})
+            if result.get("trigger"):
+                self.root.after(0, setattr, self, "last_trigger", result["trigger"])
             self.root.after(0, self.write, "NEX AI", result.get("reply", "요청을 이해하지 못했어."))
             if result.get("requires_teaching"):
                 self.root.after(0, self.teach)
