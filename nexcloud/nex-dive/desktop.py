@@ -6,6 +6,7 @@ from screen_control import capture_primary_screen, map_preview_to_screen, click_
 from vision import analyze_screen, locate_click_target
 from voice import RealtimeVoiceListener, next_action_segment, next_learned_trigger, normalize_live_text
 from learning import parse_routine_steps, normalize_key
+from screen_control import validate_key
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
 API = "http://127.0.0.1:8765"
@@ -31,6 +32,8 @@ class DiveWindow:
         self.expanded = False
         self.agent_connected = False
         self.agent_probe_running = False
+        self.startup_practice_started = False
+        self.practice_running = False
 
         root.title("NEX DIVE")
         root.geometry("310x54")
@@ -141,16 +144,16 @@ class DiveWindow:
             bg="#315b80", fg="white", activebackground="#3d76a5",
             relief="flat", padx=8, pady=4, takefocus=True,
         ).pack(side="left", padx=(0, 6))
-        for key_name, key_label in [
-            ("TAB", "Tab"), ("ENTER", "Enter"), ("ESC", "Esc"),
-            ("UP", "↑"), ("DOWN", "↓"), ("LEFT", "←"), ("RIGHT", "→"),
-        ]:
-            tk.Button(
-                key_tools, text=key_label,
-                command=lambda key=key_name: self.on_key_press(key),
-                bg="#343a46", fg="white", activebackground="#4b5563",
-                relief="flat", padx=8, pady=4, takefocus=True,
-            ).pack(side="left", padx=(0, 4))
+        tk.Button(
+            key_tools, text="키 직접 지정",
+            command=self.send_custom_key,
+            bg="#343a46", fg="white", activebackground="#4b5563",
+            relief="flat", padx=10, pady=5, takefocus=True, cursor="hand2",
+        ).pack(side="left", padx=(0, 6))
+        tk.Label(
+            key_tools, text="A · F5 · Ctrl+Shift+S · Space 등",
+            bg="#20232b", fg="#9ca3af", font=("Segoe UI", 8),
+        ).pack(side="left")
         self.preview = tk.Label(
             screen, text="‘화면 새로 보기’를 누르면 이곳에 미리보기가 표시돼.",
             bg="#111318", fg="#9ca3af", width=72, height=7,
@@ -185,6 +188,12 @@ class DiveWindow:
             bg="#7f343b", fg="white", activebackground="#a3444c",
             relief="flat", padx=10, pady=6, takefocus=True,
         ).pack(side="left")
+        self.practice_button = tk.Button(
+            tools, text="자가 연습", command=self.run_practice,
+            bg="#244b78", fg="white", activebackground="#3475b8",
+            relief="flat", padx=9, pady=6, takefocus=True,
+        )
+        self.practice_button.pack(side="left", padx=5)
         self.voice_button = tk.Button(
             tools, text="음성 입력", command=self.voice_input,
             bg="#276749", fg="white", activebackground="#21845d",
@@ -253,6 +262,9 @@ class DiveWindow:
                 else:
                     self.mini_status_label.configure(text="● 연결 끊김", fg="#f07878")
                     self.agent_status_label.configure(text="● LOCAL AGENT 연결 끊김", fg="#f07878")
+                if connected and not self.startup_practice_started:
+                    self.startup_practice_started = True
+                    self.root.after(1200, self.run_practice)
                 self.root.after(4000, self.check_agent_connection)
 
             try:
@@ -420,6 +432,73 @@ class DiveWindow:
             if on_cancel: on_cancel()
         dialog.protocol("WM_DELETE_WINDOW", cancel_selection)
         tk.Button(actions, text="취소", command=cancel_selection, bg="#343a46", fg="white", relief="flat", padx=12, pady=6).pack(side="right", padx=6)
+
+    def send_custom_key(self):
+        if not self.screen_control_enabled:
+            messagebox.showinfo("NEX DIVE", "키를 보내려면 먼저 ‘화면 조작’ 허용을 켜 줘.", parent=self.root)
+            return
+
+        def ask_for_key():
+            raw = simpledialog.askstring(
+                "NEX DIVE — 키 직접 지정",
+                "보낼 키 또는 조합을 입력해 줘. 예: A, F5, Ctrl+Shift+S, Space",
+                parent=self.root,
+            )
+            if not raw:
+                return
+            try:
+                key = validate_key(raw)
+            except (TypeError, ValueError) as exc:
+                messagebox.showwarning(
+                    "NEX DIVE 키 입력",
+                    f"지원하지 않는 키 조합이야: {exc}",
+                    parent=self.root,
+                )
+                return
+            self.on_key_press(key)
+
+        if not self.target_window_hwnd:
+            self.select_target_window(on_selected=ask_for_key)
+        else:
+            ask_for_key()
+
+    def run_practice(self):
+        if self.practice_running:
+            return
+        if not self.agent_connected:
+            self.write("NEX PRACTICE", "로컬 에이전트에 연결되지 않아 연습을 시작하지 못했어.")
+            return
+        self.practice_running = True
+        self.practice_button.configure(text="연습 중…", state="disabled")
+        self.write("NEX PRACTICE", "가상 테스트 환경에서 명령 해석을 연습하고 있어. 실제 PC 조작은 하지 않아.")
+
+        def worker():
+            try:
+                response = self.request("/v1/practice/run", {})
+                report = response.get("report", {})
+                self.root.after(0, self.finish_practice, report, None)
+            except (URLError, HTTPError, TimeoutError, ValueError, KeyError) as exc:
+                self.root.after(0, self.finish_practice, None, str(exc))
+
+        threading.Thread(target=worker, name="NEX-DIVE-practice", daemon=True).start()
+
+    def finish_practice(self, report, error):
+        self.practice_running = False
+        self.practice_button.configure(text="자가 연습", state="normal")
+        if error:
+            self.write("NEX PRACTICE", f"연습 실패: {error}")
+            return
+        passed = report.get("passed", 0)
+        total = report.get("total", 0)
+        failed = report.get("failed", 0)
+        examples = report.get("dataset_examples", 0)
+        self.write(
+            "NEX PRACTICE",
+            f"연습 완료 · 성공 {passed}/{total} · 실패 {failed} · 사용자 학습 데이터 {examples}개",
+        )
+        if failed:
+            for item in report.get("failures", [])[:5]:
+                self.write("연습에서 찾은 문제", f"{item.get('text')}\n예상: {item.get('expected')}\n실제: {item.get('actual', item.get('error'))}")
 
     def on_key_press(self, key):
         if not self.screen_control_enabled:
@@ -637,10 +716,12 @@ class DiveWindow:
         def add_step(kind):
             choices = (["메모장", "계산기", "그림판", "파일 탐색기"]
                        if kind == "app" else
-                       ["Enter", "Tab", "Esc", "위쪽", "아래쪽", "왼쪽", "오른쪽"])
+                       ["Enter", "Tab", "Esc", "위쪽", "아래쪽", "왼쪽", "오른쪽",
+                        "직접 지정: A, F5, Ctrl+Shift+S, Space, Backspace"])
             chosen = simpledialog.askstring(
                 "단계 추가",
-                "추가할 항목을 정확히 입력해 줘:\n" + " · ".join(choices),
+                ("추가할 키 이름 또는 조합을 입력해 줘:\n" + " · ".join(choices)) if kind == "key"
+                else ("추가할 앱을 정확히 입력해 줘:\n" + " · ".join(choices)),
                 parent=dialog,
             )
             if not chosen:
