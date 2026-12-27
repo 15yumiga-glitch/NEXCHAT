@@ -18,7 +18,6 @@ class BrainTests(unittest.TestCase):
         result = think("계산기 실행해 줘", self.store)
         self.assertEqual(result["intent"], "open_app")
         self.assertEqual(result["plan"][0]["app"], "calculator")
-
     def test_stop_has_no_actions(self):
         result = think("지금 멈춰", self.store)
         self.assertEqual(result["intent"], "stop")
@@ -30,6 +29,13 @@ class BrainTests(unittest.TestCase):
         self.store.teach("내 작업공간 준비", [{"app": "notepad"}])
         result = think("내 작업공간 준비", self.store)
         self.assertEqual(result["intent"], "reuse_learned_task")
+        self.assertEqual(result["plan"][0]["app"], "notepad")
+    def test_negated_app_request_does_not_launch(self):
+        result = think("계산기 열지 마", self.store)
+        self.assertEqual(result["intent"], "no_action")
+        self.assertEqual(result["plan"], [])
+    def test_selecting_second_app_after_mal_go(self):
+        result = think("계산기 말고 메모장 열어", self.store)
         self.assertEqual(result["plan"][0]["app"], "notepad")
 
 if __name__ == "__main__":
