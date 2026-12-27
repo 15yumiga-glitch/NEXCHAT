@@ -40,6 +40,12 @@ class ScreenControlTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "SYSTEM_CRITICAL"):
             validate_key("WIN+L")
 
+    def test_spoken_f_key_and_extended_named_keys_are_normalized(self):
+        self.assertEqual(validate_key("에프 5"), "F5")
+        self.assertEqual(validate_key("NumPad 7"), "NUMPAD+7")
+        self.assertEqual(validate_key("한영"), "HANGUL")
+        self.assertEqual(validate_key("볼륨업"), "VOLUME_UP")
+
     def test_invalid_multi_key_chord_is_rejected(self):
         with self.assertRaises(ValueError):
             validate_key("A+B")
