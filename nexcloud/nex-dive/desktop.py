@@ -31,7 +31,7 @@ class DiveWindow:
         req = Request(API+path, data=data, headers={"Content-Type":"application/json"} if data else {})
         with urlopen(req, timeout=8) as res: return json.loads(res.read().decode("utf-8"))
     def teach(self):
-        trigger = simpledialog.askstring("NEX DIVE 학습", "어떤 말로 이 작업을 실행할까?\n예: 작업공간 준비해", parent=self.root)
+        trigger = simpledialog.askstring("NEX DIVE 학습", "어떤 말로 이 작업을 실행할까?\n예: 작업공간 준비해", initialvalue=self.last_trigger, parent=self.root)
         if not trigger: return
         raw = simpledialog.askstring("실행 순서", "실행할 앱을 순서대로 입력해 줘.\n예: 메모장, 계산기\n허용 앱: 메모장, 계산기, 그림판, 파일 탐색기", parent=self.root)
         if not raw: return
