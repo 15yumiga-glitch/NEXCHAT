@@ -13,7 +13,7 @@ practice_store = PracticeStore()
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "NEX-DIVE/1.0"
+    server_version = "NEX-DIVE/1.1"
     def send_json(self, status, payload):
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status); self.send_header("Content-Type", "application/json; charset=utf-8")
