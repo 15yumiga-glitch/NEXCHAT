@@ -480,6 +480,10 @@ class DiveWindow:
             self.root.after(0, self.finish_request)
 
     def close(self):
+        self.voice_mode_active = False
+        if self.voice_send_after:
+            self.root.after_cancel(self.voice_send_after)
+            self.voice_send_after = None
         self.screen_control_enabled = False
         self.screen_image = None
         self.preview_photo = None
