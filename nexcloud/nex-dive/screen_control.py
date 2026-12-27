@@ -79,6 +79,8 @@ def validate_key(key: str) -> str:
     parts = [canonical_aliases.get(part, part) for part in raw.split("+") if part]
     if not parts or len(parts) > 4 or len(set(parts)) != len(parts):
         raise ValueError("INVALID_KEY_CHORD")
+    if len(parts) == 1 and parts[0] in MODIFIER_VKS:
+        return parts[0]
 
     modifiers = [part for part in parts if part in MODIFIER_VKS]
     regular = [part for part in parts if part not in MODIFIER_VKS]
@@ -110,6 +112,8 @@ def key_virtual_code(key: str) -> tuple[int, list[int]]:
     """Resolve a normalized key to a Windows virtual key plus implicit modifiers."""
     normalized = validate_key(key)
     parts = normalized.split("+")
+    if len(parts) == 1 and parts[0] in MODIFIER_VKS:
+        return MODIFIER_VKS[parts[0]], []
     base = parts[-1]
     implicit_modifiers = []
     if base in SPECIAL_KEYS:
