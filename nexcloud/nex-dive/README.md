@@ -10,7 +10,7 @@ allowlist of desktop app launches.
 - learning.py: persistent routine memory, thread-safe writes, and deterministic intent matching.
 - training/basic_ko.json: inspectable starter examples for Korean intents.
 - desktop.py: small always-on-top companion window with text interaction, background task handling, and a stop control.
-- tests/: unit tests for intent planning, learning, reuse, and action allowlisting.
+- tests/: 21 unit tests for intent planning, learning, reuse, negation, multi-app order, and concurrent storage.
 - The desktop window includes buttons to teach a routine and inspect saved routines. Saying “기억해” or correcting NEX BRAIN opens the teaching dialog automatically; correction pre-fills the last matched routine so its steps can be replaced.
 
 NEX BRAIN classifies a starter set of Korean requests, avoids launching apps for clear negative commands, handles “A 말고 B” alternatives and ordered multi-app commands, and reuses
@@ -24,7 +24,7 @@ large-model reasoning, and visual UI control are not implemented yet. The stop c
 In PowerShell, start the agent with: py agent.py
 Or double-click start_nex_dive.bat to start both components.
 For manual startup, in a second PowerShell window run: py desktop.py
-Type a supported command such as "계산기 열어".
+Type a supported command such as "계산기 열어" or "메모장 열고 계산기 켜 줘". The "중지" button prevents the remaining steps of a multi-app routine from starting.
 
 ## Teach a routine
 POST JSON to http://127.0.0.1:8765/v1/learn:
