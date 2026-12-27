@@ -1,6 +1,6 @@
 # NEX DIVE — local-first learning desktop agent
 
-NEX DIVE is an experimental Windows desktop companion. This v0.9 foundation release
+NEX DIVE is an experimental Windows desktop companion. This v1.0 foundation release
 runs locally, stores user-taught routines on the PC, and executes allowlisted app
 launches plus explicitly confirmed desktop input actions.
 
@@ -9,23 +9,26 @@ launches plus explicitly confirmed desktop input actions.
 - brain.py: NEX BRAIN Korean intent classification and safe action planning.
 - learning.py: persistent routine memory, thread-safe writes, and deterministic intent matching.
 - training/basic_ko.json: inspectable starter examples for Korean intents.
-- desktop.py: always-on-top companion with text interaction, a manually refreshed local screen preview, local-AI target finding with marked preview and confirmation-gated clicks, allowlisted keyboard keys sent only to a user-selected window, and a button that opens Windows voice typing, plus background task handling, and a stop control.
+- desktop.py: always-on-top companion with text interaction and optional live microphone control, a manually refreshed local screen preview, local-AI target finding with marked preview and confirmation-gated clicks, allowlisted keyboard keys sent only to a user-selected window, and a button that opens Windows voice typing, plus background task handling, and a stop control.
 - screen_control.py: primary-screen capture, guarded mouse clicks, selected-window keyboard input, and Windows voice-typing launch; screenshots stay in memory and are not saved.
 - requirements.txt: Pillow for screen preview rendering.
 - security.py: loopback client, Host, Origin, and Referer checks for the local HTTP agent.
-- vision.py: optional screenshot description through a local Ollama vision model; the image is sent only to 127.0.0.1:11434.
-- tests/: 52 unit tests covering intent planning, learning, screen controls, local request security, and local vision target validation.
+- vision.py: optional screenshot description through a local Ollama vision model;
+- voice.py: optional Korean streaming speech recognition through local RealtimeSTT, dispatching stabilized complete commands immediately without a fixed post-speech delay;
+- requirements-voice.txt: optional RealtimeSTT + faster-whisper dependencies for local microphone input; the image is sent only to 127.0.0.1:11434.
+- tests/: 56 unit tests covering intent planning, learning, screen controls, local request security, and local vision target validation.
 - The desktop window includes buttons to teach a routine and inspect saved routines. Saying “기억해” or correcting NEX BRAIN opens the teaching dialog automatically; correction pre-fills the last matched routine so its steps can be replaced.
 
 NEX BRAIN classifies a starter set of Korean requests, avoids launching apps for clear negative or prohibited commands, handles “A 말고 B” alternatives and ordered multi-app commands, and reuses
 user-taught routines. It returns a structured plan through POST /v1/think.
 The starter examples are transparent rule-based examples, not neural-network
-fine-tuning. Learning stores user-defined routines as structured steps, tolerates Korean spacing differences, and prefers the most specific matching trigger. Continuous in-app voice recognition, screen demonstration learning, and fully autonomous visual planning are not implemented yet. The “AI 클릭 위치 찾기” control or a spoken/typed request such as “설정 버튼 눌러” can locate a requested visible element using the local vision model, mark its estimated coordinates, and click only after the user confirms. Local visual description is available only when the optional Ollama vision model is installed. The “음성 입력” button opens Windows 11 voice typing (Win+H) after focusing the command field. Windows handles the microphone; NEX DIVE auto-sends dictated text after 2.5 seconds without new text. Toggle the button to stop auto-send; stop Windows dictation from its own voice-typing UI. The
+fine-tuning. Learning stores user-defined routines as structured steps, tolerates Korean spacing differences, and prefers the most specific matching trigger. Screen demonstration learning and fully autonomous visual planning are not implemented yet. Optional in-app streaming Korean speech recognition is implemented through RealtimeSTT; it listens only while the user explicitly enables the microphone button. The “AI 클릭 위치 찾기” control or a spoken/typed request such as “설정 버튼 눌러” can locate a requested visible element using the local vision model, mark its estimated coordinates, and click only after the user confirms. Local visual description is available only when the optional Ollama vision model is installed. The “음성 입력” button starts an optional local RealtimeSTT microphone session. Stabilized partial transcripts are analyzed while the user is still speaking; a clear supported command is dispatched as soon as its action phrase is recognized, without waiting for a fixed 2.5-second pause or for the whole utterance to finish. Only complete imperative endings are dispatched; incomplete fragments and clear negative commands are ignored. The microphone is opened only after the user presses the button and is closed when the button is toggled off, Stop is pressed, or the app closes. Audio transcription runs locally with the faster-whisper backend; no audio is sent to a cloud speech service. The
 first screen-control step is manual: the user clicks “화면 새로 보기” to capture the
-primary display locally with Windows DPI awareness (captures expire after 120 seconds), then optionally clicks “로컬 AI 분석” or “AI 클릭 위치 찾기” (requires a local Ollama vision model) and explicitly enables control; every preview click, AI-suggested click, and each supported key (Tab, Enter, Esc, arrow keys) requires a separate confirmation. Keyboard input is sent only to a visible window the user explicitly selected from the window list. The microphone is never opened by NEX DIVE itself. Captures are not stored or sent to the agent server. If the user requests AI analysis, the screenshot is sent only to the local Ollama service on 127.0.0.1:11434; no cloud vision API is used. The stop control prevents remaining steps in a multi-app routine from starting; it cannot close apps that have already launched.
+primary display locally with Windows DPI awareness (captures expire after 120 seconds), then optionally clicks “로컬 AI 분석” or “AI 클릭 위치 찾기” (requires a local Ollama vision model) and explicitly enables control; every preview click, AI-suggested click, and each supported key (Tab, Enter, Esc, arrow keys) requires a separate confirmation. Keyboard input is sent only to a visible window the user explicitly selected from the window list. The microphone is opened only after the user explicitly enables live voice input, and is stopped by the voice toggle, Stop button, or app close. Captures are not stored or sent to the agent server. If the user requests AI analysis, the screenshot is sent only to the local Ollama service on 127.0.0.1:11434; no cloud vision API is used. The stop control prevents remaining steps in a multi-app routine from starting; it cannot close apps that have already launched.
 
 ## Run on Windows 11
 Install the screen-preview dependency with: py -m pip install -r requirements.txt
+Install optional live Korean voice recognition with: py -m pip install -r requirements-voice.txt (this downloads the local speech-recognition runtime and model files on first start).
 Optional local visual analysis: install Ollama, run `ollama pull qwen2.5vl:3b`, and keep Ollama running. Then capture the screen and click “로컬 AI 분석”.
 In PowerShell, start the agent with: py agent.py
 Or double-click start_nex_dive.bat to start both components; it reuses an already-running local agent or starts one, then waits for its health check before opening the desktop window.
