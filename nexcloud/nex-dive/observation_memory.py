@@ -26,7 +26,11 @@ def record_observation(description: str) -> dict:
                 current = []
         except (OSError, json.JSONDecodeError):
             current = []
-        current.append(item)
+        if current and isinstance(current[-1], dict) and current[-1].get("description") == item["description"]:
+            current[-1]["observed_at"] = item["observed_at"]
+            item = current[-1]
+        else:
+            current.append(item)
         path.parent.mkdir(parents=True, exist_ok=True)
         temp = path.with_suffix(".tmp")
         temp.write_text(json.dumps(current[-MAX_ITEMS:], ensure_ascii=False, indent=2), encoding="utf-8")
