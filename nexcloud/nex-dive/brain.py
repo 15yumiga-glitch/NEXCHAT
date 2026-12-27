@@ -5,6 +5,7 @@ It is an inspectable symbolic system, not neural-network fine-tuning.
 """
 from __future__ import annotations
 import json
+import re
 from pathlib import Path
 from learning import interpret, normalize
 
@@ -31,6 +32,34 @@ def load_examples() -> list[dict]:
         return []
 
 
+SEARCH_ENDINGS = ("검색해 줘", "검색해줘", "검색해 봐", "검색해봐", "검색해", "검색", "찾아 줘", "찾아줘", "찾아 봐", "찾아봐")
+
+
+def extract_web_search_query(text: str) -> str | None:
+    """Extract an explicit web-search request without guessing missing topics."""
+    if not isinstance(text, str):
+        return None
+    raw = " ".join(text.strip().split())
+    if not raw or len(raw) > 500:
+        return None
+    query = None
+    for ending in SEARCH_ENDINGS:
+        if raw.lower().endswith(ending.lower()):
+            query = raw[:-len(ending)].strip(" \t:：,，")
+            break
+    if query is None:
+        match = re.match(r"^(?:검색해\s*줘|검색해줘|검색해|검색|찾아봐|찾아줘)\s+(.+)$", raw, re.IGNORECASE)
+        if match:
+            query = match.group(1).strip()
+    if not query:
+        return None
+    query = re.sub(r"^(?:구글|인터넷|웹|브라우저)(?:에서|로)\s*", "", query, flags=re.IGNORECASE)
+    query = re.sub(r"^(?:검색창에|검색창에서)\s*", "", query).strip(" \t:：,，")
+    if len(query) < 2 or len(query) > 240 or any(ord(char) < 32 for char in query):
+        return None
+    return query
+
+
 def think(text: str, store, practice_store=None) -> dict:
     if not isinstance(text, str) or not text.strip() or len(text) > 500:
         return {"ok": False, "intent": "needs_input", "reply": "무엇을 할지 다시 말해 줘.", "plan": []}
@@ -41,6 +70,9 @@ def think(text: str, store, practice_store=None) -> dict:
         return {"ok": True, "intent": "correction", "reply": "수정할 작업의 이름과 올바른 앱 실행 순서를 다시 가르쳐 줘.", "requires_teaching": True, "plan": []}
     if any(word in phrase for word in TEACH_WORDS):
         return {"ok": True, "intent": "teach", "reply": "가르치기 버튼에서 작업 이름과 앱 실행 순서를 저장해 줘.", "requires_teaching": True, "plan": []}
+    search_query = extract_web_search_query(text)
+    if search_query:
+        return {"ok": True, "intent": "web_search", "reply": f"웹에서 '{search_query}'를 검색할게.", "plan": [{"action": "search-web", "query": search_query, "risk": "low", "approval": "user_requested"}], "execution": "not_started"}
     # Curated examples are loaded from the versioned starter dataset.
     for example in load_examples():
         sample = normalize(example["text"])
