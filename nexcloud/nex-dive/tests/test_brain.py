@@ -1,0 +1,31 @@
+import tempfile, unittest
+from pathlib import Path
+from learning import LearningStore
+from brain import think
+
+class BrainTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.store = LearningStore(str(Path(self.tmp.name) / "tasks.json"))
+    def tearDown(self):
+        self.tmp.cleanup()
+    def test_understands_korean_app_request_without_executing(self):
+        result = think("메모장 켜 줘", self.store)
+        self.assertEqual(result["intent"], "open_app")
+        self.assertEqual(result["plan"][0]["app"], "notepad")
+        self.assertEqual(result["execution"], "not_started")
+    def test_stop_has_no_actions(self):
+        result = think("지금 멈춰", self.store)
+        self.assertEqual(result["intent"], "stop")
+        self.assertEqual(result["plan"], [])
+    def test_teaching_and_correction_are_explicit(self):
+        self.assertEqual(think("이 작업을 기억해", self.store)["intent"], "teach")
+        self.assertEqual(think("아니 그게 아니라", self.store)["intent"], "correction")
+    def test_learned_task_is_reused(self):
+        self.store.teach("내 작업공간 준비", [{"app": "notepad"}])
+        result = think("내 작업공간 준비", self.store)
+        self.assertEqual(result["intent"], "reuse_learned_task")
+        self.assertEqual(result["plan"][0]["app"], "notepad")
+
+if __name__ == "__main__":
+    unittest.main()
