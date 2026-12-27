@@ -43,6 +43,11 @@ class RealtimeVoiceTests(unittest.TestCase):
             "작업 공간 준비",
         )
 
+    def test_learned_trigger_requires_phrase_boundary(self):
+        self.assertIsNone(
+            next_learned_trigger("", "내 작업장", ["내 작업"]),
+        )
+
     def test_does_not_dispatch_learned_trigger_with_negative_ending(self):
         self.assertIsNone(
             next_learned_trigger("", "내 작업 시작하지 마", ["내 작업 시작"]),
