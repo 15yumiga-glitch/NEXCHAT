@@ -57,7 +57,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     if platform.system() != "Windows": print("Desktop actions require Windows 11.")
     server = ThreadingHTTPServer((HOST, PORT), Handler)
-    print(f"{SERVICE} v0.3 listening at http://{HOST}:{PORT} (loopback only)")
+    print(f"{SERVICE} v0.4 listening at http://{HOST}:{PORT} (loopback only)")
     try: server.serve_forever()
     except KeyboardInterrupt: print("\nStopping NEX DIVE...")
     finally: server.server_close()
