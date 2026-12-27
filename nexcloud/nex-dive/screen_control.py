@@ -15,6 +15,15 @@ SPECIAL_KEYS = {
     "DEL": 0x2E, "INSERT": 0x2D, "HOME": 0x24, "END": 0x23,
     "PAGEUP": 0x21, "PAGEDOWN": 0x22, "UP": 0x26, "DOWN": 0x28,
     "LEFT": 0x25, "RIGHT": 0x27, "CAPSLOCK": 0x14, "PRINTSCREEN": 0x2C,
+    "PAUSE": 0x13, "NUMLOCK": 0x90, "SCROLLLOCK": 0x91, "APPS": 0x5D,
+    "NUMPAD0": 0x60, "NUMPAD1": 0x61, "NUMPAD2": 0x62, "NUMPAD3": 0x63,
+    "NUMPAD4": 0x64, "NUMPAD5": 0x65, "NUMPAD6": 0x66, "NUMPAD7": 0x67,
+    "NUMPAD8": 0x68, "NUMPAD9": 0x69, "MULTIPLY": 0x6A, "ADD": 0x6B,
+    "SUBTRACT": 0x6D, "DECIMAL": 0x6E, "DIVIDE": 0x6F,
+    "HANGUL": 0x15, "HANJA": 0x19,
+    "VOLUME_MUTE": 0xAD, "VOLUME_DOWN": 0xAE, "VOLUME_UP": 0xAF,
+    "MEDIA_NEXT": 0xB0, "MEDIA_PREVIOUS": 0xB1, "MEDIA_STOP": 0xB2,
+    "MEDIA_PLAY_PAUSE": 0xB3,
 }
 MODIFIER_VKS = {"CTRL": 0x11, "ALT": 0x12, "SHIFT": 0x10, "WIN": 0x5B}
 MODIFIER_ALIASES = {
@@ -28,6 +37,9 @@ KEY_ALIASES = {
     "이스케이프": "ESC", "이스케이프키": "ESC", "탭": "TAB", "탭키": "TAB",
     "스페이스": "SPACE", "스페이스바": "SPACE", "백스페이스": "BACKSPACE",
     "삭제": "DELETE", "딜리트": "DELETE", "인서트": "INSERT",
+    "한영": "HANGUL", "한글": "HANGUL", "한자": "HANJA",
+    "음소거": "VOLUME_MUTE", "볼륨업": "VOLUME_UP", "볼륨다운": "VOLUME_DOWN",
+    "다음곡": "MEDIA_NEXT", "이전곡": "MEDIA_PREVIOUS", "재생정지": "MEDIA_PLAY_PAUSE",
     "홈": "HOME", "엔드": "END", "페이지업": "PAGEUP", "페이지다운": "PAGEDOWN",
     "위쪽": "UP", "위 화살표": "UP", "아래쪽": "DOWN", "아래 화살표": "DOWN",
     "왼쪽": "LEFT", "왼쪽 화살표": "LEFT", "오른쪽": "RIGHT", "오른쪽 화살표": "RIGHT",
@@ -73,6 +85,7 @@ def validate_key(key: str) -> str:
     valid_base = (
         base in SPECIAL_KEYS
         or bool(re.fullmatch(r"F(?:[1-9]|1[0-9]|2[0-4])", base))
+        or bool(re.fullmatch(r"NUMPAD[0-9]", base))
         or bool(re.fullmatch(r"[A-Z0-9]", base))
         or (len(base) == 1 and base.isascii() and not base.isspace() and not base.isalnum())
     )
@@ -95,6 +108,8 @@ def key_virtual_code(key: str) -> tuple[int, list[int]]:
         vk = SPECIAL_KEYS[base]
     elif re.fullmatch(r"F(?:[1-9]|1[0-9]|2[0-4])", base):
         vk = 0x70 + int(base[1:]) - 1
+    elif re.fullmatch(r"NUMPAD[0-9]", base):
+        vk = 0x60 + int(base[-1])
     elif re.fullmatch(r"[A-Z0-9]", base):
         vk = ord(base)
     else:
