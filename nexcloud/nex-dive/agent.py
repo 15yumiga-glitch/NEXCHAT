@@ -11,7 +11,7 @@ store = LearningStore()
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "NEX-DIVE/0.9"
+    server_version = "NEX-DIVE/1.0"
     def send_json(self, status, payload):
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status); self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -33,7 +33,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.is_local_request(): return self.send_json(403, {"error":"LOCAL_ONLY"})
         if self.path == "/health":
-            return self.send_json(200, {"ok": True, "service": SERVICE, "version": "0.9.0", "mode": "local-only", "checkedAt": datetime.now(timezone.utc).isoformat()})
+            return self.send_json(200, {"ok": True, "service": SERVICE, "version": "1.0.0", "mode": "local-only", "checkedAt": datetime.now(timezone.utc).isoformat()})
         if self.path == "/v1/capabilities":
             return self.send_json(200, {"service": SERVICE, "capabilities": {"health":"available","allowlistedAppLaunch":"available-on-windows","persistentRoutineLearning":"available","curatedKoreanExamples":"available","visibleRoutineTeaching":"available","textIntentMatching":"available","multiAppPlanning":"available","negativeCommandHandling":"available","routineCorrection":"available","voiceRecognition":"optional-local-streaming-ko-stt-with-immediate-stable-command-dispatch","aiModelReasoning":"symbolic-baseline-available","screenCapture":"manual-local-only","localVisionAnalysis":"optional-ollama-loopback-only","visualTargetLocalization":"local-model-with-manual-confirmation","mouseControl":"explicit-preview-click-confirmation","keyboardControl":"selected-window-allowlist-with-confirmation","remotePairing":"disabled"}, "allowedApps": sorted(ALLOWED_APPS), "learnedTasks": len(store.list_tasks()), "security":{"bindAddress":HOST,"remoteAccess":False,"loopbackAndOriginChecks":True,"arbitraryCommandExecution":False}})
         if self.path == "/v1/tasks": return self.send_json(200, {"tasks": store.list_tasks()})
@@ -66,7 +66,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     if platform.system() != "Windows": print("Desktop actions require Windows 11.")
     server = ThreadingHTTPServer((HOST, PORT), Handler)
-    print(f"{SERVICE} v0.9 listening at http://{HOST}:{PORT} (loopback only)")
+    print(f"{SERVICE} v1.0 listening at http://{HOST}:{PORT} (loopback only)")
     try: server.serve_forever()
     except KeyboardInterrupt: print("\nStopping NEX DIVE...")
     finally: server.server_close()
