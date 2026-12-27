@@ -8,13 +8,13 @@ if errorlevel 1 (
   exit /b 1
 )
 echo Installing local Korean streaming speech recognition...
-py -m pip install --upgrade pip
+py -m pip install --user --upgrade pip
 if errorlevel 1 (
   echo Could not update pip. Check your Python installation and try again.
   pause
   exit /b 1
 )
-py -m pip install -r requirements-voice.txt
+py -m pip install --user -r requirements-voice.txt
 if errorlevel 1 (
   echo Voice engine installation failed. Check your internet connection and try again.
   pause
