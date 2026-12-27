@@ -45,12 +45,19 @@ def think(text: str, store) -> dict:
         if result.get("kind") == "no_action":
             return {"ok": True, "intent": "no_action", "reply": "실행하지 말라는 뜻으로 이해했어. 아무 앱도 열지 않을게.", "plan": []}
         steps = result["steps"]
+        plan = []
+        for step in steps:
+            if step["action"] == "press-key":
+                plan.append({"action": "press-key", "key": step["key"], "risk": "medium", "approval": "required"})
+            else:
+                plan.append({"action": "open-app", "app": step["app"], "risk": "low", "approval": "not_required"})
+        has_key = any(step["action"] == "press-key" for step in steps)
         return {
             "ok": True,
-            "intent": "reuse_learned_task" if result["kind"] == "learned_task" else "open_app",
+            "intent": "reuse_learned_task" if result["kind"] == "learned_task" else ("press_key" if has_key else "open_app"),
             "trigger": result.get("trigger"),
-            "reply": "저장된 작업 순서를 찾았어." if result["kind"] == "learned_task" else "앱 실행 요청으로 이해했어.",
-            "plan": [{"action": step["action"], "app": step["app"], "risk": "low", "approval": "not_required"} for step in steps],
+            "reply": "저장된 작업 순서를 찾았어." if result["kind"] == "learned_task" else ("키 입력 요청으로 이해했어. 실행 전에 확인할게." if has_key else "앱 실행 요청으로 이해했어."),
+            "plan": plan,
             "execution": "not_started",
         }
     return {"ok": False, "intent": "unknown", "reply": "아직 정확히 이해하지 못했어. 가르치기 버튼으로 새 작업을 알려 줄 수 있어.", "plan": []}
