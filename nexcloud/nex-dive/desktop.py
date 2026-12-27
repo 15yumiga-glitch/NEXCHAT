@@ -523,11 +523,16 @@ class DiveWindow:
         except (URLError, HTTPError, TimeoutError, ValueError, KeyError, RuntimeError) as exc:
             self.root.after(0, lambda error=exc: messagebox.showerror("NEX DIVE", f"에이전트 요청 실패: {error}"))
         finally:
-            self.root.after(0, self.finish_request)
+            try:
+                self.root.after(0, self.finish_request)
+            except tk.TclError:
+                pass
 
     def close(self):
         self.voice_mode_active = False
         self.voice_pending_phrases.clear()
+        if self.busy:
+            self.cancel_requested.set()
         listener, self.voice_listener = self.voice_listener, None
         if listener:
             listener.stop()
