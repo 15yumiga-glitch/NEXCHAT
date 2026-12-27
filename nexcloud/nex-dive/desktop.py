@@ -10,6 +10,7 @@ from screen_control import validate_key
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
 API = "http://127.0.0.1:8765"
+EXPECTED_AGENT_VERSION = "1.1.0"
 
 class DiveWindow:
     def __init__(self, root):
@@ -250,11 +251,13 @@ class DiveWindow:
 
         def probe():
             connected = False
+            server_version = None
             try:
                 req = Request(API + "/health", headers={"Accept": "application/json"})
                 with urlopen(req, timeout=1.5) as response:
                     payload = json.loads(response.read().decode("utf-8"))
-                    connected = bool(payload.get("ok"))
+                    server_version = str(payload.get("version", "unknown"))
+                    connected = bool(payload.get("ok")) and server_version == EXPECTED_AGENT_VERSION
             except (URLError, HTTPError, TimeoutError, ValueError, OSError):
                 connected = False
 
@@ -263,7 +266,13 @@ class DiveWindow:
                 self.agent_connected = connected
                 if connected:
                     self.mini_status_label.configure(text="● AI 연결됨", fg="#45d483")
-                    self.agent_status_label.configure(text="● LOCAL AGENT 연결됨", fg="#45d483")
+                    self.agent_status_label.configure(text=f"● LOCAL AGENT v{EXPECTED_AGENT_VERSION}", fg="#45d483")
+                elif server_version and server_version != EXPECTED_AGENT_VERSION:
+                    self.mini_status_label.configure(text="● 구버전 업데이트 필요", fg="#f0b45c")
+                    self.agent_status_label.configure(
+                        text=f"● 구버전 에이전트 v{server_version} · 실행기 재시작 필요",
+                        fg="#f0b45c",
+                    )
                 else:
                     self.mini_status_label.configure(text="● 연결 끊김", fg="#f07878")
                     self.agent_status_label.configure(text="● LOCAL AGENT 연결 끊김", fg="#f07878")
