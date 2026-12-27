@@ -70,6 +70,13 @@ class RealtimeVoiceTests(unittest.TestCase):
             next_learned_trigger("", "내 작업 시작하지 마", ["내 작업 시작"]),
         )
 
+    def test_missing_optional_voice_package_reports_install_file(self):
+        states = []
+        listener = RealtimeVoiceListener(lambda _text: None, states.append)
+        with patch.dict(sys.modules, {"RealtimeSTT": None}):
+            listener._run()
+        self.assertTrue(any("requirements-voice.txt" in state for state in states))
+
     def test_listener_delivers_stable_partial_text_and_shuts_down(self):
         observed = []
         states = []
