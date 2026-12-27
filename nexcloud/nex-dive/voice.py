@@ -93,6 +93,7 @@ class RealtimeVoiceListener:
                 enable_realtime_transcription=True,
                 realtime_processing_pause=0.1,
                 init_realtime_after_seconds=0.2,
+                post_speech_silence_duration=0.45,
                 on_realtime_transcription_stabilized=self._on_stable_text,
                 on_recording_start=lambda: self.on_state("듣는 중 · 실시간 음성 인식 켜짐"),
                 on_recording_stop=self._handle_utterance_end,
