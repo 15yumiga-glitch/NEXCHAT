@@ -3,6 +3,7 @@ import json, threading, tkinter as tk
 from tkinter import messagebox, simpledialog
 from PIL import ImageTk
 from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen, press_key, start_windows_voice_typing, set_process_dpi_awareness, list_visible_windows
+from vision import analyze_screen
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
 API = "http://127.0.0.1:8765"
@@ -20,6 +21,7 @@ class DiveWindow:
         screen.pack(fill="both", expand=True, padx=10, pady=(0, 8))
         screen_tools = tk.Frame(screen, bg="#20232b"); screen_tools.pack(fill="x")
         tk.Button(screen_tools, text="화면 새로 보기", command=self.refresh_screen, bg="#343a46", fg="white", relief="flat", padx=8, pady=5).pack(side="left")
+        tk.Button(screen_tools, text="로컬 AI 분석", command=self.analyze_current_screen, bg="#315b80", fg="white", relief="flat", padx=8, pady=5).pack(side="left", padx=4)
         self.control_button = tk.Button(screen_tools, text="화면 조작: 꺼짐", command=self.toggle_screen_control, bg="#7f343b", fg="white", relief="flat", padx=8, pady=5)
         self.control_button.pack(side="left", padx=6)
         key_tools = tk.Frame(screen, bg="#20232b"); key_tools.pack(fill="x", pady=(6, 0))
@@ -58,6 +60,23 @@ class DiveWindow:
         except (OSError, RuntimeError) as exc:
             self.screen_status.configure(text="화면 미리보기 실패")
             messagebox.showerror("NEX DIVE 화면", str(exc), parent=self.root)
+
+    def analyze_current_screen(self):
+        if self.screen_image is None:
+            messagebox.showinfo("NEX DIVE", "먼저 ‘화면 새로 보기’를 눌러 화면을 캡처해 줘.", parent=self.root)
+            return
+        image_copy = self.screen_image.copy()
+        self.screen_status.configure(text="로컬 비전 AI 분석 중…")
+        threading.Thread(target=self.process_screen_analysis, args=(image_copy,), daemon=True).start()
+
+    def process_screen_analysis(self, image_copy):
+        try:
+            description = analyze_screen(image_copy)
+            self.root.after(0, self.write, "NEX VISION", description)
+            self.root.after(0, self.screen_status.configure, {"text": "로컬 AI 분석 완료 · 이미지 전송은 PC 내부에서만"})
+        except (RuntimeError, ValueError) as exc:
+            self.root.after(0, self.write, "NEX VISION", str(exc))
+            self.root.after(0, self.screen_status.configure, {"text": "로컬 AI 분석 실패"})
 
     def toggle_screen_control(self):
         self.screen_control_enabled = not self.screen_control_enabled
