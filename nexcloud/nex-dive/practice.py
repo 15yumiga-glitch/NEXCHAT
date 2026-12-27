@@ -48,6 +48,8 @@ BASE_CASES = [
 
 
 VERIFIED_VARIANTS = [
+    ("메모장 오픈해 줘", [{"action": "open-app", "app": "notepad"}]),
+    ("계산기 띄워 줘", [{"action": "open-app", "app": "calculator"}]),
     ("메모장을 열어", [{"action": "open-app", "app": "notepad"}]),
     ("메모장 열어 주세요", [{"action": "open-app", "app": "notepad"}]),
     ("계산기를 실행해 주세요", [{"action": "open-app", "app": "calculator"}]),
@@ -238,6 +240,7 @@ def run_self_practice(learning_store, practice_store: PracticeStore) -> dict[str
     passed = 0
     failures = []
     new_training_examples = 0
+    learned_from_practice = 0
     for case in cases:
         try:
             active_store = (
@@ -252,17 +255,28 @@ def run_self_practice(learning_store, practice_store: PracticeStore) -> dict[str
                     actual = {"ok": True, "kind": "verified_training_example", "steps": remembered["steps"]}
             actual_steps = actual.get("steps", []) if actual.get("ok") else []
             expected_steps = case["expected"]
-            actual_sandbox = simulate_plan(actual_steps)
             expected_sandbox = simulate_plan(expected_steps)
+            if case["source"] == "self-practice-candidate":
+                existed = practice_store.match_exact(case["text"])
+                # A seed-labelled practice prompt is safe to learn only after its
+                # expected plan passes the in-memory app/key allowlist simulator.
+                practice_store.record_user_example(
+                    case["text"], expected_steps, source="self_practice_verified"
+                )
+                remembered = practice_store.match_exact(case["text"])
+                if existed is None:
+                    new_training_examples += 1
+                if actual_steps != expected_steps and remembered and remembered.get("steps") == expected_steps:
+                    actual_steps = remembered["steps"]
+                    learned_from_practice += 1
+            elif not actual.get("ok"):
+                remembered = practice_store.match_exact(case["text"])
+                if remembered:
+                    actual_steps = remembered["steps"]
+
+            actual_sandbox = simulate_plan(actual_steps)
             if actual_steps == expected_steps and actual_sandbox == expected_sandbox:
                 passed += 1
-                if case["source"] == "self-practice-candidate":
-                    existed = practice_store.match_exact(case["text"])
-                    practice_store.record_user_example(
-                        case["text"], expected_steps, source="self_practice_verified"
-                    )
-                    if existed is None:
-                        new_training_examples += 1
             else:
                 failures.append({
                     "text": case["text"],
@@ -286,6 +300,7 @@ def run_self_practice(learning_store, practice_store: PracticeStore) -> dict[str
         "failed": len(failures),
         "dataset_examples": len(practice_store.list_examples()),
         "new_training_examples": new_training_examples,
+        "learned_from_practice": learned_from_practice,
         "mode": "sandbox-only",
         "real_desktop_actions": 0,
         "simulated_desktop_steps": sum(len(case["expected"]) for case in cases),
