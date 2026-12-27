@@ -1,5 +1,5 @@
 """Minimal always-on-top NEX DIVE desktop companion."""
-import json, tkinter as tk
+import json, threading, tkinter as tk
 from tkinter import messagebox, simpledialog
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
@@ -7,7 +7,7 @@ API = "http://127.0.0.1:8765"
 
 class DiveWindow:
     def __init__(self, root):
-        self.root = root; root.title("NEX DIVE"); root.geometry("360x430")
+        self.root = root; self.busy = False; self.cancel_requested = threading.Event(); root.title("NEX DIVE"); root.geometry("360x430")
         root.attributes("-topmost", True); root.configure(bg="#17191f")
         head = tk.Frame(root, bg="#20232b", padx=12, pady=10); head.pack(fill="x")
         tk.Label(head, text="NEX DIVE", fg="white", bg="#20232b", font=("Segoe UI",12,"bold")).pack(side="left")
@@ -19,9 +19,10 @@ class DiveWindow:
         self.entry = tk.Entry(bottom, bg="#303541", fg="white", insertbackground="white", relief="flat")
         self.entry.pack(fill="x", ipady=9); self.entry.bind("<Return>", lambda _e: self.send())
         tools = tk.Frame(bottom, bg="#20232b"); tools.pack(fill="x", pady=(8,0))
-        tk.Button(tools, text="가르치기", command=self.teach, bg="#343a46", fg="white", relief="flat", padx=10, pady=6).pack(side="left")
-        tk.Button(tools, text="배운 작업", command=self.show_tasks, bg="#343a46", fg="white", relief="flat", padx=10, pady=6).pack(side="left", padx=6)
-        tk.Button(tools, text="보내기", command=self.send, bg="#5865f2", fg="white", relief="flat", padx=12, pady=6).pack(side="right")
+        tk.Button(tools, text="가르치기", command=self.teach, bg="#343a46", fg="white", relief="flat", padx=8, pady=6).pack(side="left")
+        tk.Button(tools, text="배운 작업", command=self.show_tasks, bg="#343a46", fg="white", relief="flat", padx=8, pady=6).pack(side="left", padx=4)
+        tk.Button(tools, text="중지", command=self.stop, bg="#7f343b", fg="white", relief="flat", padx=9, pady=6).pack(side="left")
+        tk.Button(tools, text="보내기", command=self.send, bg="#5865f2", fg="white", relief="flat", padx=10, pady=6).pack(side="right")
         self.write("안내", "현재는 텍스트 대화와 저장된 루틴 재사용을 지원해. 음성 대화는 아직 연결 전이야.")
     def write(self, who, text):
         self.log.configure(state="normal"); self.log.insert("end", f"{who}\n{text}\n\n"); self.log.see("end"); self.log.configure(state="disabled")
@@ -59,18 +60,48 @@ class DiveWindow:
         except (URLError, HTTPError, TimeoutError, ValueError) as exc:
             messagebox.showerror("NEX DIVE", f"기억을 불러오지 못했어: {exc}")
 
+    def stop(self):
+        if self.busy:
+            self.cancel_requested.set()
+            self.write("NEX DIVE", "중지 요청을 받았어. 아직 시작하지 않은 다음 단계부터 멈출게.")
+        else:
+            self.write("NEX DIVE", "현재 실행 중인 작업은 없어.")
+
     def send(self):
         phrase = self.entry.get().strip()
         if not phrase: return
-        self.entry.delete(0,"end"); self.write("나",phrase)
+        if self.busy:
+            self.write("NEX DIVE", "작업이 진행 중이야. 먼저 '중지'를 누르거나 잠시 기다려 줘.")
+            return
+        self.entry.delete(0,"end")
+        self.write("나",phrase)
+        self.busy = True
+        self.cancel_requested.clear()
+        threading.Thread(target=self.process_phrase, args=(phrase,), daemon=True).start()
+
+    def process_phrase(self, phrase):
         try:
             result = self.request("/v1/think", {"text":phrase})
-            if not result.get("ok"): self.write("NEX AI",result.get("reply", result.get("message","요청을 이해하지 못했어."))); return
-            self.write("NEX AI",result.get("reply", "요청을 이해했어."))
+            self.root.after(0, self.write, "NEX AI", result.get("reply", "요청을 이해하지 못했어."))
+            if not result.get("ok"): return
             for step in result.get("plan", []):
+                if self.cancel_requested.is_set():
+                    self.root.after(0, self.write, "NEX DIVE", "남은 단계를 중지했어.")
+                    return
                 done = self.request("/v1/actions/open-app", {"app":step["app"]})
-                self.write("NEX AI",f"{step['app']} 실행 완료 (PID {done.get('pid')})")
-        except (URLError, HTTPError, TimeoutError, ValueError) as exc: messagebox.showerror("NEX DIVE",f"에이전트 연결 실패: {exc}")
+                self.root.after(0, self.write, "NEX AI", f"{step['app']} 실행 완료 (PID {done.get('pid')})")
+            if not result.get("plan"):
+                return
+        except (URLError, HTTPError, TimeoutError, ValueError, KeyError) as exc:
+            self.root.after(0, lambda error=exc: messagebox.showerror("NEX DIVE", f"에이전트 요청 실패: {error}"))
+        finally:
+            self.root.after(0, self.finish_request)
+
+    def finish_request(self):
+        self.busy = False
+        if self.cancel_requested.is_set():
+            self.cancel_requested.clear()
+
 
 if __name__ == "__main__":
     root=tk.Tk(); DiveWindow(root); root.mainloop()
