@@ -104,6 +104,14 @@ class LearningTests(unittest.TestCase):
             ],
         )
 
+    def test_direct_key_sequences_are_bounded_to_eight_steps(self):
+        result = interpret(
+            "A 누르고 B 누르고 C 누르고 D 누르고 E 누르고 F 누르고 G 누르고 H 누르고 I 눌러",
+            self.store,
+        )
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["status"], "too_many_steps")
+
     def test_spoken_modifier_chord_is_understood(self):
         result = interpret("Ctrl+Shift+S 눌러 줘", self.store)
         self.assertEqual(result["steps"], [{"action": "press-key", "key": "CTRL+SHIFT+S"}])
