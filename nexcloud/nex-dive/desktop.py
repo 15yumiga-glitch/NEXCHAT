@@ -33,8 +33,8 @@ class DiveWindow:
         try:
             result = self.request("/v1/think", {"text":phrase})
             if not result.get("ok"): self.write("NEX AI",result.get("message","요청을 이해하지 못했어.")); return
-            self.write("NEX AI","배운 작업을 실행할게." if result["intent"]=="reuse_learned_task" else "요청을 처리할게.")
-            for step in result["steps"]:
+            self.write("NEX AI",result.get("reply", "요청을 이해했어."))
+            for step in result.get("plan", []):
                 done = self.request("/v1/actions/open-app", {"app":step["app"]})
                 self.write("NEX AI",f"{step['app']} 실행 완료 (PID {done.get('pid')})")
         except (URLError, HTTPError, TimeoutError, ValueError) as exc: messagebox.showerror("NEX DIVE",f"에이전트 연결 실패: {exc}")
