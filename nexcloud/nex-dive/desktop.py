@@ -2,7 +2,7 @@
 import json, threading, tkinter as tk
 from tkinter import messagebox, simpledialog
 from PIL import ImageTk
-from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen, press_key
+from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen, press_key, start_windows_voice_typing
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
 API = "http://127.0.0.1:8765"
@@ -38,6 +38,7 @@ class DiveWindow:
         tk.Button(tools, text="가르치기", command=self.teach, bg="#343a46", fg="white", relief="flat", padx=8, pady=6).pack(side="left")
         tk.Button(tools, text="배운 작업", command=self.show_tasks, bg="#343a46", fg="white", relief="flat", padx=8, pady=6).pack(side="left", padx=4)
         tk.Button(tools, text="중지", command=self.stop, bg="#7f343b", fg="white", relief="flat", padx=9, pady=6).pack(side="left")
+        tk.Button(tools, text="음성 입력", command=self.voice_input, bg="#276749", fg="white", relief="flat", padx=8, pady=6).pack(side="right", padx=5)
         tk.Button(tools, text="보내기", command=self.send, bg="#5865f2", fg="white", relief="flat", padx=10, pady=6).pack(side="right")
         self.write("안내", "화면은 버튼을 눌렀을 때만 로컬에서 캡처해. 조작 허용을 켜면 미리보기에서 클릭할 수 있고, 클릭마다 확인을 받아. 음성 대화는 아직 연결 전이야.")
     def refresh_screen(self):
@@ -119,6 +120,18 @@ class DiveWindow:
             self.preview_photo = None
         except (OSError, PermissionError, ValueError) as exc:
             messagebox.showerror("NEX DIVE 화면 조작", str(exc), parent=self.root)
+
+    def voice_input(self):
+        self.entry.focus_set()
+        self.screen_status.configure(text="Windows 음성 입력 대기 · 마이크는 Windows가 관리")
+        self.root.after(150, self._open_windows_voice_typing)
+
+    def _open_windows_voice_typing(self):
+        try:
+            start_windows_voice_typing()
+            self.write("NEX DIVE", "Windows 음성 입력을 열었어. 말한 내용이 입력창에 들어오면 Enter를 눌러 실행해.")
+        except OSError as exc:
+            messagebox.showerror("NEX DIVE 음성 입력", str(exc), parent=self.root)
 
     def write(self, who, text):
         self.log.configure(state="normal"); self.log.insert("end", f"{who}\n{text}\n\n"); self.log.see("end"); self.log.configure(state="disabled")
