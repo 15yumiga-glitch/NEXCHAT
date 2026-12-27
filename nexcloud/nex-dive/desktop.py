@@ -344,7 +344,9 @@ class DiveWindow:
         self.write("나",phrase)
         self.busy = True
         self.cancel_requested.clear()
-        threading.Thread(target=self.process_phrase, args=(phrase,), daemon=True).start()
+        screen_snapshot = self.screen_image.copy() if self.screen_image is not None else None
+        capture_id = self.screen_capture_id
+        threading.Thread(target=self.process_phrase, args=(phrase, screen_snapshot, capture_id), daemon=True).start()
 
     def wait_for_target_window(self):
         completed = threading.Event()
@@ -391,7 +393,7 @@ class DiveWindow:
                 return False
         return outcome["approved"]
 
-    def process_phrase(self, phrase):
+    def process_phrase(self, phrase, screen_snapshot=None, capture_id=None):
         try:
             result = self.request("/v1/think", {"text":phrase})
             if result.get("trigger"):
@@ -400,7 +402,16 @@ class DiveWindow:
             if result.get("requires_teaching"):
                 self.root.after(0, self.teach)
                 return
-            if not result.get("ok"): return
+            if not result.get("ok"):
+                if any(word in phrase for word in ("클릭", "눌러")):
+                    if screen_snapshot is None:
+                        self.root.after(0, self.write, "NEX VISION", "먼저 ‘화면 새로 보기’를 눌러 화면을 캡처해 줘.")
+                    elif not self.screen_control_enabled:
+                        self.root.after(0, self.write, "NEX VISION", "AI가 찾은 위치를 클릭하려면 ‘화면 조작’ 허용을 켜 줘.")
+                    else:
+                        target = locate_click_target(screen_snapshot, phrase)
+                        self.root.after(0, self.confirm_ai_click, target, capture_id)
+                return
             for step in result.get("plan", []):
                 if self.cancel_requested.is_set():
                     self.root.after(0, self.write, "NEX DIVE", "남은 단계를 중지했어.")
@@ -421,7 +432,7 @@ class DiveWindow:
                     self.root.after(0, self.write, "NEX AI", f"{step['app']} 실행 완료 (PID {done.get('pid')})")
             if not result.get("plan"):
                 return
-        except (URLError, HTTPError, TimeoutError, ValueError, KeyError) as exc:
+        except (URLError, HTTPError, TimeoutError, ValueError, KeyError, RuntimeError) as exc:
             self.root.after(0, lambda error=exc: messagebox.showerror("NEX DIVE", f"에이전트 요청 실패: {error}"))
         finally:
             self.root.after(0, self.finish_request)
