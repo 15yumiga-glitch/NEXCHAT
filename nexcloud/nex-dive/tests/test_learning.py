@@ -49,6 +49,12 @@ class LearningTests(unittest.TestCase):
     def test_korean_enter_command_creates_key_action(self):
         result = interpret("엔터 눌러 줘", self.store)
         self.assertEqual(result["steps"], [{"action": "press-key", "key": "ENTER"}])
+    def test_app_then_key_command_preserves_spoken_order(self):
+        result = interpret("메모장 열고 엔터 눌러", self.store)
+        self.assertEqual([step["action"] for step in result["steps"]], ["open-app", "press-key"])
+    def test_key_then_app_command_preserves_spoken_order(self):
+        result = interpret("엔터 누르고 메모장 열어", self.store)
+        self.assertEqual([step["action"] for step in result["steps"]], ["press-key", "open-app"])
     def test_negative_key_command_creates_no_action(self):
         result = interpret("엔터 누르지 마", self.store)
         self.assertEqual(result["kind"], "no_action")
