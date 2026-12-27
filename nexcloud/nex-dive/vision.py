@@ -50,12 +50,14 @@ def analyze_screen(image, model: str | None = None, timeout: int = 90) -> str:
     try:
         with urlopen(request, timeout=timeout) as response:
             result = json.loads(response.read().decode("utf-8"))
-    except URLError as exc:
+    except (URLError, OSError) as exc:
         raise RuntimeError(
             "로컬 Ollama에 연결할 수 없어. Ollama를 실행하고 비전 모델을 설치해 줘."
         ) from exc
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         raise RuntimeError("로컬 비전 모델의 응답을 읽지 못했어.") from exc
+    if not isinstance(result, dict):
+        raise RuntimeError("로컬 비전 모델 응답 형식이 올바르지 않아.")
     text = result.get("message", {}).get("content", "")
     if not isinstance(text, str) or not text.strip():
         raise RuntimeError("비전 모델이 설명을 반환하지 않았어.")
