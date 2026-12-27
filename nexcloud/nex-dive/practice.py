@@ -139,8 +139,26 @@ class PracticeStore:
             }
 
 
+def simulate_plan(plan: list[dict[str, Any]]) -> dict[str, Any]:
+    """Run a plan against an in-memory desktop model, never the real operating system."""
+    state: dict[str, Any] = {"open_apps": [], "key_events": [], "focused_app": None}
+    for step in plan:
+        if step.get("action") == "open-app":
+            app = step.get("app")
+            if app not in ALLOWED_APPS:
+                raise ValueError("SANDBOX_APP_NOT_ALLOWED")
+            state["open_apps"].append(app)
+            state["focused_app"] = app
+        elif step.get("action") == "press-key":
+            key = validate_key(step.get("key", ""))
+            state["key_events"].append({"key": key, "target": state["focused_app"] or "sandbox-window"})
+        else:
+            raise ValueError("SANDBOX_ACTION_NOT_ALLOWED")
+    return state
+
+
 def run_self_practice(learning_store, practice_store: PracticeStore) -> dict[str, Any]:
-    """Evaluate fixed sandbox examples and user-approved examples; no OS actions."""
+    """Evaluate and simulate bounded examples using only in-memory sandbox state."""
     cases = [
         {"text": text, "expected": expected, "source": "sandbox"}
         for text, expected in BASE_CASES
@@ -160,7 +178,9 @@ def run_self_practice(learning_store, practice_store: PracticeStore) -> dict[str
             actual = interpret(case["text"], learning_store)
             actual_steps = actual.get("steps", []) if actual.get("ok") else []
             expected_steps = case["expected"]
-            if actual_steps == expected_steps:
+            actual_sandbox = simulate_plan(actual_steps)
+            expected_sandbox = simulate_plan(expected_steps)
+            if actual_steps == expected_steps and actual_sandbox == expected_sandbox:
                 passed += 1
             else:
                 failures.append({
@@ -168,6 +188,7 @@ def run_self_practice(learning_store, practice_store: PracticeStore) -> dict[str
                     "source": case["source"],
                     "expected": expected_steps,
                     "actual": actual_steps,
+                    "sandbox_state": actual_sandbox,
                 })
         except (ValueError, TypeError, KeyError) as exc:
             failures.append({
@@ -184,6 +205,8 @@ def run_self_practice(learning_store, practice_store: PracticeStore) -> dict[str
         "failed": len(failures),
         "dataset_examples": len(practice_store.list_examples()),
         "mode": "sandbox-only",
+        "real_desktop_actions": 0,
+        "simulated_desktop_steps": sum(len(case["expected"]) for case in cases),
         "failures": failures[:20],
     }
     practice_store.record_run(report)
