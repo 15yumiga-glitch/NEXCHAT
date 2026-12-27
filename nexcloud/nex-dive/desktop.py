@@ -312,7 +312,7 @@ class DiveWindow:
         if not is_action_ready(text):
             self.screen_status.configure(text=f"실시간 인식 중: {text[-55:]}")
             return
-        phrase = " ".join(text.split())
+        phrase = normalize(text)
         if phrase == self.voice_last_dispatched:
             return
         if self.busy:
@@ -384,7 +384,7 @@ class DiveWindow:
         if listener:
             listener.stop()
         self.voice_button.configure(text="음성 입력", bg="#276749")
-        self.screen_status.configure(text="중지됨 · Windows 음성 입력은 Windows에서 종료")
+        self.screen_status.configure(text="마이크 꺼짐 · 작업 중지 요청")
         self.screen_control_enabled = False
         self.control_button.configure(text="화면 조작: 꺼짐", bg="#7f343b")
         self.preview.configure(cursor="")
