@@ -17,7 +17,7 @@ launches plus explicitly confirmed desktop input actions.
 - voice.py: optional Korean streaming speech recognition through local RealtimeSTT, dispatching stabilized complete commands immediately without a fixed post-speech delay.
 - requirements-voice.txt: optional RealtimeSTT recommended local speech-recognition and CPU VAD dependencies for microphone input.
 - practice.py: bounded self-practice against synthetic command examples and an in-memory desktop simulator. It never launches real apps or sends real keyboard/mouse input.
-- tests/: 98 unit and local API integration tests covering intent planning, flexible keyboard input, learning, sandbox practice, screen controls, local request security, and local vision target validation.
+- tests/: 99 unit and local API integration tests covering intent planning, flexible keyboard input, learning, sandbox practice, screen controls, local request security, and local vision target validation.
 - The desktop window includes a guided routine editor: add allowlisted app/key steps individually, reorder or remove them, and save the exact sequence. Unknown actions are rejected instead of guessed. Saved routines can be inspected, executed after a confirmation prompt, edited, and deleted. Saying “기억해” or correcting NEX BRAIN opens the teaching dialog automatically; correction pre-fills the last matched routine so its steps can be replaced.
 
 NEX BRAIN classifies a starter set of Korean requests, avoids launching apps for clear negative or prohibited commands, handles “A 말고 B” alternatives and ordered multi-app commands, and reuses
