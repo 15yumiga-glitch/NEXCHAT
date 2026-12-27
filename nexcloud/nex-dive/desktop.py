@@ -365,6 +365,11 @@ class DiveWindow:
         data = json.dumps(payload).encode() if payload is not None else None
         req = Request(API+path, data=data, headers={"Content-Type":"application/json"} if data else {})
         with urlopen(req, timeout=8) as res: return json.loads(res.read().decode("utf-8"))
+    def begin_teaching(self):
+        if self.voice_mode_active:
+            self.voice_input()
+        self.teach()
+
     def teach(self):
         trigger = simpledialog.askstring("NEX DIVE 학습", "어떤 말로 이 작업을 실행할까?\n예: 작업공간 준비해", initialvalue=self.last_trigger, parent=self.root)
         if not trigger: return
@@ -494,7 +499,7 @@ class DiveWindow:
                 self.root.after(0, self.stop)
                 return
             if result.get("requires_teaching"):
-                self.root.after(0, self.teach)
+                self.root.after(0, self.begin_teaching)
                 return
             if not result.get("ok"):
                 if wants_visual_click(phrase):
