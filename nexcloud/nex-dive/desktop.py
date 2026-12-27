@@ -633,7 +633,9 @@ class DiveWindow:
         listing.bind("<<ListboxSelect>>", show_detail)
         actions = tk.Frame(dialog, bg="#20232b", padx=12, pady=10)
         actions.pack(fill="x")
-        tk.Button(actions, text="선택 작업 실행", command=run_selected,\n                  bg="#276749", fg="white", relief="flat", padx=10, pady=7).pack(side="left", padx=(0, 6))\n        tk.Button(actions, text="선택한 작업 수정", command=edit_selected,
+        tk.Button(actions, text="선택 작업 실행", command=run_selected,
+                  bg="#276749", fg="white", relief="flat", padx=10, pady=7).pack(side="left", padx=(0, 6))
+        tk.Button(actions, text="선택한 작업 수정", command=edit_selected,
                   bg="#315b80", fg="white", relief="flat", padx=10, pady=7).pack(side="left", padx=(0, 6))
         tk.Button(actions, text="선택한 작업 삭제", command=delete_selected,
                   bg="#7f343b", fg="white", relief="flat", padx=10, pady=7).pack(side="left")
