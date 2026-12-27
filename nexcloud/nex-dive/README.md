@@ -36,7 +36,9 @@ POST JSON to http://127.0.0.1:8765/v1/think with {"text":"메모장 켜 줘"}.
 This returns an intent and a plan; it does not execute the plan. The current
 desktop app still uses the bounded action endpoint for supported app launches.
 
-GitHub Actions runs the unit tests automatically when this branch changes.\n\n## Safety boundaries
+GitHub Actions runs the unit tests automatically when this branch changes.
+
+## Safety boundaries
 - The agent binds only to loopback; never expose it directly to the internet.
 - Only calculator, Notepad, Paint, and Explorer can be launched.
 - No shell strings, arbitrary scripts, file deletion, password entry, purchases,
