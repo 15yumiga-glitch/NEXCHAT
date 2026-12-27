@@ -49,6 +49,10 @@ class Handler(BaseHTTPRequestHandler):
             try: task = store.teach(payload.get("trigger", ""), payload.get("steps"))
             except (ValueError, TypeError, AttributeError) as exc: return self.send_json(400, {"error":str(exc) or "INVALID_TASK"})
             return self.send_json(201, {"ok":True,"task":task})
+        if self.path == "/v1/forget":
+            try: removed = store.forget(payload.get("trigger", ""))
+            except (ValueError, TypeError, AttributeError) as exc: return self.send_json(400, {"error":str(exc) or "INVALID_TRIGGER"})
+            return self.send_json(200, {"ok":True,"removed":removed})
         if self.path == "/v1/interpret":
             result = interpret(payload.get("text", ""), store)
             return self.send_json(200 if result.get("ok") else 422, result)
