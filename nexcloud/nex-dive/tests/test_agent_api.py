@@ -85,6 +85,27 @@ class AgentApiTests(unittest.TestCase):
             urlopen(request, timeout=3)
         self.assertEqual(caught.exception.code, 400)
 
+    def test_learned_routine_is_returned_as_ordered_think_plan(self):
+        self.request_json(
+            "/v1/learn",
+            {
+                "trigger": "작업공간 준비",
+                "steps": [
+                    {"app": "notepad"},
+                    {"key": "ENTER"},
+                    {"app": "calculator"},
+                ],
+            },
+        )
+        result = self.request_json("/v1/think", {"text": "작업 공간 준비해 줘"})
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["intent"], "reuse_learned_task")
+        self.assertEqual(
+            [(step["action"], step.get("app") or step.get("key")) for step in result["plan"]],
+            [("open-app", "notepad"), ("press-key", "ENTER"), ("open-app", "calculator")],
+        )
+        self.assertEqual(result["execution"], "not_started")
+
     def test_forget_unknown_routine_is_safe_noop(self):
         result = self.request_json("/v1/forget", {"trigger": "없는 작업"})
         self.assertTrue(result["ok"])
