@@ -96,6 +96,7 @@ class DiveWindow:
             windows = list_visible_windows()
         except OSError as exc:
             messagebox.showerror("NEX DIVE 대상 창", str(exc), parent=self.root)
+            if on_cancel: on_cancel()
             return
         dialog = tk.Toplevel(self.root)
         dialog.title("키 입력 대상 창 선택")
@@ -304,6 +305,9 @@ class DiveWindow:
                 messagebox.showerror("NEX DIVE 키보드 조작", str(exc), parent=self.root)
             finally:
                 completed.set()
+        if not self.screen_control_enabled:
+            self.root.after(0, lambda: messagebox.showinfo("NEX DIVE", "키를 보내려면 먼저 ‘화면 조작’ 허용을 켜 줘.", parent=self.root))
+            return False
         if not self.target_window_hwnd and not self.wait_for_target_window():
             return False
         self.root.after(0, ask_on_ui)
