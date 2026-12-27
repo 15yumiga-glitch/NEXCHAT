@@ -27,6 +27,11 @@ class PracticeTests(unittest.TestCase):
         self.assertGreaterEqual(report["total"], 10)
         self.assertEqual(self.practice.status()["runs"], 1)
 
+    def test_builtin_practice_is_not_overridden_by_a_personal_routine(self):
+        self.learning.teach("메모장 열어", [{"app": "calculator"}])
+        report = run_self_practice(self.learning, self.practice)
+        self.assertEqual(report["failed"], 0)
+
     def test_user_taught_examples_accumulate_in_local_dataset(self):
         task = self.learning.teach(
             "문서 저장 준비",
