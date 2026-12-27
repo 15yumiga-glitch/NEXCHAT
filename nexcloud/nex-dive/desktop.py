@@ -10,7 +10,7 @@ API = "http://127.0.0.1:8765"
 
 class DiveWindow:
     def __init__(self, root):
-        self.root = root; self.busy = False; self.last_trigger = ""; self.cancel_requested = threading.Event(); self.screen_image = None; self.preview_photo = None; self.screen_control_enabled = False; self.target_window_hwnd = None; self.target_window_title = ""; self.screen_capture_id = 0; self.root.title("NEX DIVE"); root.geometry("720x760"); root.minsize(560, 520)
+        self.root = root; self.busy = False; self.last_trigger = ""; self.cancel_requested = threading.Event(); self.screen_image = None; self.preview_photo = None; self.screen_control_enabled = False; self.target_window_hwnd = None; self.target_window_title = ""; self.screen_capture_id = 0; self.voice_mode_active = False; self.voice_send_after = None; self.root.title("NEX DIVE"); root.geometry("720x760"); root.minsize(560, 520)
         root.attributes("-topmost", True); root.configure(bg="#17191f")
         head = tk.Frame(root, bg="#20232b", padx=12, pady=10); head.pack(fill="x")
         tk.Label(head, text="NEX DIVE", fg="white", bg="#20232b", font=("Segoe UI",12,"bold")).pack(side="left")
@@ -36,13 +36,16 @@ class DiveWindow:
         root.protocol("WM_DELETE_WINDOW", self.close)
         self.write("NEX DIVE", "글로 작업을 알려줘. 배운 작업은 다음부터 바로 실행할 수 있어.")
         bottom = tk.Frame(root, bg="#20232b", padx=10, pady=10); bottom.pack(fill="x")
-        self.entry = tk.Entry(bottom, bg="#303541", fg="white", insertbackground="white", relief="flat")
+        self.entry_var = tk.StringVar()
+        self.entry = tk.Entry(bottom, textvariable=self.entry_var, bg="#303541", fg="white", insertbackground="white", relief="flat")
+        self.entry_var.trace_add("write", self.on_entry_change)
         self.entry.pack(fill="x", ipady=9); self.entry.bind("<Return>", lambda _e: self.send())
         tools = tk.Frame(bottom, bg="#20232b"); tools.pack(fill="x", pady=(8,0))
         tk.Button(tools, text="가르치기", command=self.teach, bg="#343a46", fg="white", relief="flat", padx=8, pady=6).pack(side="left")
         tk.Button(tools, text="배운 작업", command=self.show_tasks, bg="#343a46", fg="white", relief="flat", padx=8, pady=6).pack(side="left", padx=4)
         tk.Button(tools, text="중지", command=self.stop, bg="#7f343b", fg="white", relief="flat", padx=9, pady=6).pack(side="left")
-        tk.Button(tools, text="음성 입력", command=self.voice_input, bg="#276749", fg="white", relief="flat", padx=8, pady=6).pack(side="right", padx=5)
+        self.voice_button = tk.Button(tools, text="음성 입력", command=self.voice_input, bg="#276749", fg="white", relief="flat", padx=8, pady=6)
+        self.voice_button.pack(side="right", padx=5)
         tk.Button(tools, text="보내기", command=self.send, bg="#5865f2", fg="white", relief="flat", padx=10, pady=6).pack(side="right")
         self.write("안내", "화면은 버튼을 눌렀을 때만 로컬에서 캡처해. 조작 허용을 켜면 미리보기에서 클릭할 수 있고, 클릭마다 확인을 받아. 음성 대화는 아직 연결 전이야.")
     def refresh_screen(self):
@@ -265,15 +268,40 @@ class DiveWindow:
             messagebox.showerror("NEX DIVE 화면 조작", str(exc), parent=self.root)
 
     def voice_input(self):
+        if self.voice_mode_active:
+            self.voice_mode_active = False
+            if self.voice_send_after:
+                self.root.after_cancel(self.voice_send_after)
+                self.voice_send_after = None
+            self.voice_button.configure(text="음성 입력", bg="#276749")
+            self.screen_status.configure(text="음성 자동 전송 꺼짐")
+            return
+        self.voice_mode_active = True
+        self.voice_button.configure(text="음성 자동 전송: 켜짐", bg="#276749")
         self.entry.focus_set()
-        self.screen_status.configure(text="Windows 음성 입력 대기 · 마이크는 Windows가 관리")
+        self.screen_status.configure(text="Windows 음성 입력 · 말한 뒤 2.5초 쉬면 자동 전송")
         self.root.after(150, self._open_windows_voice_typing)
+
+    def on_entry_change(self, *_args):
+        if not self.voice_mode_active or not self.entry_var.get().strip():
+            return
+        if self.voice_send_after:
+            self.root.after_cancel(self.voice_send_after)
+        self.voice_send_after = self.root.after(2500, self.auto_send_voice)
+
+    def auto_send_voice(self):
+        self.voice_send_after = None
+        if self.voice_mode_active and self.entry_var.get().strip() and not self.busy:
+            self.write("NEX DIVE", "음성 입력이 잠시 멈춰 명령을 전송할게.")
+            self.send()
 
     def _open_windows_voice_typing(self):
         try:
             start_windows_voice_typing()
-            self.write("NEX DIVE", "Windows 음성 입력을 열었어. 말한 내용이 입력창에 들어오면 Enter를 눌러 실행해.")
+            self.write("NEX DIVE", "Windows 음성 입력이 열렸어. 말한 뒤 잠시 멈추면 명령이 자동 전송돼. 음성 입력 버튼을 다시 누르면 꺼져.")
         except OSError as exc:
+            self.voice_mode_active = False
+            self.voice_button.configure(text="음성 입력", bg="#276749")
             messagebox.showerror("NEX DIVE 음성 입력", str(exc), parent=self.root)
 
     def write(self, who, text):
@@ -324,6 +352,11 @@ class DiveWindow:
             messagebox.showerror("NEX DIVE", f"기억을 불러오지 못했어: {exc}")
 
     def stop(self):
+        self.voice_mode_active = False
+        if self.voice_send_after:
+            self.root.after_cancel(self.voice_send_after)
+            self.voice_send_after = None
+        self.voice_button.configure(text="음성 입력", bg="#276749")
         self.screen_control_enabled = False
         self.control_button.configure(text="화면 조작: 꺼짐", bg="#7f343b")
         self.preview.configure(cursor="")
@@ -335,6 +368,11 @@ class DiveWindow:
             self.write("NEX DIVE", "현재 실행 중인 작업은 없어.")
 
     def send(self):
+        self.voice_mode_active = False
+        if self.voice_send_after:
+            self.root.after_cancel(self.voice_send_after)
+            self.voice_send_after = None
+        self.voice_button.configure(text="음성 입력", bg="#276749")
         phrase = self.entry.get().strip()
         if not phrase: return
         if self.busy:
