@@ -95,7 +95,7 @@ class AgentApiTests(unittest.TestCase):
         with urlopen(request, timeout=3) as response:
             payload = json.loads(response.read().decode("utf-8"))
         self.assertTrue(payload["ok"])
-        self.assertEqual(payload["version"], "1.2.0")
+        self.assertEqual(payload["version"], "1.3.0")
 
     def test_learned_routine_is_returned_as_ordered_think_plan(self):
         self.request_json(
