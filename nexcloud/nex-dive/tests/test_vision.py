@@ -2,7 +2,7 @@ import base64
 import json
 import unittest
 from unittest.mock import patch
-from vision import build_vision_payload, analyze_screen, locate_click_target, OLLAMA_CHAT_URL
+from vision import build_vision_payload, analyze_screen, locate_click_target, vision_model_available, OLLAMA_CHAT_URL
 
 
 class FakeImage:
@@ -52,6 +52,22 @@ class VisionTests(unittest.TestCase):
     def test_out_of_screen_ai_coordinate_is_rejected(self, _mocked_urlopen):
         with self.assertRaises(RuntimeError):
             locate_click_target(FakeImage(), "설정 버튼")
+
+    @patch("vision.urlopen")
+    def test_vision_model_availability_detects_installed_model(self, mocked_urlopen):
+        class TagsResponse(FakeResponse):
+            def read(self):
+                return json.dumps({"models": [{"name": "qwen2.5vl:3b"}]}).encode("utf-8")
+        mocked_urlopen.return_value = TagsResponse()
+        self.assertTrue(vision_model_available())
+
+    @patch("vision.urlopen")
+    def test_vision_model_availability_is_false_when_model_is_missing(self, mocked_urlopen):
+        class TagsResponse(FakeResponse):
+            def read(self):
+                return json.dumps({"models": [{"name": "llama3.2:3b"}]}).encode("utf-8")
+        mocked_urlopen.return_value = TagsResponse()
+        self.assertFalse(vision_model_available())
 
     @patch("vision.urlopen", return_value=FakeResponse())
     def test_analysis_uses_only_local_ollama_endpoint(self, mocked_urlopen):
