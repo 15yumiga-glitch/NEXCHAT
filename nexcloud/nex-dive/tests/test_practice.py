@@ -21,6 +21,7 @@ class PracticeTests(unittest.TestCase):
         self.assertEqual(report["mode"], "sandbox-only")
         self.assertEqual(report["failed"], 0)
         self.assertGreater(report["new_training_examples"], 0)
+        self.assertGreater(report["learned_from_practice"], 0)
         self.assertEqual(report["real_desktop_actions"], 0)
         self.assertGreater(report["simulated_desktop_steps"], 0)
         self.assertEqual(report["passed"], report["total"])
@@ -59,6 +60,12 @@ class PracticeTests(unittest.TestCase):
         )
         self.assertIsNotNone(self.practice.match_exact("내가 정한 키 명령"))
         self.assertIsNone(self.practice.match_exact("내가 정한 키 명령 비슷하게"))
+
+
+    def test_self_practice_learns_unrecognized_phrase_by_exact_example(self):
+        report = run_self_practice(self.learning, self.practice)
+        self.assertIsNotNone(self.practice.match_exact("메모장 오픈해 줘"))
+        self.assertGreater(report["learned_from_practice"], 0)
 
     def test_reteaching_same_phrase_updates_dataset_instead_of_duplicating(self):
         self.practice.record_user_example(
