@@ -67,6 +67,7 @@ def validate_key(key: str) -> str:
         raise ValueError("KEY_REQUIRED")
     raw = re.sub(r"\s*\+\s*", "+", raw)
     raw = re.sub(r"\s+", " ", raw).strip()
+    raw = re.sub(r"에프\s*([0-9]{1,2})", lambda match: "F" + match.group(1), raw)
     for alias, canonical in MODIFIER_ALIASES.items():
         raw = re.sub(rf"(?<![A-Za-z가-힣]){re.escape(alias)}(?![A-Za-z가-힣])", canonical, raw, flags=re.IGNORECASE)
     all_key_aliases = {**KEY_ALIASES, **KOREAN_LETTER_NAMES}
