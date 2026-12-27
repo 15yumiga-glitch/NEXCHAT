@@ -570,6 +570,24 @@ class DiveWindow:
                     steps.append(step.get("key", "키"))
             detail.configure(text=f"실행 순서: {' → '.join(steps)}")
 
+        def run_selected():
+            selected = listing.curselection()
+            if not selected:
+                return
+            trigger = tasks[selected[0]].get("trigger", "")
+            if self.busy:
+                messagebox.showinfo("NEX DIVE", "다른 작업이 실행 중이야. 끝난 뒤 다시 실행해 줘.", parent=dialog)
+                return
+            if not messagebox.askyesno(
+                "배운 작업 실행",
+                f"'{trigger}' 작업을 실행할까?\n앱 실행 및 키 입력 단계가 순서대로 진행돼.",
+                parent=dialog,
+            ):
+                return
+            dialog.destroy()
+            self.entry_var.set(trigger)
+            self.send()
+
         def edit_selected():
             selected = listing.curselection()
             if not selected:
@@ -615,7 +633,7 @@ class DiveWindow:
         listing.bind("<<ListboxSelect>>", show_detail)
         actions = tk.Frame(dialog, bg="#20232b", padx=12, pady=10)
         actions.pack(fill="x")
-        tk.Button(actions, text="선택한 작업 수정", command=edit_selected,
+        tk.Button(actions, text="선택 작업 실행", command=run_selected,\n                  bg="#276749", fg="white", relief="flat", padx=10, pady=7).pack(side="left", padx=(0, 6))\n        tk.Button(actions, text="선택한 작업 수정", command=edit_selected,
                   bg="#315b80", fg="white", relief="flat", padx=10, pady=7).pack(side="left", padx=(0, 6))
         tk.Button(actions, text="선택한 작업 삭제", command=delete_selected,
                   bg="#7f343b", fg="white", relief="flat", padx=10, pady=7).pack(side="left")
