@@ -126,7 +126,7 @@ class RealtimeVoiceListener:
             )
             self.on_state("음성 인식 준비 완료 · 말하면 바로 분석")
             while not self._stop.is_set():
-                self._recorder.text()
+                self._recorder.text(lambda _final_text: None)
         except Exception as exc:
             if not self._stop.is_set():
                 self.on_state(f"음성 인식 오류: {str(exc)[:180]}")
