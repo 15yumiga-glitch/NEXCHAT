@@ -43,6 +43,20 @@ class LearningStore:
         with self._lock:
             return self._read()["tasks"]
 
+    def forget(self, trigger: str) -> bool:
+        """Remove one learned routine by its normalized trigger."""
+        if not isinstance(trigger, str) or not trigger.strip():
+            raise ValueError("TRIGGER_REQUIRED")
+        key = normalize(trigger)
+        with self._lock:
+            data = self._read()
+            kept = [task for task in data["tasks"] if normalize(task.get("trigger", "")) != key]
+            if len(kept) == len(data["tasks"]):
+                return False
+            data["tasks"] = kept
+            self._write(data)
+            return True
+
     def teach(self, trigger: str, steps: list[dict[str, str]]) -> dict[str, Any]:
         if not isinstance(trigger, str): raise ValueError("TRIGGER_REQUIRED")
         trigger = trigger.strip()
