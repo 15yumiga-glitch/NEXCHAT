@@ -5,13 +5,16 @@ It is an inspectable symbolic system, not neural-network fine-tuning.
 """
 from __future__ import annotations
 import json
+import re
 from pathlib import Path
-from learning import interpret, normalize
+from learning import APP_ALIASES, interpret, normalize
 
 STOP_WORDS = ("멈춰", "중지", "취소", "그만")
 TEACH_WORDS = ("가르쳐", "배워", "기억해", "학습해")
 CORRECT_WORDS = ("아니", "틀렸어", "잘못", "그게 아니라", "수정해")
 DATASET = Path(__file__).parent / "training" / "basic_ko.json"
+NEGATIVE_ACTION = re.compile(r"^\\s*(?:안\\s*(?:열|켜|실행|띄우)|(?:열|켜|실행)지\\s*(?:마|않)|하지\\s*마)")
+
 
 def load_examples() -> list[dict]:
     try:
@@ -20,6 +23,16 @@ def load_examples() -> list[dict]:
         return [item for item in examples if isinstance(item, dict) and isinstance(item.get("text"), str)]
     except (OSError, json.JSONDecodeError, AttributeError):
         return []
+
+
+def _negative_app_request(phrase: str) -> bool:
+    for alias in sorted(APP_ALIASES, key=len, reverse=True):
+        if alias in phrase:
+            tail = phrase.split(alias, 1)[1]
+            if NEGATIVE_ACTION.search(tail):
+                return True
+    return False
+
 
 def think(text: str, store) -> dict:
     if not isinstance(text, str) or not text.strip() or len(text) > 500:
@@ -31,6 +44,8 @@ def think(text: str, store) -> dict:
         return {"ok": True, "intent": "correction", "reply": "수정할 작업의 이름과 올바른 앱 실행 순서를 다시 가르쳐 줘.", "requires_teaching": True, "plan": []}
     if any(word in phrase for word in TEACH_WORDS):
         return {"ok": True, "intent": "teach", "reply": "가르치기 버튼에서 작업 이름과 앱 실행 순서를 저장해 줘.", "requires_teaching": True, "plan": []}
+    if _negative_app_request(phrase):
+        return {"ok": True, "intent": "no_action", "reply": "실행하지 말라는 뜻으로 이해했어. 아무 앱도 열지 않을게.", "plan": []}
 
     # Curated examples are loaded from the versioned starter dataset.
     for example in load_examples():
