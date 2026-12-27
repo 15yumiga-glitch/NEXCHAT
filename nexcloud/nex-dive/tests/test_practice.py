@@ -20,6 +20,7 @@ class PracticeTests(unittest.TestCase):
         report = run_self_practice(self.learning, self.practice)
         self.assertEqual(report["mode"], "sandbox-only")
         self.assertEqual(report["failed"], 0)
+        self.assertGreater(report["new_training_examples"], 0)
         self.assertEqual(report["real_desktop_actions"], 0)
         self.assertGreater(report["simulated_desktop_steps"], 0)
         self.assertEqual(report["passed"], report["total"])
@@ -35,6 +36,24 @@ class PracticeTests(unittest.TestCase):
         self.assertEqual(example["source"], "user_taught")
         self.assertEqual(len(self.practice.list_examples()), 1)
         self.assertEqual(self.practice.list_examples()[0]["steps"][0]["key"], "CTRL+SHIFT+S")
+
+    def test_self_practice_saves_only_verified_phrase_variants(self):
+        report = run_self_practice(self.learning, self.practice)
+        self.assertGreater(report["new_training_examples"], 0)
+        verified = [
+            item for item in self.practice.list_examples()
+            if item["source"] == "self_practice_verified"
+        ]
+        self.assertGreater(len(verified), 0)
+
+    def test_verified_example_lookup_requires_exact_phrase(self):
+        self.practice.record_user_example(
+            "내가 정한 키 명령",
+            [{"action": "press-key", "key": "CTRL+SHIFT+S"}],
+            source="self_practice_verified",
+        )
+        self.assertIsNotNone(self.practice.match_exact("내가 정한 키 명령"))
+        self.assertIsNone(self.practice.match_exact("내가 정한 키 명령 비슷하게"))
 
     def test_reteaching_same_phrase_updates_dataset_instead_of_duplicating(self):
         self.practice.record_user_example(
