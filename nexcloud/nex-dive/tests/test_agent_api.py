@@ -49,6 +49,13 @@ class AgentApiTests(unittest.TestCase):
         with urlopen(request, timeout=3) as response:
             return json.loads(response.read().decode("utf-8"))
 
+    def test_local_chat_endpoint_returns_model_reply(self):
+        with patch.object(self.agent, "chat_reply", return_value="안녕! 무엇을 도와줄까?"):
+            result = self.request_json("/v1/chat", {"messages": [{"role": "user", "content": "안녕"}]})
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["reply"], "안녕! 무엇을 도와줄까?")
+        self.assertEqual(result["provider"], "ollama-local")
+
     def test_learn_list_and_forget_endpoint_flow(self):
         learned = self.request_json(
             "/v1/learn",
