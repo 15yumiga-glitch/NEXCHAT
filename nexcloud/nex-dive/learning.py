@@ -47,10 +47,10 @@ class LearningStore:
         """Remove one learned routine by its normalized trigger."""
         if not isinstance(trigger, str) or not trigger.strip():
             raise ValueError("TRIGGER_REQUIRED")
-        key = normalize(trigger)
+        key = normalize_key(trigger)
         with self._lock:
             data = self._read()
-            kept = [task for task in data["tasks"] if normalize(task.get("trigger", "")) != key]
+            kept = [task for task in data["tasks"] if normalize_key(task.get("trigger", "")) != key]
             if len(kept) == len(data["tasks"]):
                 return False
             data["tasks"] = kept
@@ -77,10 +77,10 @@ class LearningStore:
             else:
                 raise ValueError("ACTION_NOT_ALLOWED")
         with self._lock:
-            data, key = self._read(), normalize(trigger)
+            data, key = self._read(), normalize_key(trigger)
             task = {"trigger": trigger, "steps": clean}
             for old in data["tasks"]:
-                if normalize(old.get("trigger", "")) == key:
+                if normalize_key(old.get("trigger", "")) == key:
                     old.update(task); self._write(data); return old
             if len(data["tasks"]) >= MAX_TASKS: raise ValueError("TASK_LIMIT")
             data["tasks"].append(task); self._write(data); return task
