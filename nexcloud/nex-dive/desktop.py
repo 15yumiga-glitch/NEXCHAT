@@ -2,7 +2,7 @@
 import json, threading, tkinter as tk
 from tkinter import messagebox, simpledialog
 from PIL import ImageTk
-from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen, press_key, start_windows_voice_typing
+from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen, press_key, start_windows_voice_typing, set_process_dpi_awareness
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
 API = "http://127.0.0.1:8765"
@@ -229,4 +229,5 @@ class DiveWindow:
 
 
 if __name__ == "__main__":
+    set_process_dpi_awareness()
     root=tk.Tk(); DiveWindow(root); root.mainloop()
