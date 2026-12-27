@@ -117,7 +117,11 @@ class DiveWindow:
         ):
             return
         try:
-            press_key(key, enabled=self.screen_control_enabled, target_hwnd=self.target_window_hwnd)
+            self.root.attributes("-topmost", False)
+            try:
+                press_key(key, enabled=self.screen_control_enabled, target_hwnd=self.target_window_hwnd)
+            finally:
+                self.root.attributes("-topmost", True)
             self.screen_status.configure(text=f"{key} 키 전송 · 화면 확인 필요")
         except (OSError, PermissionError, ValueError) as exc:
             messagebox.showerror("NEX DIVE 키보드 조작", str(exc), parent=self.root)
@@ -247,8 +251,12 @@ class DiveWindow:
                     messagebox.showinfo("NEX DIVE", "키를 보내려면 먼저 ‘화면 조작’ 허용을 켜 줘.", parent=self.root)
                 elif not self.target_window_hwnd:
                     messagebox.showinfo("NEX DIVE", "먼저 ‘대상 창 선택’에서 키를 보낼 창을 골라 줘.", parent=self.root)
-                elif messagebox.askyesno("NEX DIVE 키보드 조작 확인", f"현재 활성화된 창에 {key} 키를 한 번 보낼까?", parent=self.root):
-                    press_key(key, enabled=self.screen_control_enabled, target_hwnd=self.target_window_hwnd)
+                elif messagebox.askyesno("NEX DIVE 키보드 조작 확인", f"선택한 창 ‘{self.target_window_title}’에 {key} 키를 한 번 보낼까?", parent=self.root):
+                    self.root.attributes("-topmost", False)
+                    try:
+                        press_key(key, enabled=self.screen_control_enabled, target_hwnd=self.target_window_hwnd)
+                    finally:
+                        self.root.attributes("-topmost", True)
                     outcome["approved"] = True
             except (OSError, PermissionError, ValueError) as exc:
                 messagebox.showerror("NEX DIVE 키보드 조작", str(exc), parent=self.root)
