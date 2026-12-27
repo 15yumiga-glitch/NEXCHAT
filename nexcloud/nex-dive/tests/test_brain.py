@@ -9,6 +9,21 @@ class BrainTests(unittest.TestCase):
         self.store = LearningStore(str(Path(self.tmp.name) / "tasks.json"))
     def tearDown(self):
         self.tmp.cleanup()
+    def test_explicit_web_search_is_planned(self):
+        result = think("구글에서 파이썬 초보 강좌 검색해 줘", self.store)
+        self.assertEqual(result["intent"], "web_search")
+        self.assertEqual(result["plan"][0]["action"], "search-web")
+        self.assertEqual(result["plan"][0]["query"], "파이썬 초보 강좌")
+
+    def test_search_query_can_follow_search_verb(self):
+        result = think("검색해 인공지능 기초", self.store)
+        self.assertEqual(result["intent"], "web_search")
+        self.assertEqual(result["plan"][0]["query"], "인공지능 기초")
+
+    def test_search_without_topic_is_not_executed(self):
+        from brain import extract_web_search_query
+        self.assertIsNone(extract_web_search_query("검색해"))
+
     def test_understands_korean_app_request_without_executing(self):
         result = think("메모장 켜 줘", self.store)
         self.assertEqual(result["intent"], "open_app")
