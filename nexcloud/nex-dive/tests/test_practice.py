@@ -86,6 +86,10 @@ class PracticeTests(unittest.TestCase):
         self.assertEqual(state["visual_targets"], ["매칭 시작 버튼"])
         self.assertEqual(state["search_queries"], ["파이썬 기초"])
 
+    def test_sandbox_rejects_unrecognized_action(self):
+        with self.assertRaises(ValueError):
+            simulate_plan([{"action": "run-shell", "command": "not allowed"}])
+
     def test_dataset_rejects_unapproved_actions(self):
         with self.assertRaises(ValueError):
             self.practice.record_user_example(
