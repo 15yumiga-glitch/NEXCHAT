@@ -27,6 +27,19 @@ def map_preview_to_screen(
     return sx, sy
 
 
+def set_process_dpi_awareness() -> None:
+    """Make screenshot pixels and Windows pointer coordinates use the same scale."""
+    if platform.system() != "Windows":
+        return
+    import ctypes
+    user32 = ctypes.windll.user32
+    try:
+        if not user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4)):
+            user32.SetProcessDPIAware()
+    except AttributeError:
+        user32.SetProcessDPIAware()
+
+
 def capture_primary_screen():
     """Capture only when called by the visible UI; never writes or transmits the image."""
     if platform.system() != "Windows":
