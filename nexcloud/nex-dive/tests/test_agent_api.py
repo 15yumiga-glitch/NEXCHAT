@@ -1,0 +1,67 @@
+import json
+import tempfile
+import threading
+import unittest
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from urllib.request import Request, urlopen
+from unittest.mock import patch
+
+from learning import LearningStore
+
+
+class AgentApiTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        import agent
+        self.agent = agent
+        self.store = LearningStore(str(Path(self.tmp.name) / "tasks.json"))
+        self.store_patch = patch.object(agent, "store", self.store)
+        self.store_patch.start()
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), agent.Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.url = f"http://127.0.0.1:{self.server.server_port}"
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=2)
+        self.store_patch.stop()
+        self.tmp.cleanup()
+
+    def request_json(self, path, payload=None):
+        data = json.dumps(payload).encode("utf-8") if payload is not None else None
+        request = Request(
+            self.url + path,
+            data=data,
+            headers={
+                "Host": "127.0.0.1:8765",
+                "Content-Type": "application/json",
+            },
+        )
+        with urlopen(request, timeout=3) as response:
+            return json.loads(response.read().decode("utf-8"))
+
+    def test_learn_list_and_forget_endpoint_flow(self):
+        learned = self.request_json(
+            "/v1/learn",
+            {"trigger": "작업공간 준비", "steps": [{"app": "notepad"}]},
+        )
+        self.assertTrue(learned["ok"])
+        listed = self.request_json("/v1/tasks")
+        self.assertEqual(len(listed["tasks"]), 1)
+
+        forgotten = self.request_json("/v1/forget", {"trigger": "작업 공간 준비"})
+        self.assertTrue(forgotten["ok"])
+        self.assertTrue(forgotten["removed"])
+        self.assertEqual(self.request_json("/v1/tasks")["tasks"], [])
+
+    def test_forget_unknown_routine_is_safe_noop(self):
+        result = self.request_json("/v1/forget", {"trigger": "없는 작업"})
+        self.assertTrue(result["ok"])
+        self.assertFalse(result["removed"])
+
+
+if __name__ == "__main__":
+    unittest.main()
