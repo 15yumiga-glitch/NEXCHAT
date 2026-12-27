@@ -141,6 +141,18 @@ class AgentApiTests(unittest.TestCase):
         self.assertEqual(len(response["examples"]), 1)
         self.assertEqual(response["examples"][0]["text"], "창 정리")
 
+    def test_exact_training_example_can_be_reused_for_a_new_phrase(self):
+        self.practice_store.record_user_example(
+            "사용자만 아는 키 명령",
+            [{"action": "press-key", "key": "CTRL+SHIFT+S"}],
+            source="self_practice_verified",
+        )
+        result = self.request_json("/v1/think", {"text": "사용자만 아는 키 명령"})
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["intent"], "press_key")
+        self.assertEqual(result["plan"][0]["key"], "CTRL+SHIFT+S")
+        self.assertEqual(result["execution"], "not_started")
+
     def test_self_practice_runs_in_sandbox_and_reports_results(self):
         response = self.request_json("/v1/practice/run", {})
         self.assertTrue(response["ok"])
