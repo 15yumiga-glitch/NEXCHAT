@@ -132,6 +132,16 @@ class AgentApiTests(unittest.TestCase):
         self.assertEqual(status["examples"], 1)
         self.assertEqual(self.practice_store.list_examples()[0]["steps"][-1]["key"], "CTRL+SHIFT+S")
 
+    def test_forgetting_a_routine_also_removes_its_training_example(self):
+        self.request_json(
+            "/v1/learn",
+            {"trigger": "삭제할 학습 작업", "steps": [{"key": "F5"}]},
+        )
+        result = self.request_json("/v1/forget", {"trigger": "삭제할 학습 작업"})
+        self.assertTrue(result["removed"])
+        self.assertTrue(result["trainingExampleRemoved"])
+        self.assertEqual(self.request_json("/v1/practice/status")["examples"], 0)
+
     def test_training_examples_endpoint_lists_saved_examples(self):
         self.request_json(
             "/v1/learn",
