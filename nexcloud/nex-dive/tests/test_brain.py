@@ -54,6 +54,7 @@ class BrainTests(unittest.TestCase):
         from brain import wants_visual_click
         self.assertFalse(wants_visual_click("설정 버튼 클릭하지 마"))
         self.assertFalse(wants_visual_click("이 버튼 누르면 안 돼"))
+        self.assertFalse(wants_visual_click("do not click settings"))
     def test_mixed_app_and_key_plan_preserves_order(self):
         result = think("메모장 열고 엔터 눌러", self.store)
         self.assertEqual([step["action"] for step in result["plan"]], ["open-app", "press-key"])
