@@ -146,12 +146,25 @@ def interpret(utterance: str, store: LearningStore) -> dict[str, Any]:
     if task: return {"ok": True, "kind": "learned_task", "trigger": task["trigger"], "steps": task["steps"]}
 
     key = requested_key(phrase)
+    apps, saw_app = requested_apps(phrase)
     if key == "":
+        if apps:
+            return {"ok": True, "kind": "action", "steps": [{"action": "open-app", "app": app} for app in apps]}
         return {"ok": True, "kind": "no_action", "steps": []}
     if key:
+        if apps:
+            target = phrase.rsplit("말고", 1)[-1].strip()
+            key_positions = [target.find(alias) for alias in KEY_ALIASES if alias in target]
+            key_position = min(key_positions) if key_positions else len(target)
+            ordered = []
+            for app in apps:
+                aliases = [alias for alias, app_name in APP_ALIASES.items() if app_name == app and alias in target]
+                app_position = min((target.find(alias) for alias in aliases), default=len(target))
+                ordered.append((app_position, {"action": "open-app", "app": app}))
+            ordered.append((key_position, {"action": "press-key", "key": key}))
+            ordered.sort(key=lambda item: item[0])
+            return {"ok": True, "kind": "action", "steps": [step for _position, step in ordered]}
         return {"ok": True, "kind": "action", "steps": [{"action": "press-key", "key": key}]}
-
-    apps, saw_app = requested_apps(phrase)
     if apps:
         return {"ok": True, "kind": "action", "steps": [{"action": "open-app", "app": app} for app in apps]}
     if saw_app:
