@@ -2,14 +2,14 @@
 import json, threading, tkinter as tk
 from tkinter import messagebox, simpledialog
 from PIL import ImageTk
-from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen, press_key, start_windows_voice_typing, set_process_dpi_awareness
+from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen, press_key, start_windows_voice_typing, set_process_dpi_awareness, list_visible_windows
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
 API = "http://127.0.0.1:8765"
 
 class DiveWindow:
     def __init__(self, root):
-        self.root = root; self.busy = False; self.last_trigger = ""; self.cancel_requested = threading.Event(); self.screen_image = None; self.preview_photo = None; self.screen_control_enabled = False; self.root.title("NEX DIVE"); root.geometry("720x760"); root.minsize(560, 520)
+        self.root = root; self.busy = False; self.last_trigger = ""; self.cancel_requested = threading.Event(); self.screen_image = None; self.preview_photo = None; self.screen_control_enabled = False; self.target_window_hwnd = None; self.target_window_title = ""; self.root.title("NEX DIVE"); root.geometry("720x760"); root.minsize(560, 520)
         root.attributes("-topmost", True); root.configure(bg="#17191f")
         head = tk.Frame(root, bg="#20232b", padx=12, pady=10); head.pack(fill="x")
         tk.Label(head, text="NEX DIVE", fg="white", bg="#20232b", font=("Segoe UI",12,"bold")).pack(side="left")
@@ -25,6 +25,7 @@ class DiveWindow:
         key_tools = tk.Frame(screen, bg="#20232b"); key_tools.pack(fill="x", pady=(6, 0))
         for key_name, key_label in [("TAB", "Tab"), ("ENTER", "Enter"), ("ESC", "Esc"), ("UP", "↑"), ("DOWN", "↓"), ("LEFT", "←"), ("RIGHT", "→")]:
             tk.Button(key_tools, text=key_label, command=lambda key=key_name: self.on_key_press(key), bg="#343a46", fg="white", relief="flat", padx=7, pady=4).pack(side="left", padx=(0, 4))
+        self.target_window_button = tk.Button(screen_tools, text="대상 창: 선택 안 됨", command=self.select_target_window, bg="#343a46", fg="white", relief="flat", padx=8, pady=5); self.target_window_button.pack(side="left", padx=4)
         self.screen_status = tk.Label(screen_tools, text="화면 캡처 안 함", bg="#20232b", fg="#9ca3af"); self.screen_status.pack(side="left", padx=6)
         self.preview = tk.Label(screen, text="화면을 보려면 ‘화면 새로 보기’를 눌러 줘.", bg="#111318", fg="#9ca3af", width=72, height=18)
         self.preview.pack(fill="both", expand=True, pady=(8, 0))
@@ -71,9 +72,43 @@ class DiveWindow:
             self.screen_status.configure(text="화면 조작 꺼짐")
             self.write("NEX DIVE", "화면 조작을 껐어.")
 
+    def select_target_window(self):
+        try:
+            windows = list_visible_windows()
+        except OSError as exc:
+            messagebox.showerror("NEX DIVE 대상 창", str(exc), parent=self.root)
+            return
+        dialog = tk.Toplevel(self.root)
+        dialog.title("키 입력 대상 창 선택")
+        dialog.geometry("420x360")
+        dialog.transient(self.root)
+        dialog.attributes("-topmost", True)
+        tk.Label(dialog, text="키 입력을 받을 창을 선택해 줘.", bg="#20232b", fg="white", padx=10, pady=8).pack(fill="x")
+        listing = tk.Listbox(dialog, bg="#17191f", fg="#e5e7eb", selectbackground="#5865f2")
+        listing.pack(fill="both", expand=True, padx=10, pady=8)
+        for _hwnd, title in windows:
+            listing.insert("end", title)
+        if windows:
+            listing.selection_set(0)
+        else:
+            listing.insert("end", "선택할 수 있는 창이 없어.")
+        def choose():
+            selection = listing.curselection()
+            if not selection or not windows:
+                return
+            self.target_window_hwnd, self.target_window_title = windows[selection[0]]
+            self.target_window_button.configure(text=f"대상: {self.target_window_title[:16]}")
+            dialog.destroy()
+        actions = tk.Frame(dialog, bg="#20232b", padx=10, pady=8); actions.pack(fill="x")
+        tk.Button(actions, text="선택", command=choose, bg="#276749", fg="white", relief="flat", padx=12, pady=6).pack(side="right")
+        tk.Button(actions, text="취소", command=dialog.destroy, bg="#343a46", fg="white", relief="flat", padx=12, pady=6).pack(side="right", padx=6)
+
     def on_key_press(self, key):
         if not self.screen_control_enabled:
             self.screen_status.configure(text="먼저 ‘화면 조작’ 허용을 켜 줘.")
+            return
+        if not self.target_window_hwnd:
+            messagebox.showinfo("NEX DIVE", "먼저 ‘대상 창 선택’에서 키를 보낼 창을 골라 줘.", parent=self.root)
             return
         if not messagebox.askyesno(
             "NEX DIVE 키보드 조작 확인",
@@ -82,7 +117,7 @@ class DiveWindow:
         ):
             return
         try:
-            press_key(key, enabled=self.screen_control_enabled)
+            press_key(key, enabled=self.screen_control_enabled, target_hwnd=self.target_window_hwnd)
             self.screen_status.configure(text=f"{key} 키 전송 · 화면 확인 필요")
         except (OSError, PermissionError, ValueError) as exc:
             messagebox.showerror("NEX DIVE 키보드 조작", str(exc), parent=self.root)
@@ -210,8 +245,10 @@ class DiveWindow:
             try:
                 if not self.screen_control_enabled:
                     messagebox.showinfo("NEX DIVE", "키를 보내려면 먼저 ‘화면 조작’ 허용을 켜 줘.", parent=self.root)
+                elif not self.target_window_hwnd:
+                    messagebox.showinfo("NEX DIVE", "먼저 ‘대상 창 선택’에서 키를 보낼 창을 골라 줘.", parent=self.root)
                 elif messagebox.askyesno("NEX DIVE 키보드 조작 확인", f"현재 활성화된 창에 {key} 키를 한 번 보낼까?", parent=self.root):
-                    press_key(key, enabled=self.screen_control_enabled)
+                    press_key(key, enabled=self.screen_control_enabled, target_hwnd=self.target_window_hwnd)
                     outcome["approved"] = True
             except (OSError, PermissionError, ValueError) as exc:
                 messagebox.showerror("NEX DIVE 키보드 조작", str(exc), parent=self.root)
