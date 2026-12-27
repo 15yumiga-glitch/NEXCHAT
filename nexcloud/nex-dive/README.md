@@ -15,7 +15,7 @@ launches plus explicitly confirmed desktop input actions.
 - security.py: loopback client, Host, Origin, and Referer checks for the local HTTP agent.
 - vision.py: optional screenshot description through a local Ollama vision model;
 - voice.py: optional Korean streaming speech recognition through local RealtimeSTT, dispatching stabilized complete commands immediately without a fixed post-speech delay;
-- requirements-voice.txt: optional RealtimeSTT + faster-whisper dependencies for local microphone input; the image is sent only to 127.0.0.1:11434.
+- requirements-voice.txt: optional RealtimeSTT recommended local speech-recognition and CPU VAD dependencies for microphone input; the image is sent only to 127.0.0.1:11434.
 - tests/: 65 unit tests covering intent planning, learning, screen controls, local request security, and local vision target validation.
 - The desktop window includes buttons to teach a routine and inspect saved routines. Saying “기억해” or correcting NEX BRAIN opens the teaching dialog automatically; correction pre-fills the last matched routine so its steps can be replaced.
 
