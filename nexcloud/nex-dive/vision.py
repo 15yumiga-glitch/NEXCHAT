@@ -38,9 +38,7 @@ def build_vision_payload(image, model: str | None = None) -> dict:
     }
 
 
-def analyze_screen(image, model: str | None = None, timeout: int = 90) -> str:
-    """Send a manually captured image only to the local Ollama service."""
-    payload = build_vision_payload(image, model)
+def _post_ollama(payload: dict, timeout: int = 90) -> dict:
     request = Request(
         OLLAMA_CHAT_URL,
         data=json.dumps(payload).encode("utf-8"),
@@ -64,4 +62,41 @@ def analyze_screen(image, model: str | None = None, timeout: int = 90) -> str:
     text = message.get("content", "")
     if not isinstance(text, str) or not text.strip():
         raise RuntimeError("비전 모델이 설명을 반환하지 않았어.")
-    return text.strip()
+    return {"text": text.strip()}
+
+
+def analyze_screen(image, model: str | None = None, timeout: int = 90) -> str:
+    """Send a manually captured image only to the local Ollama service."""
+    result = _post_ollama(build_vision_payload(image, model), timeout)
+    return result["text"]
+
+
+def locate_click_target(image, instruction: str, model: str | None = None, timeout: int = 90) -> dict:
+    """Ask the local vision model for a pixel target; never clicks by itself."""
+    if not isinstance(instruction, str) or not instruction.strip() or len(instruction) > 300:
+        raise ValueError("클릭할 대상 설명을 입력해 줘.")
+    payload = build_vision_payload(image, model)
+    width, height = image.size
+    payload["format"] = "json"
+    payload["messages"][0]["content"] = (
+        f"화면 크기는 가로 {width}, 세로 {height} 픽셀이야. 사용자의 요청은 "
+        f"'{instruction}'이야. 요청한 요소가 화면에 명확히 보일 때만 그 요소의 "
+        "중심 좌표를 원본 이미지 픽셀 기준으로 찾아. 클릭은 실행하지 마. "
+        'JSON만 반환해: {"found":true,"x":123,"y":456,"reason":"짧은 근거"} '
+        '찾지 못했으면 {"found":false,"reason":"찾지 못한 이유"}'
+    )
+    result = _post_ollama(payload, timeout)
+    try:
+        target = json.loads(result["text"])
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("비전 모델이 클릭 위치를 JSON으로 반환하지 않았어.") from exc
+    if not isinstance(target, dict) or not isinstance(target.get("found"), bool):
+        raise RuntimeError("비전 모델의 클릭 위치 형식이 올바르지 않아.")
+    if not target["found"]:
+        return {"found": False, "reason": str(target.get("reason", "대상을 찾지 못했어."))[:240]}
+    x, y = target.get("x"), target.get("y")
+    if isinstance(x, bool) or isinstance(y, bool) or not isinstance(x, int) or not isinstance(y, int):
+        raise RuntimeError("비전 모델이 올바른 픽셀 좌표를 반환하지 않았어.")
+    if not (0 <= x < width and 0 <= y < height):
+        raise RuntimeError("비전 모델이 화면 밖 좌표를 반환했어. 다시 캡처해 줘.")
+    return {"found": True, "x": x, "y": y, "reason": str(target.get("reason", ""))[:240]}
