@@ -6,6 +6,7 @@ from learning import ALLOWED_APPS, LearningStore, interpret, normalize_key
 from brain import think
 from security import is_allowed_local_request
 from practice import PracticeStore, run_self_practice
+from chat import chat_reply
 
 HOST, PORT, SERVICE, MAX_BODY = "127.0.0.1", 8765, "NEX DIVE AGENT", 8192
 store = LearningStore()
@@ -35,9 +36,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.is_local_request(): return self.send_json(403, {"error":"LOCAL_ONLY"})
         if self.path == "/health":
-            return self.send_json(200, {"ok": True, "service": SERVICE, "version": "1.2.0", "mode": "local-only", "checkedAt": datetime.now(timezone.utc).isoformat()})
+            return self.send_json(200, {"ok": True, "service": SERVICE, "version": "1.3.0", "mode": "local-only", "checkedAt": datetime.now(timezone.utc).isoformat()})
         if self.path == "/v1/capabilities":
-            return self.send_json(200, {"service": SERVICE, "capabilities": {"health":"available","allowlistedAppLaunch":"available-on-windows","persistentRoutineLearning":"available","curatedKoreanExamples":"available","visibleRoutineTeaching":"guided-ordered-step-editor","textIntentMatching":"available","multiAppPlanning":"available","negativeCommandHandling":"available","routineCorrection":"available","routineManagement":"list-inspect-delete-with-confirmation","voiceRecognition":"optional-local-streaming-ko-stt-with-immediate-stable-command-dispatch","voiceRoutineTeaching":"spoken-trigger-with-user-confirmed-teaching-dialog","aiModelReasoning":"symbolic-baseline-available","screenCapture":"manual-local-only","localVisionAnalysis":"optional-ollama-loopback-only","visualTargetLocalization":"local-model-with-manual-confirmation","mouseControl":"explicit-preview-click-confirmation","keyboardControl":"user-specified-single-keys-ordered-sequences-and-modifier-chords-on-selected-window-with-confirmation","sandboxSelfPractice":"bounded-labelled-phrasing-cases-with-in-memory-desktop-simulation-and-exact-phrase-learning","userTrainingDataset":"user-taught-and-sandbox-verified-phrase-plans-stored-locally","agentApiVersion":"1.2.0","remotePairing":"disabled"}, "allowedApps": sorted(ALLOWED_APPS), "learnedTasks": len(store.list_tasks()), "trainingExamples": practice_store.status()["examples"], "security":{"bindAddress":HOST,"remoteAccess":False,"loopbackAndOriginChecks":True,"arbitraryCommandExecution":False}})
+            return self.send_json(200, {"service": SERVICE, "capabilities": {"health":"available","allowlistedAppLaunch":"available-on-windows","persistentRoutineLearning":"available","curatedKoreanExamples":"available","visibleRoutineTeaching":"guided-ordered-step-editor","textIntentMatching":"available","multiAppPlanning":"available","negativeCommandHandling":"available","routineCorrection":"available","routineManagement":"list-inspect-delete-with-confirmation","voiceRecognition":"optional-local-streaming-ko-stt-with-immediate-stable-command-dispatch","voiceRoutineTeaching":"spoken-trigger-with-user-confirmed-teaching-dialog","aiModelReasoning":"symbolic-baseline-available","screenCapture":"manual-local-only","localVisionAnalysis":"optional-ollama-loopback-only","visualTargetLocalization":"local-model-with-manual-confirmation","mouseControl":"explicit-preview-click-confirmation","keyboardControl":"user-specified-single-keys-ordered-sequences-and-modifier-chords-on-selected-window-with-confirmation","sandboxSelfPractice":"bounded-labelled-phrasing-cases-with-in-memory-desktop-simulation-and-exact-phrase-learning","userTrainingDataset":"user-taught-and-sandbox-verified-phrase-plans-stored-locally","agentApiVersion":"1.3.0","localConversation":"optional-ollama-local","remotePairing":"disabled"}, "allowedApps": sorted(ALLOWED_APPS), "learnedTasks": len(store.list_tasks()), "trainingExamples": practice_store.status()["examples"], "security":{"bindAddress":HOST,"remoteAccess":False,"loopbackAndOriginChecks":True,"arbitraryCommandExecution":False}})
         if self.path == "/v1/tasks": return self.send_json(200, {"tasks": store.list_tasks()})
         if self.path == "/v1/practice/status": return self.send_json(200, practice_store.status())
         if self.path == "/v1/practice/examples": return self.send_json(200, {"examples": practice_store.list_examples()})
@@ -52,6 +53,12 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/v1/think":
             result = think(payload.get("text", ""), store, practice_store)
             return self.send_json(200 if result.get("ok") else 422, result)
+        if self.path == "/v1/chat":
+            try:
+                answer = chat_reply(payload.get("messages", []))
+            except (RuntimeError, ValueError) as exc:
+                return self.send_json(503, {"ok": False, "error": str(exc)})
+            return self.send_json(200, {"ok": True, "reply": answer, "provider": "ollama-local"})
         if self.path == "/v1/learn":
             try:
                 trigger = payload.get("trigger", "")
