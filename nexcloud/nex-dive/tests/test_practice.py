@@ -20,6 +20,8 @@ class PracticeTests(unittest.TestCase):
         report = run_self_practice(self.learning, self.practice)
         self.assertEqual(report["mode"], "sandbox-only")
         self.assertEqual(report["failed"], 0)
+        self.assertEqual(report["real_desktop_actions"], 0)
+        self.assertGreater(report["simulated_desktop_steps"], 0)
         self.assertEqual(report["passed"], report["total"])
         self.assertGreaterEqual(report["total"], 10)
         self.assertEqual(self.practice.status()["runs"], 1)
