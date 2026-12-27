@@ -11,7 +11,7 @@ echo ========================================
 echo.
 
 REM Check that the required project files are present.
-for %%F in (agent.py desktop.py brain.py learning.py practice.py screen_control.py vision.py voice.py requirements.txt) do (
+for %%F in (agent.py desktop.py brain.py learning.py practice.py screen_control.py vision.py voice.py observation_memory.py speech_output.py chat.py web_search.py security.py requirements.txt requirements-voice.txt) do (
   if not exist "%%F" (
     echo [ERROR] Missing required file: %%F
     echo Extract the complete nex-dive folder from the GitHub ZIP.
@@ -74,7 +74,16 @@ if errorlevel 1 (
 echo [OK] Core dependencies are ready.
 echo.
 
-REM Live voice is optional. Never block the basic app from starting.
+REM Catch syntax errors in all modules before opening the UI.
+%PYTHON_CMD% -m compileall -q agent.py desktop.py brain.py learning.py practice.py screen_control.py vision.py voice.py observation_memory.py speech_output.py chat.py web_search.py security.py
+if errorlevel 1 (
+  echo [ERROR] Python syntax check failed. Review the error above.
+  goto failed
+)
+echo [OK] Python source syntax check passed.
+echo.
+
+REM Live voice is required for the always-listening overlay, but never block basic desktop startup.
 %PYTHON_CMD% -c "from RealtimeSTT import AudioToTextRecorder" >nul 2>nul
 if errorlevel 1 (
   echo [INFO] Optional live voice package is not installed.
