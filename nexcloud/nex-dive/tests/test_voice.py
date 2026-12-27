@@ -1,6 +1,6 @@
 import unittest
 
-from voice import is_action_ready
+from voice import is_action_ready, next_action_segment
 
 
 class RealtimeVoiceTests(unittest.TestCase):
@@ -18,6 +18,18 @@ class RealtimeVoiceTests(unittest.TestCase):
     def test_does_not_dispatch_negative_command(self):
         self.assertFalse(is_action_ready("메모장 열지 마"))
         self.assertFalse(is_action_ready("설정 버튼 누르지 마"))
+
+    def test_extracts_next_command_from_growing_transcript(self):
+        previous = "메모장 열어"
+        current = "메모장 열어 그리고 계산기 켜"
+        self.assertEqual(next_action_segment(previous, current), "계산기 켜")
+
+    def test_does_not_dispatch_same_or_incomplete_transcript_twice(self):
+        self.assertIsNone(next_action_segment("메모장 열어", "메모장 열어."))
+        self.assertIsNone(next_action_segment("메모장 열어", "메모장 열어 계산기"))
+
+    def test_ignores_transcript_revision_that_changes_previous_words(self):
+        self.assertIsNone(next_action_segment("메모장 열어", "메모장을 켜 줘"))
 
     def test_rejects_empty_or_oversized_transcript(self):
         self.assertFalse(is_action_ready(""))
