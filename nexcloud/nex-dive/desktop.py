@@ -5,7 +5,7 @@ from PIL import ImageTk
 from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen, press_key, set_process_dpi_awareness, list_visible_windows
 from vision import analyze_screen, locate_click_target
 from observation_memory import record_observation, recent_observations
-from speech_output import speak_text
+from speech_output import speak_text, stop_speech
 from voice import RealtimeVoiceListener, next_action_segment, next_learned_trigger, normalize_live_text
 from learning import parse_routine_steps, normalize_key
 from screen_control import validate_key
@@ -41,18 +41,19 @@ class DiveWindow:
         self.observation_active = False
         self.observation_job_id = None
         self.observation_busy = False
-        self.speech_output_enabled = False
+        self.speech_output_enabled = True
+        self.speech_process = None
         self.chat_history = []
 
         root.title("NEX DIVE")
-        root.geometry("240x42")
-        root.minsize(200, 42)
+        root.geometry("420x58")
+        root.minsize(320, 58)
         root.resizable(False, False)
         root.attributes("-topmost", True)
         root.configure(bg="#0b1220")
         # Start near the top-center; the user can drag it anywhere afterward.
-        initial_x = max(0, (root.winfo_screenwidth() - 240) // 2)
-        root.geometry(f"240x42+{initial_x}+18")
+        initial_x = max(0, (root.winfo_screenwidth() - 420) // 2)
+        root.geometry(f"420x58+{initial_x}+18")
 
         # Compact floating capsule, shown by default.
         self.mini_frame = tk.Frame(root, bg="#101827", padx=7, pady=4,
@@ -68,6 +69,11 @@ class DiveWindow:
                                           fg="#aab8ca", bg="#101827",
                                           font=("Segoe UI", 8))
         self.mini_status_label.pack(side="left")
+        self.mini_live_label = tk.Label(
+            mini_left, text="마이크 연결 준비 중", fg="#cbd5e1", bg="#101827",
+            font=("Malgun Gothic", 9), anchor="w", width=34,
+        )
+        self.mini_live_label.pack(side="left", fill="x", expand=True, padx=(8, 4))
         self.mini_voice_button = tk.Button(
             self.mini_frame, text="🎙", command=self.voice_input,
             bg="#176044", fg="white", activebackground="#21845d",
@@ -218,8 +224,8 @@ class DiveWindow:
             relief="flat", padx=9, pady=6, takefocus=True,
         ).pack(side="left", padx=3)
         self.speech_button = tk.Button(
-            tools, text="음성 답변: 꺼짐", command=self.toggle_speech_output,
-            bg="#343a46", fg="white", activebackground="#4b5563",
+            tools, text="음성 답변: 켜짐", command=self.toggle_speech_output,
+            bg="#276749", fg="white", activebackground="#4b5563",
             relief="flat", padx=9, pady=6, takefocus=True,
         )
         self.speech_button.pack(side="right", padx=5)
@@ -239,6 +245,8 @@ class DiveWindow:
         self.write("NEX DIVE", "글로 작업을 알려줘. 배운 작업은 다음부터 바로 실행할 수 있어.")
         self.write("안내", "평소에는 작은 플로팅 창으로 대기해. ↗ 버튼을 누르면 대화와 작업 도구가 열려. 마이크는 🎙 버튼으로 켜고 끌 수 있어.")
         self.root.after(400, self.check_agent_connection)
+        # Start the microphone automatically; the visible mic button always provides a mute switch.
+        self.root.after(1400, self.voice_input)
 
     def begin_drag(self, event):
         self._drag_offset_x = event.x_root - self.root.winfo_x()
@@ -256,8 +264,8 @@ class DiveWindow:
             self.main_frame.pack_forget()
             self.mini_frame.pack(fill="both", expand=True)
             self.root.resizable(False, False)
-            self.root.minsize(200, 42)
-            self.root.geometry("240x42")
+            self.root.minsize(320, 58)
+            self.root.geometry("420x58")
             self.expanded = False
             return
         self.mini_frame.pack_forget()
@@ -351,7 +359,7 @@ class DiveWindow:
         self.observation_active = not self.observation_active
         if self.observation_active:
             self.observation_button.configure(text="화면 관찰 중지", bg="#9a5b24")
-            self.screen_status.configure(text="화면 관찰 중 · 10초 간격 · 로컬 분석")
+            self.screen_status.configure(text="화면 관찰 중 · 반복 캡처 · 로컬 분석")
             self.write("NEX VISION", "화면 관찰을 시작했어. 화면 설명만 기록하고 클릭이나 키 입력은 하지 않아. 버튼이나 중지 명령으로 언제든 멈출 수 있어.")
             self.observe_screen_once()
         else:
@@ -394,7 +402,7 @@ class DiveWindow:
             self.screen_status.configure(text="화면 관찰 메모 저장 · 이미지 미저장")
         if self.observation_active:
             try:
-                self.observation_job_id = self.root.after(10000, self.observe_screen_once)
+                self.observation_job_id = self.root.after(2500, self.observe_screen_once)
             except tk.TclError:
                 self.observation_job_id = None
 
@@ -775,6 +783,7 @@ class DiveWindow:
                 listener.stop()
             self.voice_button.configure(text="음성 입력", bg="#276749")
             self.mini_voice_button.configure(text="🎙", bg="#176044")
+            self.mini_live_label.configure(text="마이크 꺼짐", fg="#cbd5e1")
             self.screen_status.configure(text="마이크 꺼짐")
             self.write("NEX DIVE", "실시간 음성 인식을 중지했어.")
             return
@@ -783,6 +792,7 @@ class DiveWindow:
         self.refresh_voice_triggers()
         self.voice_button.configure(text="음성 듣는 중 · 끄기", bg="#9a5b24")
         self.mini_voice_button.configure(text="●", bg="#9a5b24")
+        self.mini_live_label.configure(text="마이크 연결 중 · 말해 주세요", fg="#9be6b0")
         self.screen_status.configure(text="마이크 준비 중 · PC 내부 실시간 음성 인식")
         self.voice_listener = RealtimeVoiceListener(
             on_text=self.on_voice_text,
@@ -815,7 +825,10 @@ class DiveWindow:
             self.voice_button.configure(text="음성 입력", bg="#276749")
             self.mini_voice_button.configure(text="🎙", bg="#176044")
             self.write("설치 안내", "PowerShell에서 다음 명령을 실행해 줘: py -m pip install -r requirements-voice.txt")
+        elif state.startswith("듣는 중") or state.startswith("음성 인식 준비 완료"):
+            self.mini_live_label.configure(text="듣는 중 · 말해 주세요", fg="#9be6b0")
         elif state.startswith("음성 인식 오류:"):
+            self.mini_live_label.configure(text="마이크 오류 · 설정 필요", fg="#f0b45c")
             self.voice_mode_active = False
             self.voice_button.configure(text="음성 입력", bg="#276749")
             self.mini_voice_button.configure(text="🎙", bg="#176044")
@@ -837,6 +850,10 @@ class DiveWindow:
         if not self.voice_mode_active:
             return
         self.entry_var.set(text)
+        self.mini_live_label.configure(text=text[-100:], fg="#e8f1ff")
+        if self.speech_process is not None and self.speech_process.poll() is None:
+            stop_speech(self.speech_process)
+            self.speech_process = None
         phrase = next_action_segment(self.voice_last_dispatched, text)
         if not phrase:
             phrase = next_learned_trigger(self.voice_last_dispatched, text, self.voice_triggers)
@@ -844,6 +861,7 @@ class DiveWindow:
             self.screen_status.configure(text=f"실시간 인식 중: {text[-55:]}")
             return
         self.voice_last_dispatched = normalize_live_text(text)
+        self.mini_live_label.configure(text=f"처리 중 · {phrase[:80]}", fg="#9bc7ff")
         if any(word in phrase for word in ("멈춰", "중지", "취소", "그만")):
             self.stop()
             return
@@ -878,10 +896,11 @@ class DiveWindow:
 
     def deliver_reply(self, who, text):
         self.write(who, text)
+        self.mini_live_label.configure(text=("AI: " + text.replace("\n", " "))[:100], fg="#8fc7ff")
         if self.speech_output_enabled and text:
             def worker():
                 try:
-                    speak_text(text)
+                    self.speech_process = speak_text(text)
                 except (RuntimeError, OSError, ValueError) as exc:
                     try:
                         self.root.after(0, self.write, "NEX 음성", str(exc))
@@ -1178,6 +1197,7 @@ class DiveWindow:
             listener.stop()
         self.voice_button.configure(text="음성 입력", bg="#276749")
         self.mini_voice_button.configure(text="🎙", bg="#176044")
+        self.mini_live_label.configure(text="중지됨 · 마이크 꺼짐", fg="#cbd5e1")
         self.screen_status.configure(text="마이크 꺼짐 · 작업 중지 요청")
         self.screen_control_enabled = False
         self.control_button.configure(text="화면 조작: 꺼짐", bg="#7f343b")
