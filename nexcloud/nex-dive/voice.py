@@ -72,12 +72,16 @@ def next_learned_trigger(previous_text: str, current_text: str, triggers: list[s
     )
     matches = []
     for trigger in normalized_triggers:
-        position = tail.find(trigger)
-        if position < 0:
-            continue
-        end = position + len(trigger)
-        if end == len(tail) or tail[end].isspace():
-            matches.append(trigger)
+        start = 0
+        while True:
+            position = tail.find(trigger, start)
+            if position < 0:
+                break
+            end = position + len(trigger)
+            if end == len(tail) or tail[end].isspace():
+                matches.append(trigger)
+                break
+            start = position + 1
     if not matches or (len(matches) > 1 and len(matches[0]) == len(matches[1])):
         return None
     return matches[0]
