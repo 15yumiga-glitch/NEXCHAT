@@ -8,6 +8,7 @@ from observation_memory import record_observation, recent_observations
 from speech_output import speak_text, stop_speech
 from voice import RealtimeVoiceListener, next_action_segment, next_learned_trigger, normalize_live_text
 from learning import parse_routine_steps, normalize_key
+from brain import wants_visual_click
 from screen_control import validate_key
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
@@ -1288,6 +1289,59 @@ class DiveWindow:
                 return False
         return outcome["approved"]
 
+    def request_screen_permission_from_worker(self):
+        """Ask for desktop-control permission on the Tk thread and return the user's choice."""
+        completed = threading.Event()
+        outcome = {"approved": False}
+
+        def ask():
+            try:
+                outcome["approved"] = self.ensure_screen_control_permission()
+            finally:
+                completed.set()
+
+        self.root.after(0, ask)
+        while not completed.wait(0.1):
+            if self.cancel_requested.is_set():
+                return False
+        return outcome["approved"]
+
+    def capture_screen_for_worker(self):
+        """Capture a fresh local frame on the UI thread for a spoken visual task."""
+        completed = threading.Event()
+        outcome = {"image": None, "capture_id": None, "error": None}
+
+        def capture():
+            try:
+                image = capture_primary_screen()
+                self.screen_capture_id += 1
+                self.screen_capture_time = time.monotonic()
+                self.screen_image = image
+                width, height = image.size
+                self.screen_photo_size = (width, height)
+                preview = image.copy()
+                preview.thumbnail((680, 420))
+                self.preview_photo = ImageTk.PhotoImage(preview)
+                self.preview.configure(
+                    image=self.preview_photo, text="", width=0, height=0,
+                    cursor="crosshair" if self.screen_control_enabled else "",
+                )
+                self.screen_status.configure(text=f"실시간 작업용 화면 캡처 · {width}×{height} · 로컬 처리")
+                outcome["image"] = image.copy()
+                outcome["capture_id"] = self.screen_capture_id
+            except (OSError, RuntimeError) as exc:
+                outcome["error"] = str(exc)
+            finally:
+                completed.set()
+
+        self.root.after(0, capture)
+        while not completed.wait(0.1):
+            if self.cancel_requested.is_set():
+                return None, None
+        if outcome["error"]:
+            raise RuntimeError(outcome["error"])
+        return outcome["image"], outcome["capture_id"]
+
     def process_phrase(self, phrase, screen_snapshot=None, capture_id=None):
         try:
             result = self.request("/v1/think", {"text":phrase})
@@ -1314,10 +1368,17 @@ class DiveWindow:
                 return
             if not result.get("ok"):
                 if wants_visual_click(phrase):
+                    if not self.request_screen_permission_from_worker():
+                        self.root.after(0, self.deliver_reply, "NEX DIVE", "화면 조작 권한이 없어 작업을 실행하지 않았어.")
+                        return
+                    if (
+                        screen_snapshot is None
+                        or capture_id != self.screen_capture_id
+                        or time.monotonic() - self.screen_capture_time > 5
+                    ):
+                        screen_snapshot, capture_id = self.capture_screen_for_worker()
                     if screen_snapshot is None:
-                        self.root.after(0, self.write, "NEX VISION", "먼저 ‘화면 새로 보기’를 눌러 화면을 캡처해 줘.")
-                    elif not self.screen_control_enabled:
-                        self.root.after(0, self.write, "NEX VISION", "AI가 찾은 위치를 클릭하려면 ‘화면 조작’ 허용을 켜 줘.")
+                        self.root.after(0, self.deliver_reply, "NEX VISION", "현재 화면을 캡처하지 못했어.")
                     else:
                         target = locate_click_target(screen_snapshot, phrase)
                         self.root.after(0, self.confirm_ai_click, target, capture_id)
