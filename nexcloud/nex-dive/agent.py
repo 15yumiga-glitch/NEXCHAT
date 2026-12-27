@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from learning import ALLOWED_APPS, LearningStore, interpret, normalize_key
 from brain import think
 from security import is_allowed_local_request
-from practice import PracticeStore, run_self_practice
+from practice import PracticeStore, run_self_practice, simulate_plan
 from chat import chat_reply
 from planner import plan_user_request
 from web_search import fetch_search_results, summarize_search_results
@@ -62,6 +62,11 @@ class Handler(BaseHTTPRequestHandler):
                 except (RuntimeError, ValueError):
                     # Keep the deterministic baseline response when Ollama is not configured.
                     pass
+            if result.get("ok") and result.get("plan"):
+                try:
+                    simulate_plan(result["plan"])
+                except (ValueError, TypeError) as exc:
+                    return self.send_json(422, {"ok": False, "error": str(exc), "intent": "invalid_plan", "plan": []})
             return self.send_json(200 if result.get("ok") else 422, result)
         if self.path == "/v1/chat":
             try:
