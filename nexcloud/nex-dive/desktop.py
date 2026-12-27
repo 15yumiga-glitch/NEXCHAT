@@ -142,17 +142,27 @@ class DiveWindow:
     def teach(self):
         trigger = simpledialog.askstring("NEX DIVE 학습", "어떤 말로 이 작업을 실행할까?\n예: 작업공간 준비해", initialvalue=self.last_trigger, parent=self.root)
         if not trigger: return
-        raw = simpledialog.askstring("실행 순서", "실행할 앱을 순서대로 입력해 줘.\n예: 메모장, 계산기\n허용 앱: 메모장, 계산기, 그림판, 파일 탐색기", parent=self.root)
+        raw = simpledialog.askstring("실행 순서", "앱과 키를 순서대로 입력해 줘.\n예: 메모장, Enter, Tab\n허용 앱: 메모장, 계산기, 그림판, 파일 탐색기\n허용 키: Enter, Tab, Esc, 방향키", parent=self.root)
         if not raw: return
         aliases = {"메모장":"notepad", "계산기":"calculator", "그림판":"paint", "파일 탐색기":"explorer", "탐색기":"explorer"}
-        apps = [aliases.get(item.strip().lower(), item.strip().lower()) for item in raw.split(",") if item.strip()]
+        key_aliases = {"enter":"ENTER", "엔터":"ENTER", "탭":"TAB", "tab":"TAB", "esc":"ESC", "이스케이프":"ESC", "위쪽":"UP", "아래쪽":"DOWN", "왼쪽":"LEFT", "오른쪽":"RIGHT"}
+        steps = []
+        for item in raw.split(","):
+            token = item.strip().lower()
+            if not token: continue
+            if token in aliases:
+                steps.append({"app": aliases[token]})
+            elif token in key_aliases:
+                steps.append({"key": key_aliases[token]})
+            else:
+                steps.append({"app": token})
         try:
             existing = self.request("/v1/tasks").get("tasks", [])
             same = next((task for task in existing if task.get("trigger", "").strip().casefold() == trigger.strip().casefold()), None)
             if same and not messagebox.askyesno("NEX DIVE 학습", f"'{trigger}' 작업이 이미 있어. 새 순서로 덮어쓸까?", parent=self.root):
                 self.write("NEX LEARNING", "기존 작업을 유지했어.")
                 return
-            self.request("/v1/learn", {"trigger": trigger, "steps": [{"app": app} for app in apps]})
+            self.request("/v1/learn", {"trigger": trigger, "steps": steps})
             self.last_trigger = trigger
             self.write("NEX LEARNING", f"'{trigger}' 작업을 저장했어. 다음부터 이 말로 불러올 수 있어.")
         except (URLError, HTTPError, TimeoutError, ValueError) as exc:
@@ -193,6 +203,26 @@ class DiveWindow:
         self.cancel_requested.clear()
         threading.Thread(target=self.process_phrase, args=(phrase,), daemon=True).start()
 
+    def confirm_and_press_key(self, key):
+        completed = threading.Event()
+        outcome = {"approved": False}
+        def ask_on_ui():
+            try:
+                if not self.screen_control_enabled:
+                    messagebox.showinfo("NEX DIVE", "키를 보내려면 먼저 ‘화면 조작’ 허용을 켜 줘.", parent=self.root)
+                elif messagebox.askyesno("NEX DIVE 키보드 조작 확인", f"현재 활성화된 창에 {key} 키를 한 번 보낼까?", parent=self.root):
+                    press_key(key, enabled=self.screen_control_enabled)
+                    outcome["approved"] = True
+            except (OSError, PermissionError, ValueError) as exc:
+                messagebox.showerror("NEX DIVE 키보드 조작", str(exc), parent=self.root)
+            finally:
+                completed.set()
+        self.root.after(0, ask_on_ui)
+        while not completed.wait(0.1):
+            if self.cancel_requested.is_set():
+                return False
+        return outcome["approved"]
+
     def process_phrase(self, phrase):
         try:
             result = self.request("/v1/think", {"text":phrase})
@@ -207,8 +237,17 @@ class DiveWindow:
                 if self.cancel_requested.is_set():
                     self.root.after(0, self.write, "NEX DIVE", "남은 단계를 중지했어.")
                     return
-                done = self.request("/v1/actions/open-app", {"app":step["app"]})
-                self.root.after(0, self.write, "NEX AI", f"{step['app']} 실행 완료 (PID {done.get('pid')})")
+                if step.get("action") == "press-key":
+                    if not self.confirm_and_press_key(step["key"]):
+                        if self.cancel_requested.is_set():
+                            self.root.after(0, self.write, "NEX DIVE", "남은 단계를 중지했어.")
+                            return
+                        self.root.after(0, self.write, "NEX DIVE", f"{step['key']} 입력을 건너뛰었어.")
+                        continue
+                    self.root.after(0, self.write, "NEX AI", f"{step['key']} 키 입력 완료")
+                else:
+                    done = self.request("/v1/actions/open-app", {"app":step["app"]})
+                    self.root.after(0, self.write, "NEX AI", f"{step['app']} 실행 완료 (PID {done.get('pid')})")
             if not result.get("plan"):
                 return
         except (URLError, HTTPError, TimeoutError, ValueError, KeyError) as exc:
