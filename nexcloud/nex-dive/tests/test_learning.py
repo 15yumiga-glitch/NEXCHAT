@@ -73,6 +73,27 @@ class LearningTests(unittest.TestCase):
             [{"action": "press-key", "key": "CTRL+SHIFT+S"}],
         )
 
+    def test_two_spoken_keys_are_kept_in_order(self):
+        result = interpret("Ctrl+Shift+S 누르고 A 눌러", self.store)
+        self.assertEqual(
+            result["steps"],
+            [
+                {"action": "press-key", "key": "CTRL+SHIFT+S"},
+                {"action": "press-key", "key": "A"},
+            ],
+        )
+
+    def test_app_and_multiple_spoken_keys_keep_order(self):
+        result = interpret("메모장 열고 Ctrl+Shift+S 누르고 에프 5 눌러", self.store)
+        self.assertEqual(
+            result["steps"],
+            [
+                {"action": "open-app", "app": "notepad"},
+                {"action": "press-key", "key": "CTRL+SHIFT+S"},
+                {"action": "press-key", "key": "F5"},
+            ],
+        )
+
     def test_spoken_modifier_chord_is_understood(self):
         result = interpret("Ctrl+Shift+S 눌러 줘", self.store)
         self.assertEqual(result["steps"], [{"action": "press-key", "key": "CTRL+SHIFT+S"}])
