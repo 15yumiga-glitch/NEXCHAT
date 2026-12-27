@@ -16,6 +16,9 @@ class RealtimeVoiceTests(unittest.TestCase):
         self.assertTrue(is_action_ready("작업공간 준비해"))
         self.assertTrue(is_action_ready("멈춰"))
         self.assertTrue(is_action_ready("중지"))
+        self.assertTrue(is_action_ready("중지해"))
+        self.assertTrue(is_action_ready("그만해 줘"))
+        self.assertTrue(is_action_ready("취소해"))
         self.assertTrue(is_action_ready("작업 멈춰"))
         self.assertTrue(is_action_ready("이 작업 기억해"))
         self.assertTrue(is_action_ready("새 작업 가르쳐"))
@@ -29,6 +32,7 @@ class RealtimeVoiceTests(unittest.TestCase):
     def test_does_not_dispatch_negative_command(self):
         self.assertFalse(is_action_ready("메모장 열지 마"))
         self.assertFalse(is_action_ready("설정 버튼 누르지 마"))
+        self.assertFalse(is_action_ready("중지하지 마"))
 
     def test_extracts_next_command_from_growing_transcript(self):
         previous = "메모장 열어"
