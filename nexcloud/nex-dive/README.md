@@ -16,7 +16,7 @@ allowlist of desktop app launches.
 The first NEX BRAIN baseline classifies a small set of Korean requests, avoids launching apps when a clear negative command is detected, handles simple “A 말고 B” alternatives, and reuses
 user-taught routines. It returns a structured plan through POST /v1/think.
 The starter examples are transparent rule-based examples, not neural-network
-fine-tuning. Learning stores user-defined routines as structured steps. Speech
+fine-tuning. Learning stores user-defined routines as structured steps, tolerates Korean spacing differences, and prefers the most specific matching trigger. Speech
 recognition, continuous voice conversation, screen demonstration capture,
 large-model reasoning, and visual UI control are not implemented yet. The stop control prevents remaining steps in a multi-app routine from starting; it cannot close apps that have already launched.
 
