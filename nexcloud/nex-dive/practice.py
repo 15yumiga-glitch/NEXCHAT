@@ -189,8 +189,16 @@ def simulate_plan(plan: list[dict[str, Any]]) -> dict[str, Any]:
     return state
 
 
+class _EmptyRoutineStore:
+    """Keep built-in practice prompts independent from the user's personal routines."""
+    @staticmethod
+    def match(_text: str):
+        return None
+
+
 def run_self_practice(learning_store, practice_store: PracticeStore) -> dict[str, Any]:
     """Evaluate and simulate bounded examples using only in-memory sandbox state."""
+    sandbox_learning_store = _EmptyRoutineStore()
     cases = [
         {"text": text, "expected": expected, "source": "sandbox"}
         for text, expected in BASE_CASES
@@ -215,7 +223,12 @@ def run_self_practice(learning_store, practice_store: PracticeStore) -> dict[str
     new_training_examples = 0
     for case in cases:
         try:
-            actual = interpret(case["text"], learning_store)
+            active_store = (
+                learning_store
+                if case["source"] not in {"sandbox", "self-practice-candidate"}
+                else sandbox_learning_store
+            )
+            actual = interpret(case["text"], active_store)
             if not actual.get("ok"):
                 remembered = practice_store.match_exact(case["text"])
                 if remembered:
