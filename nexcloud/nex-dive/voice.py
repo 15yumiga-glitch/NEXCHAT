@@ -1,0 +1,113 @@
+"""Optional local streaming speech recognition for NEX DIVE."""
+from __future__ import annotations
+
+import threading
+from typing import Callable
+
+ACTION_ENDINGS = (
+    "열어", "열어줘", "열어 줘", "켜", "켜줘", "켜 줘", "실행해", "실행해줘",
+    "실행해 줘", "시작해", "시작해줘", "시작해 줘", "눌러", "눌러줘", "눌러 줘",
+    "클릭해", "클릭해줘", "클릭해 줘", "보여줘", "보여 줘", "찾아줘", "찾아 줘",
+)
+NEGATIVE_ENDINGS = (
+    "하지 마", "하지마", "안 돼", "안돼", "말아", "하지 말아", "하지말아",
+    "누르지 마", "클릭하지 마", "열지 마", "켜지 마",
+)
+
+
+def is_action_ready(text: str) -> bool:
+    """Only dispatch a stabilized partial transcript with a clear action ending."""
+    if not isinstance(text, str):
+        return False
+    phrase = " ".join(text.strip().lower().split()).rstrip(" .!?。")
+    if not phrase or len(phrase) > 300:
+        return False
+    if any(phrase.endswith(ending) for ending in NEGATIVE_ENDINGS):
+        return False
+    return any(phrase.endswith(ending) for ending in ACTION_ENDINGS)
+
+
+class RealtimeVoiceListener:
+    """Explicitly started microphone listener; transcription stays on this PC."""
+
+    def __init__(
+        self,
+        on_text: Callable[[str], None],
+        on_state: Callable[[str], None] | None = None,
+        on_utterance_end: Callable[[], None] | None = None,
+    ):
+        self.on_text = on_text
+        self.on_state = on_state or (lambda _state: None)
+        self.on_utterance_end = on_utterance_end or (lambda: None)
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+        self._recorder = None
+
+    def start(self) -> None:
+        if self._thread and self._thread.is_alive():
+            return
+        self._stop.clear()
+        self._thread = threading.Thread(target=self._run, name="NEX-DIVE-voice", daemon=True)
+        self._thread.start()
+
+    def _run(self) -> None:
+        try:
+            from RealtimeSTT import AudioToTextRecorder
+        except ImportError:
+            self.on_state("음성 엔진이 설치되지 않았어. requirements-voice.txt를 설치해 줘.")
+            return
+
+        try:
+            self.on_state("마이크 준비 중 · 음성 인식은 PC 내부에서 처리")
+            self._recorder = AudioToTextRecorder(
+                language="ko",
+                model="small",
+                realtime_model_type="tiny",
+                device="cpu",
+                compute_type="int8",
+                enable_realtime_transcription=True,
+                realtime_processing_pause=0.1,
+                init_realtime_after_seconds=0.2,
+                on_realtime_transcription_stabilized=self._on_stable_text,
+                on_recording_start=lambda: self.on_state("듣는 중 · 실시간 음성 인식 켜짐"),
+                on_recording_stop=self.on_utterance_end,
+                spinner=False,
+                level=40,
+            )
+            self.on_state("음성 인식 준비 완료 · 말하면 바로 분석")
+            while not self._stop.is_set():
+                self._recorder.text()
+        except Exception as exc:
+            if not self._stop.is_set():
+                self.on_state(f"음성 인식 오류: {str(exc)[:180]}")
+        finally:
+            recorder, self._recorder = self._recorder, None
+            if recorder is not None:
+                try:
+                    recorder.shutdown()
+                except Exception:
+                    pass
+            self.on_state("마이크 꺼짐")
+
+    def _on_stable_text(self, text: str) -> None:
+        if not self._stop.is_set() and isinstance(text, str) and text.strip():
+            self.on_text(text.strip())
+
+    def on_utterance_end(self) -> None:
+        if not self._stop.is_set():
+            self.on_utterance_end_callback()
+
+    def on_utterance_end_callback(self) -> None:
+        self.on_utterance_end_handler()
+
+    def on_utterance_end_handler(self) -> None:
+        self.on_utterance_end()
+
+    def stop(self) -> None:
+        self._stop.set()
+        recorder = self._recorder
+        if recorder is not None:
+            try:
+                recorder.shutdown()
+            except Exception:
+                pass
