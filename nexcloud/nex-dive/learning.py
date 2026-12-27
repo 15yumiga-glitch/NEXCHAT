@@ -40,6 +40,8 @@ def parse_routine_steps(raw: str) -> list[dict[str, str]]:
     if not isinstance(raw, str) or not raw.strip():
         raise ValueError("STEP_SEQUENCE_REQUIRED")
     items = [part.strip().lower() for part in raw.split(",") if part.strip()]
+    if not items:
+        raise ValueError("STEP_SEQUENCE_REQUIRED")
     if not 1 <= len(items) <= MAX_STEPS:
         raise ValueError("STEP_COUNT")
     steps = []
