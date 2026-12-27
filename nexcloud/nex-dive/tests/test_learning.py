@@ -1,4 +1,4 @@
-import tempfile, unittest
+import tempfile, unittest, threading
 from pathlib import Path
 from learning import LearningStore, interpret
 
@@ -19,12 +19,19 @@ class LearningTests(unittest.TestCase):
         updated = self.store.teach("작업공간 준비", [{"app": "calculator"}])
         self.assertEqual(len(self.store.list_tasks()), 1)
         self.assertEqual(updated["steps"][0]["app"], "calculator")
-
     def test_empty_steps_are_rejected(self):
-        with self.assertRaises(ValueError):
-            self.store.teach("빈 작업", [])
-
+        with self.assertRaises(ValueError): self.store.teach("빈 작업", [])
     def test_builtin_intent(self):
         self.assertEqual(interpret("계산기 열어",self.store)["steps"][0]["app"],"calculator")
+    def test_concurrent_teaching_keeps_all_tasks(self):
+        errors = []
+        def add(index):
+            try: self.store.teach(f"작업 {index}", [{"app": "notepad"}])
+            except Exception as exc: errors.append(exc)
+        threads = [threading.Thread(target=add, args=(i,)) for i in range(20)]
+        for thread in threads: thread.start()
+        for thread in threads: thread.join()
+        self.assertEqual(errors, [])
+        self.assertEqual(len(self.store.list_tasks()), 20)
 
 if __name__ == "__main__": unittest.main()
