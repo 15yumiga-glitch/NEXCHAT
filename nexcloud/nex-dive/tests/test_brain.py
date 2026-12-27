@@ -81,6 +81,7 @@ class BrainTests(unittest.TestCase):
         from brain import wants_visual_click
         self.assertTrue(wants_visual_click("게임 매칭해 줘"))
         self.assertTrue(wants_visual_click("매칭 시작해"))
+        self.assertTrue(wants_visual_click("게임 매칭을 해 줘"))
     def test_negative_visual_click_request_is_not_executed(self):
         from brain import wants_visual_click
         self.assertFalse(wants_visual_click("설정 버튼 클릭하지 마"))
