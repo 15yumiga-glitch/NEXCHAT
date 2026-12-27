@@ -3,6 +3,15 @@ from __future__ import annotations
 
 import platform
 
+ALLOWED_KEYS = {"ENTER": 0x0D, "ESC": 0x1B, "TAB": 0x09, "LEFT": 0x25, "UP": 0x26, "RIGHT": 0x27, "DOWN": 0x28}
+
+
+def validate_key(key: str) -> str:
+    normalized = str(key).strip().upper()
+    if normalized not in ALLOWED_KEYS:
+        raise ValueError("Only Enter, Esc, Tab, and arrow keys are allowed.")
+    return normalized
+
 
 def map_preview_to_screen(
     x: int, y: int, preview_width: int, preview_height: int,
@@ -44,3 +53,18 @@ def click_primary_screen(x: int, y: int, *, enabled: bool) -> None:
         raise OSError("Could not move the cursor.")
     user32.mouse_event(0x0002, 0, 0, 0, 0)  # left button down
     user32.mouse_event(0x0004, 0, 0, 0, 0)  # left button up
+
+
+
+def press_key(key: str, *, enabled: bool) -> None:
+    """Send one allowlisted key only while visible screen control is enabled."""
+    if not enabled:
+        raise PermissionError("Enable screen control in the visible NEX DIVE window first.")
+    if platform.system() != "Windows":
+        raise OSError("Keyboard control is currently supported on Windows only.")
+    normalized = validate_key(key)
+    import ctypes
+    user32 = ctypes.windll.user32
+    vk = ALLOWED_KEYS[normalized]
+    user32.keybd_event(vk, 0, 0, 0)
+    user32.keybd_event(vk, 0, 0x0002, 0)
