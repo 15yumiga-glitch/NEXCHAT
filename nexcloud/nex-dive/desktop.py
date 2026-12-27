@@ -4,14 +4,14 @@ from tkinter import messagebox, simpledialog
 from PIL import ImageTk
 from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen, press_key, set_process_dpi_awareness, list_visible_windows
 from vision import analyze_screen, locate_click_target
-from voice import RealtimeVoiceListener, next_action_segment, normalize_live_text
+from voice import RealtimeVoiceListener, next_action_segment, next_learned_trigger, normalize_live_text
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
 API = "http://127.0.0.1:8765"
 
 class DiveWindow:
     def __init__(self, root):
-        self.root = root; self.busy = False; self.last_trigger = ""; self.cancel_requested = threading.Event(); self.screen_image = None; self.preview_photo = None; self.screen_control_enabled = False; self.target_window_hwnd = None; self.target_window_title = ""; self.screen_capture_id = 0; self.screen_capture_time = 0.0; self.voice_mode_active = False; self.voice_listener = None; self.voice_last_dispatched = ""; self.voice_pending_phrases = []; self.root.title("NEX DIVE"); root.geometry("720x760"); root.minsize(560, 520)
+        self.root = root; self.busy = False; self.last_trigger = ""; self.cancel_requested = threading.Event(); self.screen_image = None; self.preview_photo = None; self.screen_control_enabled = False; self.target_window_hwnd = None; self.target_window_title = ""; self.screen_capture_id = 0; self.screen_capture_time = 0.0; self.voice_mode_active = False; self.voice_listener = None; self.voice_last_dispatched = ""; self.voice_pending_phrases = []; self.voice_triggers = []; self.root.title("NEX DIVE"); root.geometry("720x760"); root.minsize(560, 520)
         root.attributes("-topmost", True); root.configure(bg="#17191f")
         head = tk.Frame(root, bg="#20232b", padx=12, pady=10); head.pack(fill="x")
         tk.Label(head, text="NEX DIVE", fg="white", bg="#20232b", font=("Segoe UI",12,"bold")).pack(side="left")
@@ -280,6 +280,7 @@ class DiveWindow:
             return
         self.voice_mode_active = True
         self.voice_last_dispatched = ""
+        self.refresh_voice_triggers()
         self.voice_button.configure(text="음성 듣는 중 · 끄기", bg="#9a5b24")
         self.screen_status.configure(text="마이크 준비 중 · PC 내부 실시간 음성 인식")
         self.voice_listener = RealtimeVoiceListener(
@@ -289,6 +290,16 @@ class DiveWindow:
         )
         self.voice_listener.start()
         self.write("NEX DIVE", "마이크가 켜졌어. 말하는 중 명령이 인식되면 문장이 끝나기 전에도 실행을 시작해. 버튼을 다시 누르면 마이크가 꺼져.")
+
+    def refresh_voice_triggers(self):
+        try:
+            tasks = self.request("/v1/tasks").get("tasks", [])
+            self.voice_triggers = [
+                task.get("trigger", "") for task in tasks
+                if isinstance(task, dict) and isinstance(task.get("trigger"), str)
+            ]
+        except (URLError, HTTPError, TimeoutError, ValueError):
+            self.voice_triggers = []
 
     def on_voice_state(self, state):
         try:
@@ -318,10 +329,9 @@ class DiveWindow:
         if not self.voice_mode_active:
             return
         self.entry_var.set(text)
-        if not is_action_ready(text):
-            self.screen_status.configure(text=f"실시간 인식 중: {text[-55:]}")
-            return
         phrase = next_action_segment(self.voice_last_dispatched, text)
+        if not phrase:
+            phrase = next_learned_trigger(self.voice_last_dispatched, text, self.voice_triggers)
         if not phrase:
             self.screen_status.configure(text=f"실시간 인식 중: {text[-55:]}")
             return
@@ -377,6 +387,7 @@ class DiveWindow:
                 return
             self.request("/v1/learn", {"trigger": trigger, "steps": steps})
             self.last_trigger = trigger
+            self.refresh_voice_triggers()
             self.write("NEX LEARNING", f"'{trigger}' 작업을 저장했어. 다음부터 이 말로 불러올 수 있어.")
         except (URLError, HTTPError, TimeoutError, ValueError) as exc:
             messagebox.showerror("NEX DIVE", f"학습 저장 실패: {exc}")
