@@ -8,6 +8,7 @@ from brain import think
 from security import is_allowed_local_request
 from practice import PracticeStore, run_self_practice
 from chat import chat_reply
+from planner import plan_user_request
 from web_search import fetch_search_results, summarize_search_results
 
 HOST, PORT, SERVICE, MAX_BODY = "127.0.0.1", 8765, "NEX DIVE AGENT", 8192
@@ -53,7 +54,14 @@ class Handler(BaseHTTPRequestHandler):
             report = run_self_practice(store, practice_store)
             return self.send_json(200, {"ok":True,"report":report})
         if self.path == "/v1/think":
-            result = think(payload.get("text", ""), store, practice_store)
+            text = payload.get("text", "")
+            result = think(text, store, practice_store)
+            if not result.get("ok") and result.get("intent") == "unknown":
+                try:
+                    result = plan_user_request(text)
+                except (RuntimeError, ValueError):
+                    # Keep the deterministic baseline response when Ollama is not configured.
+                    pass
             return self.send_json(200 if result.get("ok") else 422, result)
         if self.path == "/v1/chat":
             try:
