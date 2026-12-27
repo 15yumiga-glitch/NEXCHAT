@@ -225,8 +225,8 @@ class DiveWindow:
         self.mini_frame.pack_forget()
         self.main_frame.pack(fill="both", expand=True)
         self.root.resizable(True, True)
-        self.root.minsize(700, 620)
-        self.root.geometry("900x760")
+        self.root.minsize(680, 600)
+        self.root.geometry("860x700")
         self.expanded = True
 
     def check_agent_connection(self):
