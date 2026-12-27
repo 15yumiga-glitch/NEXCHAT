@@ -10,7 +10,7 @@ MAX_TASKS, MAX_STEPS, MAX_TEXT = 100, 8, 160
 
 
 def normalize(text: str) -> str:
-    return re.sub(r"\\s+", " ", text.strip().lower())
+    return re.sub(r"\s+", " ", text.strip().lower())
 
 
 class LearningStore:
