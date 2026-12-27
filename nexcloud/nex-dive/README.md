@@ -28,7 +28,7 @@ primary display locally with Windows DPI awareness (captures expire after 120 se
 
 ## Run on Windows 11
 Install the screen-preview dependency with: py -m pip install -r requirements.txt
-Install optional live Korean voice recognition with: py -m pip install -r requirements-voice.txt. Python 3.11 or 3.12 is recommended for the voice runtime; the first start downloads local Whisper model files.
+Install optional live Korean voice recognition by double-clicking `install_voice.bat`, or run `py -m pip install -r requirements-voice.txt`. Python 3.11 or 3.12 is required; the first start downloads local Whisper model files.
 Optional local visual analysis: install Ollama, run `ollama pull qwen2.5vl:3b`, and keep Ollama running. Then capture the screen and click “로컬 AI 분석”.
 In PowerShell, start the agent with: py agent.py
 Or double-click start_nex_dive.bat to start both components; it reuses an already-running local agent or starts one, then waits for its health check before opening the desktop window. Live voice recognition is optional and starts only after pressing “음성 입력”; if the optional package is missing, the UI reports the install command.
