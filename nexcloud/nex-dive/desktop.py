@@ -2,7 +2,7 @@
 import json, threading, time, tkinter as tk
 from tkinter import messagebox, simpledialog
 from PIL import ImageTk
-from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen, press_key, start_windows_voice_typing, set_process_dpi_awareness, list_visible_windows
+from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen, press_key, set_process_dpi_awareness, list_visible_windows
 from vision import analyze_screen, locate_click_target
 from voice import RealtimeVoiceListener, is_action_ready
 from urllib.request import Request, urlopen
