@@ -10,7 +10,7 @@ from screen_control import validate_key
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
 API = "http://127.0.0.1:8765"
-EXPECTED_AGENT_VERSION = "1.2.0"
+EXPECTED_AGENT_VERSION = "1.3.0"
 
 class DiveWindow:
     def __init__(self, root):
@@ -35,6 +35,7 @@ class DiveWindow:
         self.agent_probe_running = False
         self.startup_practice_started = False
         self.practice_running = False
+        self.chat_history = []
 
         root.title("NEX DIVE")
         root.geometry("240x42")
@@ -1162,7 +1163,8 @@ class DiveWindow:
             result = self.request("/v1/think", {"text":phrase})
             if result.get("trigger"):
                 self.root.after(0, setattr, self, "last_trigger", result["trigger"])
-            self.root.after(0, self.write, "NEX AI", result.get("reply", "요청을 이해하지 못했어."))
+            if result.get("ok"):
+                self.root.after(0, self.write, "NEX AI", result.get("reply", "요청을 이해하지 못했어."))
             if result.get("intent") == "stop":
                 self.root.after(0, self.stop)
                 return
@@ -1178,6 +1180,16 @@ class DiveWindow:
                     else:
                         target = locate_click_target(screen_snapshot, phrase)
                         self.root.after(0, self.confirm_ai_click, target, capture_id)
+                else:
+                    messages = self.chat_history[-8:] + [{"role": "user", "content": phrase}]
+                    try:
+                        conversation = self.request("/v1/chat", {"messages": messages})
+                        answer = conversation.get("reply", "").strip()
+                        if answer:
+                            self.chat_history = (messages + [{"role": "assistant", "content": answer}])[-10:]
+                            self.root.after(0, self.write, "NEX DIVE 답장", answer)
+                    except (URLError, HTTPError, TimeoutError, ValueError, RuntimeError) as chat_error:
+                        self.root.after(0, self.write, "NEX DIVE 대화", str(chat_error))
                 return
             for step in result.get("plan", []):
                 if self.cancel_requested.is_set():
