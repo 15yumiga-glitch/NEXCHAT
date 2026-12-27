@@ -11,7 +11,7 @@ echo ========================================
 echo.
 
 REM Check that the required project files are present.
-for %%F in (agent.py desktop.py brain.py learning.py practice.py screen_control.py vision.py voice.py observation_memory.py speech_output.py chat.py web_search.py security.py planner.py planner.py requirements.txt requirements-voice.txt) do (
+for %%F in (agent.py desktop.py brain.py learning.py practice.py screen_control.py vision.py voice.py observation_memory.py speech_output.py chat.py web_search.py security.py planner.py requirements.txt requirements-voice.txt) do (
   if not exist "%%F" (
     echo [ERROR] Missing required file: %%F
     echo Extract the complete nex-dive folder from the GitHub ZIP.
@@ -75,7 +75,7 @@ echo [OK] Core dependencies are ready.
 echo.
 
 REM Catch syntax errors in all modules before opening the UI.
-%PYTHON_CMD% -m compileall -q agent.py desktop.py brain.py learning.py practice.py screen_control.py vision.py voice.py observation_memory.py speech_output.py chat.py web_search.py security.py
+%PYTHON_CMD% -m compileall -q agent.py desktop.py brain.py learning.py practice.py screen_control.py vision.py voice.py observation_memory.py speech_output.py chat.py web_search.py security.py planner.py
 if errorlevel 1 (
   echo [ERROR] Python syntax check failed. Review the error above.
   goto failed
