@@ -175,7 +175,7 @@ class DiveWindow:
             if not tasks:
                 self.write("NEX MEMORY", "아직 저장된 작업이 없어.")
                 return
-            summary = "\n".join(f"• {task.get('trigger')}: " + " → ".join(step.get("app", "") for step in task.get("steps", [])) for task in tasks)
+            summary = "\n".join(f"• {task.get('trigger')}: " + " → ".join(step.get("app", step.get("key", "")) for step in task.get("steps", [])) for task in tasks)
             messagebox.showinfo("NEX MEMORY — 배운 작업", summary)
         except (URLError, HTTPError, TimeoutError, ValueError) as exc:
             messagebox.showerror("NEX DIVE", f"기억을 불러오지 못했어: {exc}")
