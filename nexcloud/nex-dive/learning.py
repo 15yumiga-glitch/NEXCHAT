@@ -3,6 +3,7 @@ from __future__ import annotations
 import json, os, re, tempfile, threading
 from pathlib import Path
 from typing import Any
+from screen_control import validate_key
 
 ALLOWED_APPS = {"calculator": ["calc.exe"], "notepad": ["notepad.exe"], "paint": ["mspaint.exe"], "explorer": ["explorer.exe"]}
 APP_ALIASES = {"계산기": "calculator", "calculator": "calculator", "메모장": "notepad", "notepad": "notepad", "그림판": "paint", "paint": "paint", "파일 탐색기": "explorer", "탐색기": "explorer", "explorer": "explorer"}
@@ -49,9 +50,18 @@ class LearningStore:
         if not isinstance(steps, list) or not 1 <= len(steps) <= MAX_STEPS: raise ValueError("STEP_COUNT")
         clean = []
         for step in steps:
-            app = step.get("app") if isinstance(step, dict) else None
-            if app not in ALLOWED_APPS: raise ValueError("APP_NOT_ALLOWED")
-            clean.append({"action": "open-app", "app": app})
+            if not isinstance(step, dict) or len(step) != 1:
+                raise ValueError("INVALID_STEP")
+            if "app" in step:
+                app = step["app"]
+                if app not in ALLOWED_APPS: raise ValueError("APP_NOT_ALLOWED")
+                clean.append({"action": "open-app", "app": app})
+            elif "key" in step:
+                try: key = validate_key(step["key"])
+                except (TypeError, ValueError): raise ValueError("KEY_NOT_ALLOWED")
+                clean.append({"action": "press-key", "key": key})
+            else:
+                raise ValueError("ACTION_NOT_ALLOWED")
         with self._lock:
             data, key = self._read(), normalize(trigger)
             task = {"trigger": trigger, "steps": clean}
@@ -78,6 +88,8 @@ class LearningStore:
 
 
 ACTION_WORDS = ("열", "켜", "실행", "띄우", "시작", "open", "launch")
+KEY_ALIASES = {"엔터키": "ENTER", "엔터": "ENTER", "enter": "ENTER", "탭": "TAB", "tab": "TAB", "이스케이프": "ESC", "esc": "ESC", "위쪽": "UP", "위 화살표": "UP", "아래쪽": "DOWN", "아래 화살표": "DOWN", "왼쪽": "LEFT", "왼쪽 화살표": "LEFT", "오른쪽": "RIGHT", "오른쪽 화살표": "RIGHT"}
+KEY_NEGATIVE = re.compile(r"(?:누르지\\s*마|누르지\\s*않|누르면\\s*안\\s*(?:돼|되))")
 NEGATIVE_ACTION = re.compile(r"^\s*(?:안\s*(?:열|켜|실행|띄우|시작)|(?:열|켜|실행|띄우|시작)지\s*(?:마|않)|(?:열|켜|실행|띄우|시작)하지\s*(?:마|않)|(?:열|켜|실행|띄우|시작)면\s*안\s*(?:돼|되|됨)|하지\s*마)")
 
 
@@ -114,12 +126,30 @@ def requested_apps(utterance: str) -> tuple[list[str], bool]:
     return selected, saw
 
 
+
+
+def requested_key(utterance: str) -> str | None:
+    phrase = normalize(utterance)
+    aliases = sorted(KEY_ALIASES.items(), key=lambda item: len(item[0]), reverse=True)
+    found = next((key for alias, key in aliases if alias in phrase), None)
+    if not found or not any(word in phrase for word in ("눌러", "누르", "press")):
+        return None
+    if KEY_NEGATIVE.search(phrase):
+        return ""
+    return found
+
 def interpret(utterance: str, store: LearningStore) -> dict[str, Any]:
     if not isinstance(utterance, str) or not utterance.strip() or len(utterance) > 500:
         return {"ok": False, "status": "needs_input", "message": "말을 다시 입력해 주세요."}
     phrase = normalize(utterance)
     task = store.match(phrase)
     if task: return {"ok": True, "kind": "learned_task", "trigger": task["trigger"], "steps": task["steps"]}
+
+    key = requested_key(phrase)
+    if key == "":
+        return {"ok": True, "kind": "no_action", "steps": []}
+    if key:
+        return {"ok": True, "kind": "action", "steps": [{"action": "press-key", "key": key}]}
 
     apps, saw_app = requested_apps(phrase)
     if apps:
