@@ -9,11 +9,11 @@ allowlist of desktop app launches.
 - brain.py: NEX BRAIN Korean intent classification and safe action planning.
 - learning.py: persistent routine memory, thread-safe writes, and deterministic intent matching.
 - training/basic_ko.json: inspectable starter examples for Korean intents.
-- desktop.py: always-on-top companion with text interaction, a manually refreshed local screen preview, confirmation-gated preview clicks, allowlisted keyboard keys, and a button that opens Windows voice typing, plus background task handling, and a stop control.
+- desktop.py: always-on-top companion with text interaction, a manually refreshed local screen preview, confirmation-gated preview clicks, allowlisted keyboard keys sent only to a user-selected window, and a button that opens Windows voice typing, plus background task handling, and a stop control.
 - screen_control.py: primary-screen capture and guarded mouse click helpers; screenshots stay in memory and are not uploaded or saved.
 - requirements.txt: Pillow for screen preview rendering.
 - security.py: loopback client, Host, Origin, and Referer checks for the local HTTP agent.
-- tests/: 36 unit tests covering intent planning, learning, screen controls, and local request security.
+- tests/: 44 unit tests covering intent planning, learning, screen controls, and local request security.
 - The desktop window includes buttons to teach a routine and inspect saved routines. Saying “기억해” or correcting NEX BRAIN opens the teaching dialog automatically; correction pre-fills the last matched routine so its steps can be replaced.
 
 NEX BRAIN classifies a starter set of Korean requests, avoids launching apps for clear negative or prohibited commands, handles “A 말고 B” alternatives and ordered multi-app commands, and reuses
@@ -22,7 +22,7 @@ The starter examples are transparent rule-based examples, not neural-network
 fine-tuning. Learning stores user-defined routines as structured steps, tolerates Korean spacing differences, and prefers the most specific matching trigger. Speech recognition, continuous voice conversation, screen demonstration learning,
 continuous in-app voice recognition, large-model reasoning, and autonomous visual planning are not implemented yet. The “음성 입력” button opens Windows 11 voice typing (Win+H) after focusing the command field; Windows handles the microphone, and the user presses Enter to submit the recognized text. The
 first screen-control step is manual: the user clicks “화면 새로 보기” to capture the
-primary display locally with Windows DPI awareness, then explicitly enables control; every preview click and each supported key (Tab, Enter, Esc, arrow keys) requires a separate confirmation. The microphone is never opened by NEX DIVE itself. Captures are not stored or sent to the agent server. The stop control prevents remaining steps in a multi-app routine from starting; it cannot close apps that have already launched.
+primary display locally with Windows DPI awareness, then explicitly enables control; every preview click and each supported key (Tab, Enter, Esc, arrow keys) requires a separate confirmation. Keyboard input is sent only to a window the user explicitly selected. The microphone is never opened by NEX DIVE itself. Captures are not stored or sent to the agent server. The stop control prevents remaining steps in a multi-app routine from starting; it cannot close apps that have already launched.
 
 ## Run on Windows 11
 Install the screen-preview dependency with: py -m pip install -r requirements.txt
