@@ -49,14 +49,27 @@ class AgentApiTests(unittest.TestCase):
         with urlopen(request, timeout=3) as response:
             return json.loads(response.read().decode("utf-8"))
 
-    def test_search_web_endpoint_opens_encoded_google_query(self):
-        with patch.object(self.agent.webbrowser, "open_new_tab", return_value=True) as opened:
+    def test_search_web_endpoint_fetches_and_summarizes_results(self):
+        fake_results = [{"title":"Python tutorial","snippet":"Beginner guide","url":"https://example.com/python"}]
+        with patch.object(self.agent.webbrowser, "open_new_tab", return_value=True) as opened, \
+             patch.object(self.agent, "fetch_search_results", return_value=fake_results), \
+             patch.object(self.agent, "summarize_search_results", return_value="초보용 파이썬 안내 요약"):
             result = self.request_json("/v1/actions/search-web", {"query": "파이썬 초보 강좌"})
         self.assertTrue(result["ok"])
         self.assertEqual(result["action"], "search-web")
         self.assertEqual(result["query"], "파이썬 초보 강좌")
         self.assertIn("q=%ED%8C%8C%EC%9D%B4%EC%8D%AC", opened.call_args.args[0])
+        self.assertEqual(result["summary"], "초보용 파이썬 안내 요약")
+        self.assertEqual(result["results"], fake_results)
 
+    def test_search_web_returns_snippets_when_local_summary_model_is_unavailable(self):
+        fake_results = [{"title":"T","snippet":"S","url":"https://example.com"}]
+        with patch.object(self.agent.webbrowser, "open_new_tab", return_value=True), \
+             patch.object(self.agent, "fetch_search_results", return_value=fake_results), \
+             patch.object(self.agent, "summarize_search_results", side_effect=RuntimeError("Ollama offline")):
+            result = self.request_json("/v1/actions/search-web", {"query": "테스트 검색"})
+        self.assertEqual(result["summaryProvider"], "snippets-only")
+        self.assertIn("검색 발췌", result["summary"])
     def test_search_web_endpoint_rejects_empty_query(self):
         with self.assertRaises(HTTPError) as caught:
             self.request_json("/v1/actions/search-web", {"query": ""})
@@ -115,7 +128,7 @@ class AgentApiTests(unittest.TestCase):
         with urlopen(request, timeout=3) as response:
             payload = json.loads(response.read().decode("utf-8"))
         self.assertTrue(payload["ok"])
-        self.assertEqual(payload["version"], "1.4.0")
+        self.assertEqual(payload["version"], "1.5.0")
 
     def test_learned_routine_is_returned_as_ordered_think_plan(self):
         self.request_json(
