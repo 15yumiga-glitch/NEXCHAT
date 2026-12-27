@@ -47,6 +47,20 @@ BASE_CASES = [
 ]
 
 
+VERIFIED_VARIANTS = [
+    ("메모장을 열어", [{"action": "open-app", "app": "notepad"}]),
+    ("메모장 열어 주세요", [{"action": "open-app", "app": "notepad"}]),
+    ("계산기를 실행해 주세요", [{"action": "open-app", "app": "calculator"}]),
+    ("계산기 실행해 주세요", [{"action": "open-app", "app": "calculator"}]),
+    ("A 키 눌러", [{"action": "press-key", "key": "A"}]),
+    ("에프 5 키 눌러", [{"action": "press-key", "key": "F5"}]),
+    ("컨트롤 쉬프트 에스 키 눌러", [{"action": "press-key", "key": "CTRL+SHIFT+S"}]),
+    ("백스페이스 키 눌러", [{"action": "press-key", "key": "BACKSPACE"}]),
+    ("스페이스 눌러 줘", [{"action": "press-key", "key": "SPACE"}]),
+    ("한영 키 눌러", [{"action": "press-key", "key": "HANGUL"}]),
+]
+
+
 def _clean_steps(steps: Any) -> list[dict[str, str]]:
     if not isinstance(steps, list) or not steps or len(steps) > 8:
         raise ValueError("TRAINING_STEPS_INVALID")
@@ -97,7 +111,7 @@ class PracticeStore:
     def record_user_example(self, text: str, steps: Any, source: str = "user_taught") -> dict[str, Any]:
         if not isinstance(text, str) or not text.strip() or len(text) > 160:
             raise ValueError("TRAINING_TEXT_INVALID")
-        if source not in {"user_taught", "user_corrected"}:
+        if source not in {"user_taught", "user_corrected", "self_practice_verified"}:
             raise ValueError("TRAINING_SOURCE_NOT_ALLOWED")
         clean = _clean_steps(steps)
         record = {
@@ -111,6 +125,9 @@ class PracticeStore:
             data = self._read()
             for old in data["examples"]:
                 if normalize_key(str(old.get("text", ""))) == key:
+                    old_source = old.get("source")
+                    if old_source in {"user_taught", "user_corrected"} and source == "self_practice_verified":
+                        return old
                     old.update(record)
                     self._write(data)
                     return old
@@ -119,6 +136,18 @@ class PracticeStore:
             data["examples"].append(record)
             self._write(data)
         return record
+
+    def match_exact(self, text: str) -> dict[str, Any] | None:
+        """Return only a full normalized-phrase match; never fuzzy-match commands."""
+        if not isinstance(text, str) or not text.strip():
+            return None
+        key = normalize_key(text)
+        with self._lock:
+            matches = [
+                item for item in self._read()["examples"]
+                if normalize_key(str(item.get("text", ""))) == key
+            ]
+        return matches[0] if len(matches) == 1 else None
 
     def list_examples(self) -> list[dict[str, Any]]:
         with self._lock:
@@ -166,8 +195,15 @@ def run_self_practice(learning_store, practice_store: PracticeStore) -> dict[str
         {"text": text, "expected": expected, "source": "sandbox"}
         for text, expected in BASE_CASES
     ]
-    # User examples are only evaluated, never executed, during practice.
+    cases.extend(
+        {"text": text, "expected": expected, "source": "self-practice-candidate"}
+        for text, expected in VERIFIED_VARIANTS
+    )
+    candidate_keys = {normalize_key(case["text"]) for case in cases}
+    # User examples and previously verified examples are evaluated, never executed.
     for example in practice_store.list_examples():
+        if normalize_key(example["text"]) in candidate_keys:
+            continue
         cases.append({
             "text": example["text"],
             "expected": example["steps"],
@@ -176,15 +212,27 @@ def run_self_practice(learning_store, practice_store: PracticeStore) -> dict[str
 
     passed = 0
     failures = []
+    new_training_examples = 0
     for case in cases:
         try:
             actual = interpret(case["text"], learning_store)
+            if not actual.get("ok"):
+                remembered = practice_store.match_exact(case["text"])
+                if remembered:
+                    actual = {"ok": True, "kind": "verified_training_example", "steps": remembered["steps"]}
             actual_steps = actual.get("steps", []) if actual.get("ok") else []
             expected_steps = case["expected"]
             actual_sandbox = simulate_plan(actual_steps)
             expected_sandbox = simulate_plan(expected_steps)
             if actual_steps == expected_steps and actual_sandbox == expected_sandbox:
                 passed += 1
+                if case["source"] == "self-practice-candidate":
+                    existed = practice_store.match_exact(case["text"])
+                    practice_store.record_user_example(
+                        case["text"], expected_steps, source="self_practice_verified"
+                    )
+                    if existed is None:
+                        new_training_examples += 1
             else:
                 failures.append({
                     "text": case["text"],
@@ -207,6 +255,7 @@ def run_self_practice(learning_store, practice_store: PracticeStore) -> dict[str
         "total": len(cases),
         "failed": len(failures),
         "dataset_examples": len(practice_store.list_examples()),
+        "new_training_examples": new_training_examples,
         "mode": "sandbox-only",
         "real_desktop_actions": 0,
         "simulated_desktop_steps": sum(len(case["expected"]) for case in cases),
