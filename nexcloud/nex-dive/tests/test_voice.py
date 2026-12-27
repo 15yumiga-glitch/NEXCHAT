@@ -15,6 +15,8 @@ class RealtimeVoiceTests(unittest.TestCase):
         self.assertTrue(is_action_ready("멈춰"))
         self.assertTrue(is_action_ready("중지"))
         self.assertTrue(is_action_ready("작업 멈춰"))
+        self.assertTrue(is_action_ready("이 작업 기억해"))
+        self.assertTrue(is_action_ready("새 작업 가르쳐"))
 
     def test_does_not_dispatch_incomplete_partial_transcript(self):
         self.assertFalse(is_action_ready("메모장"))
