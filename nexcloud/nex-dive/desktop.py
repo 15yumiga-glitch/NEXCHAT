@@ -782,10 +782,10 @@ class DiveWindow:
 
     def write(self, who, text):
         self.log.configure(state="normal"); self.log.insert("end", f"{who}\n{text}\n\n"); self.log.see("end"); self.log.configure(state="disabled")
-    def request(self, path, payload=None):
-        data = json.dumps(payload).encode() if payload is not None else None
+    def request(self, path, payload=None, timeout=8):
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
         req = Request(API+path, data=data, headers={"Content-Type":"application/json"} if data else {})
-        with urlopen(req, timeout=8) as res: return json.loads(res.read().decode("utf-8"))
+        with urlopen(req, timeout=timeout) as res: return json.loads(res.read().decode("utf-8"))
     def begin_teaching(self):
         self.voice_pending_phrases.clear()
         if self.voice_mode_active:
@@ -1183,7 +1183,7 @@ class DiveWindow:
                 else:
                     messages = self.chat_history[-8:] + [{"role": "user", "content": phrase}]
                     try:
-                        conversation = self.request("/v1/chat", {"messages": messages})
+                        conversation = self.request("/v1/chat", {"messages": messages}, timeout=120)
                         answer = conversation.get("reply", "").strip()
                         if answer:
                             self.chat_history = (messages + [{"role": "assistant", "content": answer}])[-10:]
