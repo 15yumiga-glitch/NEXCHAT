@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from learning import LearningStore
-from practice import PracticeStore, run_self_practice
+from practice import PracticeStore, run_self_practice, simulate_plan
 
 
 class PracticeTests(unittest.TestCase):
@@ -77,6 +77,14 @@ class PracticeTests(unittest.TestCase):
         examples = self.practice.list_examples()
         self.assertEqual(len(examples), 1)
         self.assertEqual(examples[0]["steps"][0]["app"], "calculator")
+
+    def test_sandbox_rehearses_visual_and_search_actions_without_execution(self):
+        state = simulate_plan([
+            {"action": "visual-click", "target": "매칭 시작 버튼"},
+            {"action": "search-web", "query": "파이썬 기초"},
+        ])
+        self.assertEqual(state["visual_targets"], ["매칭 시작 버튼"])
+        self.assertEqual(state["search_queries"], ["파이썬 기초"])
 
     def test_dataset_rejects_unapproved_actions(self):
         with self.assertRaises(ValueError):
