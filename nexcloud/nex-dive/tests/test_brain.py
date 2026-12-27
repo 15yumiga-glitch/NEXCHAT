@@ -37,6 +37,9 @@ class BrainTests(unittest.TestCase):
     def test_selecting_second_app_after_mal_go(self):
         result = think("계산기 말고 메모장 열어", self.store)
         self.assertEqual(result["plan"][0]["app"], "notepad")
+    def test_negative_first_app_does_not_block_selected_second_app(self):
+        result = think("계산기 열지 말고 메모장 열어", self.store)
+        self.assertEqual(result["plan"][0]["app"], "notepad")
 
 if __name__ == "__main__":
     unittest.main()
