@@ -25,6 +25,12 @@ class LearningTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.forget(" ")
 
+    def test_reteach_with_spacing_variation_updates_same_routine(self):
+        self.store.teach("작업공간 준비", [{"app": "notepad"}])
+        updated = self.store.teach("작업 공간 준비", [{"app": "calculator"}])
+        self.assertEqual(len(self.store.list_tasks()), 1)
+        self.assertEqual(updated["steps"][0]["app"], "calculator")
+
     def test_reteach_updates_existing_trigger(self):
         self.store.teach("작업공간 준비", [{"app": "notepad"}])
         updated = self.store.teach("작업공간 준비", [{"app": "calculator"}])
