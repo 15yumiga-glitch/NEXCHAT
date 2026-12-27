@@ -19,11 +19,29 @@ def build_powershell_command(text: str) -> list[str]:
     encoded_script = base64.b64encode(script.encode("utf-16le")).decode("ascii")
     return ["powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-EncodedCommand", encoded_script]
 
-def speak_text(text: str) -> None:
+def speak_text(text: str):
+    """Start offline speech and return its process so a new user utterance can interrupt it."""
     if platform.system() != "Windows":
         raise OSError("음성 출력은 Windows에서만 지원해.")
     command = build_powershell_command(text)
     try:
-        subprocess.Popen(command, shell=False, close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return subprocess.Popen(
+            command, shell=False, close_fds=True, stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
     except OSError as exc:
         raise RuntimeError("Windows 음성 출력 프로그램을 시작하지 못했어.") from exc
+
+
+def stop_speech(process=None) -> None:
+    """Stop a currently spoken reply when the user starts talking."""
+    if process is None or process.poll() is not None:
+        return
+    try:
+        process.terminate()
+        process.wait(timeout=0.5)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait(timeout=0.5)
+    except OSError:
+        pass
