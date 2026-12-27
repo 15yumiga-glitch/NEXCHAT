@@ -466,17 +466,34 @@ class DiveWindow:
             self.root.after(0, self.write, "NEX VISION", str(exc))
             self.root.after(0, self.screen_status.configure, {"text": "AI 클릭 위치 탐색 실패"})
 
+    def confirm_visual_click_from_worker(self, target, capture_id):
+        """Wait for the user confirmation dialog to finish before continuing a plan."""
+        completed = threading.Event()
+        outcome = {"confirmed": False}
+
+        def ask():
+            try:
+                outcome["confirmed"] = self.confirm_ai_click(target, capture_id)
+            finally:
+                completed.set()
+
+        self.root.after(0, ask)
+        while not completed.wait(0.1):
+            if self.cancel_requested.is_set():
+                return False
+        return outcome["confirmed"]
+
     def confirm_ai_click(self, target, capture_id):
         if capture_id != self.screen_capture_id or self.screen_image is None or time.monotonic() - self.screen_capture_time > 120:
             self.screen_status.configure(text="화면이 바뀌어서 이전 분석 결과를 폐기했어. 다시 캡처해 줘.")
-            return
+            return False
         if not target.get("found"):
             self.write("NEX VISION", target.get("reason", "요청한 대상을 찾지 못했어."))
             self.screen_status.configure(text="AI가 클릭 대상을 찾지 못했어.")
-            return
+            return False
         if not self.screen_control_enabled:
             self.screen_status.configure(text="화면 조작이 꺼져 있어 클릭하지 않았어.")
-            return
+            return False
         x, y = target["x"], target["y"]
         from PIL import ImageDraw
         marked = self.screen_image.copy()
@@ -493,7 +510,7 @@ class DiveWindow:
             parent=self.root,
         ):
             self.screen_status.configure(text="AI 클릭을 취소했어.")
-            return
+            return False
         try:
             self.root.attributes("-topmost", False)
             try:
@@ -505,8 +522,10 @@ class DiveWindow:
             self.preview.configure(image="", text="화면이 바뀌었을 수 있어. 다시 새로고침 해 줘.")
             self.preview_photo = None
             self.screen_capture_id += 1
+            return True
         except (OSError, PermissionError, ValueError) as exc:
             messagebox.showerror("NEX DIVE AI 클릭", str(exc), parent=self.root)
+            return False
 
     def toggle_screen_control(self):
         self.screen_control_enabled = not self.screen_control_enabled
@@ -1435,7 +1454,7 @@ class DiveWindow:
                         self.root.after(0, self.deliver_reply, "NEX VISION", "현재 화면을 캡처하지 못했어.")
                     else:
                         target = locate_click_target(screen_snapshot, phrase)
-                        self.root.after(0, self.confirm_ai_click, target, capture_id)
+                        self.confirm_visual_click_from_worker(target, capture_id)
                 else:
                     observations = recent_observations(3)
                     context = ""
@@ -1473,7 +1492,7 @@ class DiveWindow:
                         self.root.after(0, self.write, "NEX VISION", "화면을 캡처하지 못했어.")
                         continue
                     target = locate_click_target(fresh_image, step["target"])
-                    self.root.after(0, self.confirm_ai_click, target, fresh_id)
+                    self.confirm_visual_click_from_worker(target, fresh_id)
                 elif step.get("action") == "open-app":
                     done = self.request("/v1/actions/open-app", {"app":step["app"]})
                     self.target_window_hwnd = None
