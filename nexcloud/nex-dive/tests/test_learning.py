@@ -41,6 +41,17 @@ class LearningTests(unittest.TestCase):
         result = interpret("메모장 열면 안 돼", self.store)
         self.assertEqual(result["kind"], "no_action")
         self.assertEqual(result["steps"], [])
+    def test_keyboard_step_is_validated_and_saved(self):
+        task = self.store.teach("폼 이동", [{"key": "enter"}, {"key": "TAB"}])
+        self.assertEqual(task["steps"], [{"action": "press-key", "key": "ENTER"}, {"action": "press-key", "key": "TAB"}])
+    def test_arbitrary_key_is_rejected_in_routine(self):
+        with self.assertRaises(ValueError): self.store.teach("임의 키", [{"key": "CTRL+ALT+DELETE"}])
+    def test_korean_enter_command_creates_key_action(self):
+        result = interpret("엔터 눌러 줘", self.store)
+        self.assertEqual(result["steps"], [{"action": "press-key", "key": "ENTER"}])
+    def test_negative_key_command_creates_no_action(self):
+        result = interpret("엔터 누르지 마", self.store)
+        self.assertEqual(result["kind"], "no_action")
     def test_matching_ignores_korean_spacing_variations(self):
         self.store.teach("작업공간 준비해", [{"app": "notepad"}])
         result = interpret("작업 공간 준비해 줘", self.store)
