@@ -22,7 +22,7 @@ large-model reasoning, and visual UI control are not implemented yet.
 
 ## Run on Windows 11
 In PowerShell, start the agent with: py agent.py
-In a second PowerShell window, start the window with: py desktop.py
+Or double-click start_nex_dive.bat to start both components.\nFor manual startup, in a second PowerShell window run: py desktop.py
 Type a supported command such as "계산기 열어".
 
 ## Teach a routine
