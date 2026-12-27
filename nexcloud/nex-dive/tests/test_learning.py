@@ -14,6 +14,17 @@ class LearningTests(unittest.TestCase):
         self.assertEqual(len(result["steps"]),2)
     def test_reject_arbitrary_action(self):
         with self.assertRaises(ValueError): self.store.teach("위험한 작업",[{"app":"shell"}])
+    def test_forget_removes_only_matching_trigger(self):
+        self.store.teach("작업공간 준비", [{"app": "notepad"}])
+        self.store.teach("게임 준비", [{"app": "calculator"}])
+        self.assertTrue(self.store.forget("작업 공간 준비"))
+        self.assertFalse(self.store.forget("없는 작업"))
+        self.assertEqual([task["trigger"] for task in self.store.list_tasks()], ["게임 준비"])
+
+    def test_forget_rejects_empty_trigger(self):
+        with self.assertRaises(ValueError):
+            self.store.forget(" ")
+
     def test_reteach_updates_existing_trigger(self):
         self.store.teach("작업공간 준비", [{"app": "notepad"}])
         updated = self.store.teach("작업공간 준비", [{"app": "calculator"}])
