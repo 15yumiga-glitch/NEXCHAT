@@ -83,6 +83,16 @@ class LearningTests(unittest.TestCase):
             ],
         )
 
+    def test_key_entry_verbs_are_understood(self):
+        self.assertEqual(
+            interpret("F5 입력해 줘", self.store)["steps"],
+            [{"action": "press-key", "key": "F5"}],
+        )
+        self.assertEqual(
+            interpret("A 입력하지 마", self.store)["kind"],
+            "no_action",
+        )
+
     def test_app_and_multiple_spoken_keys_keep_order(self):
         result = interpret("메모장 열고 Ctrl+Shift+S 누르고 에프 5 눌러", self.store)
         self.assertEqual(
