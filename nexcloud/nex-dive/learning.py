@@ -89,7 +89,7 @@ class LearningStore:
 
 ACTION_WORDS = ("열", "켜", "실행", "띄우", "시작", "open", "launch")
 KEY_ALIASES = {"엔터키": "ENTER", "엔터": "ENTER", "enter": "ENTER", "탭": "TAB", "tab": "TAB", "이스케이프": "ESC", "esc": "ESC", "위쪽": "UP", "위 화살표": "UP", "아래쪽": "DOWN", "아래 화살표": "DOWN", "왼쪽": "LEFT", "왼쪽 화살표": "LEFT", "오른쪽": "RIGHT", "오른쪽 화살표": "RIGHT"}
-KEY_NEGATIVE = re.compile(r"(?:누르지\\s*마|누르지\\s*않|누르면\\s*안\\s*(?:돼|되))")
+KEY_NEGATIVE = re.compile(r"(?:누르지\s*마|누르지\s*않|누르면\s*안\s*(?:돼|되))")
 NEGATIVE_ACTION = re.compile(r"^\s*(?:안\s*(?:열|켜|실행|띄우|시작)|(?:열|켜|실행|띄우|시작)지\s*(?:마|않)|(?:열|켜|실행|띄우|시작)하지\s*(?:마|않)|(?:열|켜|실행|띄우|시작)면\s*안\s*(?:돼|되|됨)|하지\s*마)")
 
 
