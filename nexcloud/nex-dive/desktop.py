@@ -376,10 +376,10 @@ class DiveWindow:
             self.voice_input()
         self.teach()
 
-    def teach(self):
-        trigger = simpledialog.askstring("NEX DIVE 학습", "어떤 말로 이 작업을 실행할까?\n예: 작업공간 준비해", initialvalue=self.last_trigger, parent=self.root)
+    def teach(self, initial_trigger=None, initial_steps=None):
+        trigger = simpledialog.askstring("NEX DIVE 학습", "어떤 말로 이 작업을 실행할까?\n예: 작업공간 준비해", initialvalue=initial_trigger or self.last_trigger, parent=self.root)
         if not trigger: return
-        raw = simpledialog.askstring("실행 순서", "앱과 키를 순서대로 입력해 줘.\n예: 메모장, Enter, Tab\n허용 앱: 메모장, 계산기, 그림판, 파일 탐색기\n허용 키: Enter, Tab, Esc, 방향키", parent=self.root)
+        raw = simpledialog.askstring("실행 순서", "앱과 키를 순서대로 입력해 줘.\n예: 메모장, Enter, Tab\n허용 앱: 메모장, 계산기, 그림판, 파일 탐색기\n허용 키: Enter, Tab, Esc, 방향키", initialvalue=initial_steps or "", parent=self.root)
         if not raw: return
         aliases = {"메모장":"notepad", "계산기":"calculator", "그림판":"paint", "파일 탐색기":"explorer", "탐색기":"explorer"}
         key_aliases = {"enter":"ENTER", "엔터":"ENTER", "엔터키":"ENTER", "탭":"TAB", "tab":"TAB", "esc":"ESC", "이스케이프":"ESC", "위쪽":"UP", "위 화살표":"UP", "아래쪽":"DOWN", "아래 화살표":"DOWN", "왼쪽":"LEFT", "왼쪽 화살표":"LEFT", "오른쪽":"RIGHT", "오른쪽 화살표":"RIGHT"}
@@ -461,6 +461,25 @@ class DiveWindow:
                     steps.append(step.get("key", "키"))
             detail.configure(text=f"실행 순서: {' → '.join(steps)}")
 
+        def edit_selected():
+            selected = listing.curselection()
+            if not selected:
+                return
+            task = tasks[selected[0]]
+            app_labels = {"notepad": "메모장", "calculator": "계산기",
+                          "paint": "그림판", "explorer": "파일 탐색기"}
+            key_labels = {"ENTER": "Enter", "TAB": "Tab", "ESC": "Esc",
+                          "UP": "위쪽", "DOWN": "아래쪽", "LEFT": "왼쪽", "RIGHT": "오른쪽"}
+            values = []
+            for step in task.get("steps", []):
+                if step.get("action") == "open-app":
+                    values.append(app_labels.get(step.get("app"), step.get("app", "")))
+                elif step.get("action") == "press-key":
+                    values.append(key_labels.get(step.get("key"), step.get("key", "")))
+            trigger = task.get("trigger", "")
+            dialog.destroy()
+            self.teach(trigger, ", ".join(value for value in values if value))
+
         def delete_selected():
             selected = listing.curselection()
             if not selected:
@@ -487,6 +506,8 @@ class DiveWindow:
         listing.bind("<<ListboxSelect>>", show_detail)
         actions = tk.Frame(dialog, bg="#20232b", padx=12, pady=10)
         actions.pack(fill="x")
+        tk.Button(actions, text="선택한 작업 수정", command=edit_selected,
+                  bg="#315b80", fg="white", relief="flat", padx=10, pady=7).pack(side="left", padx=(0, 6))
         tk.Button(actions, text="선택한 작업 삭제", command=delete_selected,
                   bg="#7f343b", fg="white", relief="flat", padx=10, pady=7).pack(side="left")
         tk.Button(actions, text="닫기", command=dialog.destroy,
