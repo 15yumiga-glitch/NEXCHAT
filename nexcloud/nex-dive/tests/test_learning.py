@@ -25,6 +25,52 @@ class LearningTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "STEP_SEQUENCE_REQUIRED"):
             parse_routine_steps(" , ")
 
+    def test_guided_step_parser_accepts_user_defined_keys_and_chords(self):
+        self.assertEqual(
+            parse_routine_steps("메모장, A, Ctrl+Shift+S, F5, 스페이스바"),
+            [
+                {"app": "notepad"},
+                {"key": "A"},
+                {"key": "CTRL+SHIFT+S"},
+                {"key": "F5"},
+                {"key": "SPACE"},
+            ],
+        )
+
+    def test_spoken_single_letter_key_is_understood(self):
+        result = interpret("A 눌러 줘", self.store)
+        self.assertEqual(result["steps"], [{"action": "press-key", "key": "A"}])
+
+    def test_spoken_korean_letter_name_is_understood(self):
+        result = interpret("에스 눌러 줘", self.store)
+        self.assertEqual(result["steps"], [{"action": "press-key", "key": "S"}])
+
+    def test_spoken_function_key_is_understood(self):
+        result = interpret("F5 눌러", self.store)
+        self.assertEqual(result["steps"], [{"action": "press-key", "key": "F5"}])
+
+    def test_spoken_modifier_chord_is_understood(self):
+        result = interpret("Ctrl+Shift+S 눌러 줘", self.store)
+        self.assertEqual(result["steps"], [{"action": "press-key", "key": "CTRL+SHIFT+S"}])
+
+    def test_spoken_korean_modifier_chord_is_understood(self):
+        result = interpret("컨트롤 쉬프트 에스 눌러", self.store)
+        self.assertEqual(result["steps"], [{"action": "press-key", "key": "CTRL+SHIFT+S"}])
+
+    def test_mixed_app_then_custom_key_keeps_order(self):
+        result = interpret("메모장 열고 A 눌러", self.store)
+        self.assertEqual(
+            [(step["action"], step.get("app") or step.get("key")) for step in result["steps"]],
+            [("open-app", "notepad"), ("press-key", "A")],
+        )
+
+    def test_mixed_key_then_app_keeps_order(self):
+        result = interpret("엔터 누르고 메모장 열어", self.store)
+        self.assertEqual(
+            [(step["action"], step.get("app") or step.get("key")) for step in result["steps"]],
+            [("press-key", "ENTER"), ("open-app", "notepad")],
+        )
+
     def test_teach_and_reuse(self):
         self.store.teach("작업공간 준비해",[{"app":"notepad"},{"app":"calculator"}])
         result=interpret("작업공간 준비해 줘",self.store)
