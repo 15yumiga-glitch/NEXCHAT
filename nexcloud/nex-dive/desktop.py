@@ -1,19 +1,31 @@
 """Minimal always-on-top NEX DIVE desktop companion."""
 import json, threading, tkinter as tk
 from tkinter import messagebox, simpledialog
+from PIL import ImageTk
+from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
 API = "http://127.0.0.1:8765"
 
 class DiveWindow:
     def __init__(self, root):
-        self.root = root; self.busy = False; self.last_trigger = ""; self.cancel_requested = threading.Event(); root.title("NEX DIVE"); root.geometry("360x430")
+        self.root = root; self.busy = False; self.last_trigger = ""; self.cancel_requested = threading.Event(); self.screen_image = None; self.preview_photo = None; self.screen_control_enabled = False; self.root.title("NEX DIVE"); root.geometry("720x760"); root.minsize(560, 520)
         root.attributes("-topmost", True); root.configure(bg="#17191f")
         head = tk.Frame(root, bg="#20232b", padx=12, pady=10); head.pack(fill="x")
         tk.Label(head, text="NEX DIVE", fg="white", bg="#20232b", font=("Segoe UI",12,"bold")).pack(side="left")
         tk.Label(head, text="LOCAL AGENT", fg="#9ca3af", bg="#20232b").pack(side="right")
         self.log = tk.Text(root, bg="#17191f", fg="#e5e7eb", insertbackground="white", relief="flat", wrap="word", padx=12, pady=12, state="disabled")
         self.log.pack(fill="both", expand=True)
+        screen = tk.LabelFrame(root, text="내 화면 — 이 창에서 직접 요청할 때만 캡처", bg="#20232b", fg="#e5e7eb", padx=8, pady=8)
+        screen.pack(fill="both", expand=True, padx=10, pady=(0, 8))
+        screen_tools = tk.Frame(screen, bg="#20232b"); screen_tools.pack(fill="x")
+        tk.Button(screen_tools, text="화면 새로 보기", command=self.refresh_screen, bg="#343a46", fg="white", relief="flat", padx=8, pady=5).pack(side="left")
+        self.control_button = tk.Button(screen_tools, text="화면 조작: 꺼짐", command=self.toggle_screen_control, bg="#7f343b", fg="white", relief="flat", padx=8, pady=5)
+        self.control_button.pack(side="left", padx=6)
+        self.screen_status = tk.Label(screen_tools, text="화면 캡처 안 함", bg="#20232b", fg="#9ca3af"); self.screen_status.pack(side="left", padx=6)
+        self.preview = tk.Label(screen, text="화면을 보려면 ‘화면 새로 보기’를 눌러 줘.", bg="#111318", fg="#9ca3af", width=72, height=18)
+        self.preview.pack(fill="both", expand=True, pady=(8, 0))
+        self.preview.bind("<Button-1>", self.on_preview_click)
         self.write("NEX DIVE", "글로 작업을 알려줘. 배운 작업은 다음부터 바로 실행할 수 있어.")
         bottom = tk.Frame(root, bg="#20232b", padx=10, pady=10); bottom.pack(fill="x")
         self.entry = tk.Entry(bottom, bg="#303541", fg="white", insertbackground="white", relief="flat")
@@ -23,7 +35,63 @@ class DiveWindow:
         tk.Button(tools, text="배운 작업", command=self.show_tasks, bg="#343a46", fg="white", relief="flat", padx=8, pady=6).pack(side="left", padx=4)
         tk.Button(tools, text="중지", command=self.stop, bg="#7f343b", fg="white", relief="flat", padx=9, pady=6).pack(side="left")
         tk.Button(tools, text="보내기", command=self.send, bg="#5865f2", fg="white", relief="flat", padx=10, pady=6).pack(side="right")
-        self.write("안내", "현재는 텍스트 대화와 저장된 루틴 재사용을 지원해. 음성 대화는 아직 연결 전이야.")
+        self.write("안내", "화면은 버튼을 눌렀을 때만 로컬에서 캡처해. 조작 허용을 켜면 미리보기에서 클릭할 수 있고, 클릭마다 확인을 받아. 음성 대화는 아직 연결 전이야.")
+    def refresh_screen(self):
+        try:
+            self.screen_image = capture_primary_screen()
+            width, height = self.screen_image.size
+            self.screen_photo_size = (width, height)
+            preview = self.screen_image.copy()
+            preview.thumbnail((680, 420))
+            self.preview_photo = ImageTk.PhotoImage(preview)
+            self.preview.configure(image=self.preview_photo, text="", width=0, height=0, cursor="crosshair" if self.screen_control_enabled else "")
+            self.screen_status.configure(text=f"로컬 화면 {width}×{height} · 저장/전송 안 함")
+        except (OSError, RuntimeError) as exc:
+            self.screen_status.configure(text="화면 미리보기 실패")
+            messagebox.showerror("NEX DIVE 화면", str(exc), parent=self.root)
+
+    def toggle_screen_control(self):
+        self.screen_control_enabled = not self.screen_control_enabled
+        if self.screen_control_enabled:
+            self.control_button.configure(text="화면 조작: 허용됨", bg="#276749")
+            self.screen_status.configure(text="조작 허용 · 클릭마다 확인")
+            self.write("NEX DIVE", "화면 조작을 켰어. 미리보기에서 누른 위치를 실제 화면에서 클릭하기 전에 매번 확인할게.")
+        else:
+            self.control_button.configure(text="화면 조작: 꺼짐", bg="#7f343b")
+            self.screen_status.configure(text="화면 조작 꺼짐")
+            self.write("NEX DIVE", "화면 조작을 껐어.")
+
+    def on_preview_click(self, event):
+        if not self.screen_control_enabled:
+            self.screen_status.configure(text="먼저 ‘화면 조작’ 허용을 켜 줘.")
+            return
+        if self.screen_image is None:
+            self.screen_status.configure(text="먼저 화면을 새로 보기 해 줘.")
+            return
+        widget_width = max(1, self.preview.winfo_width())
+        widget_height = max(1, self.preview.winfo_height())
+        image_width, image_height = self.preview_photo.width(), self.preview_photo.height()
+        offset_x = max(0, (widget_width - image_width) // 2)
+        offset_y = max(0, (widget_height - image_height) // 2)
+        px, py = event.x - offset_x, event.y - offset_y
+        if not (0 <= px < image_width and 0 <= py < image_height):
+            return
+        screen_x, screen_y = map_preview_to_screen(
+            px, py, image_width, image_height,
+            self.screen_photo_size[0], self.screen_photo_size[1],
+        )
+        if not messagebox.askyesno(
+            "NEX DIVE 화면 조작 확인",
+            f"실제 화면의 ({screen_x}, {screen_y}) 위치를 한 번 클릭할까?",
+            parent=self.root,
+        ):
+            return
+        try:
+            click_primary_screen(screen_x, screen_y, enabled=self.screen_control_enabled)
+            self.screen_status.configure(text=f"클릭 실행 · ({screen_x}, {screen_y}) · 새로고침 필요")
+        except (OSError, PermissionError, ValueError) as exc:
+            messagebox.showerror("NEX DIVE 화면 조작", str(exc), parent=self.root)
+
     def write(self, who, text):
         self.log.configure(state="normal"); self.log.insert("end", f"{who}\n{text}\n\n"); self.log.see("end"); self.log.configure(state="disabled")
     def request(self, path, payload=None):
