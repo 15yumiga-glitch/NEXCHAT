@@ -1,0 +1,1 @@
+# NEX DIVE foundation uses only Python standard library.
