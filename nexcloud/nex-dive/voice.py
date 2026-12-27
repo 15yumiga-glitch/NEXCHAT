@@ -52,6 +52,30 @@ def next_action_segment(previous_text: str, current_text: str) -> str | None:
     return candidate if is_action_ready(candidate) else None
 
 
+def next_learned_trigger(previous_text: str, current_text: str, triggers: list[str]) -> str | None:
+    """Match a user-taught trigger as soon as it appears in stabilized speech."""
+    current = normalize_live_text(current_text)
+    previous = normalize_live_text(previous_text)
+    if not current or (previous and not current.startswith(previous)):
+        return None
+    if any(current.endswith(ending) for ending in NEGATIVE_ENDINGS):
+        return None
+    tail = current[len(previous):].strip() if previous else current
+    for connector in ("그리고 ", "그다음 ", "다음으로 ", "이어서 "):
+        if tail.startswith(connector):
+            tail = tail[len(connector):].strip()
+            break
+    normalized_triggers = sorted(
+        {normalize_live_text(trigger) for trigger in triggers if isinstance(trigger, str) and trigger.strip()},
+        key=len,
+        reverse=True,
+    )
+    matches = [trigger for trigger in normalized_triggers if trigger in tail]
+    if not matches or (len(matches) > 1 and len(matches[0]) == len(matches[1])):
+        return None
+    return matches[0]
+
+
 class RealtimeVoiceListener:
     """Explicitly started microphone listener; transcription stays on this PC."""
 
