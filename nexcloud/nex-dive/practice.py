@@ -194,7 +194,10 @@ class PracticeStore:
 
 def simulate_plan(plan: list[dict[str, Any]]) -> dict[str, Any]:
     """Run a plan against an in-memory desktop model, never the real operating system."""
-    state: dict[str, Any] = {"open_apps": [], "key_events": [], "focused_app": None}
+    state: dict[str, Any] = {
+        "open_apps": [], "key_events": [], "visual_targets": [],
+        "search_queries": [], "focused_app": None,
+    }
     for step in plan:
         if step.get("action") == "open-app":
             app = step.get("app")
@@ -205,6 +208,16 @@ def simulate_plan(plan: list[dict[str, Any]]) -> dict[str, Any]:
         elif step.get("action") == "press-key":
             key = validate_key(step.get("key", ""))
             state["key_events"].append({"key": key, "target": state["focused_app"] or "sandbox-window"})
+        elif step.get("action") == "visual-click":
+            target = step.get("target")
+            if not isinstance(target, str) or not 2 <= len(target.strip()) <= 120:
+                raise ValueError("SANDBOX_VISUAL_TARGET_INVALID")
+            state["visual_targets"].append(target.strip())
+        elif step.get("action") == "search-web":
+            query = step.get("query")
+            if not isinstance(query, str) or not 2 <= len(query.strip()) <= 240:
+                raise ValueError("SANDBOX_SEARCH_QUERY_INVALID")
+            state["search_queries"].append(query.strip())
         else:
             raise ValueError("SANDBOX_ACTION_NOT_ALLOWED")
     return state
