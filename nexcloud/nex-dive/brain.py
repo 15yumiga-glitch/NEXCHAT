@@ -12,7 +12,7 @@ from learning import interpret, normalize
 STOP_WORDS = ("멈춰", "중지", "취소", "그만")
 TEACH_WORDS = ("가르쳐", "배워", "기억해", "학습해")
 CORRECT_WORDS = ("아니", "틀렸어", "잘못", "그게 아니라", "수정해", "고쳐")
-VISUAL_CLICK_WORDS = ("클릭", "눌러", "click", "tap")
+VISUAL_CLICK_WORDS = ("클릭", "눌러", "click", "tap", "매칭해", "매칭 시작", "매칭 찾아", "상대 찾아", "매치 찾아")
 VISUAL_CLICK_NEGATIVE = ("클릭하지 마", "클릭 하지 마", "누르지 마", "눌러 주지 마", "눌러주지 마", "누르면 안 돼", "누르면 안돼", "클릭하면 안 돼", "클릭하면 안돼", "do not click", "dont click", "don't click", "never click")
 
 
