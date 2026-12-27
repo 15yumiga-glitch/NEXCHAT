@@ -29,7 +29,10 @@ BASE_CASES = [
     ("A 눌러", [{"action": "press-key", "key": "A"}]),
     ("에스 눌러 줘", [{"action": "press-key", "key": "S"}]),
     ("F5 눌러", [{"action": "press-key", "key": "F5"}]),
+    ("에프 5 눌러", [{"action": "press-key", "key": "F5"}]),
     ("Ctrl+Shift+S 눌러", [{"action": "press-key", "key": "CTRL+SHIFT+S"}]),
+    ("컨트롤 쉬프트 에스 눌러", [{"action": "press-key", "key": "CTRL+SHIFT+S"}]),
+    ("NumPad 7 눌러", [{"action": "press-key", "key": "NUMPAD7"}]),
     ("스페이스바 눌러", [{"action": "press-key", "key": "SPACE"}]),
     ("엔터 누르고 메모장 열어", [
         {"action": "press-key", "key": "ENTER"},
