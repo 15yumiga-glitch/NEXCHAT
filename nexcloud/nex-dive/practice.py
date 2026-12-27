@@ -142,7 +142,7 @@ class PracticeStore:
 def run_self_practice(learning_store, practice_store: PracticeStore) -> dict[str, Any]:
     """Evaluate fixed sandbox examples and user-approved examples; no OS actions."""
     cases = [
-        {"text": text, "expected": expected, "source": "sandbox"},
+        {"text": text, "expected": expected, "source": "sandbox"}
         for text, expected in BASE_CASES
     ]
     # User examples are only evaluated, never executed, during practice.
