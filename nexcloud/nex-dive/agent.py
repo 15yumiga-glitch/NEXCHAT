@@ -7,7 +7,7 @@ from learning import ALLOWED_APPS, LearningStore, interpret, normalize_key
 from brain import think
 from security import is_allowed_local_request
 from practice import PracticeStore, run_self_practice, simulate_plan
-from chat import chat_reply
+from chat import chat_reply\nfrom observation_memory import recent_observations
 from planner import plan_user_request
 from web_search import fetch_search_results, summarize_search_results
 
@@ -70,7 +70,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200 if result.get("ok") else 422, result)
         if self.path == "/v1/chat":
             try:
-                answer = chat_reply(payload.get("messages", []))
+                answer = chat_reply(\n                    payload.get("messages", []),\n                    observations=recent_observations(5),\n                )
             except (RuntimeError, ValueError) as exc:
                 return self.send_json(503, {"ok": False, "error": str(exc)})
             return self.send_json(200, {"ok": True, "reply": answer, "provider": "ollama-local"})
