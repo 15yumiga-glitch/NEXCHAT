@@ -91,7 +91,7 @@ class RealtimeVoiceListener:
             from faster_whisper import WhisperModel
         except ImportError as exc:
             self.on_state(
-                "직접 음성 엔진 의존성이 없어. "
+                "음성 엔진이 설치되지 않았어. "
                 "requirements-voice-direct.txt 설치가 필요해."
             )
             return
@@ -215,7 +215,7 @@ class RealtimeVoiceListener:
 
         except Exception as exc:
             if not self._stop.is_set():
-                self.on_state(f"직접 음성 인식 오류: {str(exc)[:180]}")
+                self.on_state(f"음성 인식 오류: 직접 음성 처리 실패 · {str(exc)[:160]}")
         finally:
             try:
                 self._transcribe_queue.put_nowait(None)
@@ -267,7 +267,7 @@ class RealtimeVoiceListener:
                 self.on_text(text)
         except Exception as exc:
             if not self._stop.is_set():
-                self.on_state(f"한국어 음성 변환 오류: {str(exc)[:160]}")
+                self.on_state(f"음성 인식 오류: 한국어 변환 실패 · {str(exc)[:150]}")
 
     def stop(self) -> None:
         self._stop.set()
