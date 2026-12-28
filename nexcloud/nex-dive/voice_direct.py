@@ -14,7 +14,7 @@ from typing import Callable
 
 import numpy as np
 
-from voice import (
+from voice_common import (
     ACTION_ENDINGS,
     NEGATIVE_ENDINGS,
     is_action_ready,
