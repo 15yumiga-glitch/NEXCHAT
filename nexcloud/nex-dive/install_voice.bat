@@ -9,7 +9,7 @@ echo       NEX DIVE Voice Installer
 echo ========================================
 echo.
 
-REM RealtimeSTT is pinned to the supported Python 3.11/3.12 range.
+REM Direct PyAudio + faster-whisper uses the supported Python 3.11/3.12 range.
 set "PYTHON_CMD="
 where py >nul 2>nul
 if not errorlevel 1 (
@@ -39,7 +39,7 @@ if not defined PYTHON_CMD (
 echo [OK] Using:
 %PYTHON_CMD% --version
 echo.
-echo Installing local Korean streaming speech recognition...
+echo Installing direct local Korean speech recognition...
 %PYTHON_CMD% -m pip install --user --upgrade pip
 if errorlevel 1 (
   echo [ERROR] Could not update pip. Check your Python installation and try again.
@@ -50,13 +50,13 @@ if errorlevel 1 (
   echo [ERROR] Voice engine installation failed. Check your internet connection.
   goto failed
 )
-%PYTHON_CMD% -c "from RealtimeSTT import AudioToTextRecorder"
+%PYTHON_CMD% -c "import pyaudio, numpy, scipy; from faster_whisper import WhisperModel"
 if errorlevel 1 (
   echo [ERROR] Voice engine verification failed. Review the installation output above.
   goto failed
 )
 echo.
-echo [OK] NEX DIVE local voice recognition is installed.
+echo [OK] NEX DIVE direct local voice recognition is installed.
 echo Restart NEX DIVE. The microphone will start automatically; use the mic button to mute it.
 goto finish
 
