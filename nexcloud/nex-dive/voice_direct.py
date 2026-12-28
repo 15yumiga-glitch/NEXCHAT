@@ -7,6 +7,7 @@ faster-whisper locally. This deliberately avoids RealtimeSTT's audio worker.
 from __future__ import annotations
 
 import os
+import queue
 import threading
 import time
 from collections import deque
@@ -52,6 +53,7 @@ class RealtimeVoiceListener:
         self._stream = None
         self._audio = None
         self._model = None
+        self._transcribe_queue: queue.Queue = queue.Queue(maxsize=4)
 
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
@@ -140,6 +142,13 @@ class RealtimeVoiceListener:
             self.on_state(
                 f"듣는 중 · {capture_rate} Hz 입력 · 문장 단위 한국어 인식"
             )
+            transcriber = threading.Thread(
+                target=self._transcription_worker,
+                name="NEX-DIVE-whisper",
+                args=(capture_rate,),
+                daemon=True,
+            )
+            transcriber.start()
 
             frame_seconds = CHUNK_FRAMES / capture_rate
             silence_frames_required = max(
@@ -194,9 +203,10 @@ class RealtimeVoiceListener:
                     speaking = False
                     pre_roll.clear()
                     if len(utterance) >= minimum_frames:
-                        self._transcribe(
-                            np.concatenate(utterance), capture_rate
-                        )
+                        try:
+                            self._transcribe_queue.put_nowait(np.concatenate(utterance))
+                        except queue.Full:
+                            self.on_state("음성 처리 대기열이 가득 찼어 · 잠시 뒤 다시 말해 줘.")
                     utterance = []
                     silence_frames = 0
                     self._on_utterance_end_callback()
@@ -207,6 +217,10 @@ class RealtimeVoiceListener:
             if not self._stop.is_set():
                 self.on_state(f"직접 음성 인식 오류: {str(exc)[:180]}")
         finally:
+            try:
+                self._transcribe_queue.put_nowait(None)
+            except queue.Full:
+                pass
             stream, self._stream = self._stream, None
             if stream is not None:
                 try:
@@ -221,6 +235,16 @@ class RealtimeVoiceListener:
                 except Exception:
                     pass
             self.on_state("마이크 꺼짐")
+
+    def _transcription_worker(self, sample_rate: int) -> None:
+        while not self._stop.is_set():
+            try:
+                pcm = self._transcribe_queue.get(timeout=0.2)
+            except queue.Empty:
+                continue
+            if pcm is None:
+                return
+            self._transcribe(pcm, sample_rate)
 
     def _transcribe(self, pcm: np.ndarray, sample_rate: int) -> None:
         if self._stop.is_set() or self._model is None:
