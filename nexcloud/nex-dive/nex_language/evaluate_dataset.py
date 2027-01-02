@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run a simple held-out generation evaluation and save inspectable outputs."""
+"""Run held-out generation evaluation and save inspectable outputs."""
 from __future__ import annotations
 
 import argparse
@@ -22,9 +22,7 @@ def main() -> int:
 
     tokenizer = AutoTokenizer.from_pretrained(args.model, trust_remote_code=args.trust_remote_code)
     model = AutoModelForCausalLM.from_pretrained(
-        args.model,
-        torch_dtype="auto",
-        device_map="auto",
+        args.model, torch_dtype="auto", device_map="auto",
         trust_remote_code=args.trust_remote_code,
     )
     if args.adapter:
@@ -40,16 +38,20 @@ def main() -> int:
                 continue
             record = json.loads(raw)
             messages = record["messages"]
-            prompt_messages = [m for m in messages if m["role"] != "assistant"]
-            expected = "\n".join(m["content"] for m in messages if m["role"] == "assistant")
+            # Keep earlier assistant turns as context; remove only the final reference answer.
+            prompt_messages = list(messages)
+            expected = ""
+            if prompt_messages and prompt_messages[-1]["role"] == "assistant":
+                expected = prompt_messages.pop()["content"]
+            if not prompt_messages or prompt_messages[-1]["role"] != "user":
+                raise ValueError(f"{args.dataset}:{line_no}: expected a final assistant reference after a user prompt")
             prompt = tokenizer.apply_chat_template(
                 prompt_messages, tokenize=False, add_generation_prompt=True
             )
             inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
             with torch.no_grad():
                 output = model.generate(
-                    **inputs,
-                    max_new_tokens=args.max_new_tokens,
+                    **inputs, max_new_tokens=args.max_new_tokens,
                     do_sample=False,
                     pad_token_id=tokenizer.pad_token_id or tokenizer.eos_token_id,
                 )
@@ -57,10 +59,8 @@ def main() -> int:
                 output[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True
             ).strip()
             target.write(json.dumps({
-                "line": line_no,
-                "prompt_messages": prompt_messages,
-                "expected_reference": expected,
-                "generated": generated,
+                "line": line_no, "prompt_messages": prompt_messages,
+                "expected_reference": expected, "generated": generated,
             }, ensure_ascii=False) + "\n")
             count += 1
     print(f"Evaluated {count} records. Outputs saved to {args.output}")
