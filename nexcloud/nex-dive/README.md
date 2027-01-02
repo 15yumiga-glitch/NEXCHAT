@@ -39,7 +39,7 @@ NEX DIVE는 Windows용 독립형 개인 AI 에이전트 프로젝트다. ChatGPT
 
     .\start_nex_dive.bat
 
-음성 기능을 설치하려면 install_voice.bat 또는 requirements-voice.txt를 사용한다. 음성 인식 모델 파일은 최초 실행 시 로컬에 내려받을 수 있다. PDF 텍스트 추출은 `python -m pip install -r requirements-pdf.txt`, JS 브라우저와 로그인 세션은 `python -m pip install -r requirements-browser.txt` 및 `python -m playwright install chromium`으로 선택 설치한다.
+음성 기능을 설치하려면 install_voice.bat 또는 requirements-voice.txt를 사용한다. 음성 인식 모델 파일은 최초 실행 시 로컬에 내려받을 수 있다. PDF 텍스트 추출 및 로컬 모델의 구간별 종합 분석은 `python -m pip install -r requirements-pdf.txt`, JS 브라우저와 로그인 세션은 `python -m pip install -r requirements-browser.txt` 및 `python -m playwright install chromium`으로 선택 설치한다.
 
 ## 다른 AI 제품에서 참고한 에이전트 설계
 
@@ -69,7 +69,7 @@ API 호출 요금과 클라우드 계정은 필요하지 않다. 대신 모델 �
 - 사용자 루틴 학습: 실행 가능한 루틴과 예시를 로컬 저장; 모델 가중치를 자동 재학습하는 것은 아님
 - 심층 웹 조사: `POST /v1/research`로 검색 질문 계획, 병렬 검색, 중복 출처 정리, 검색 결과에서 발견한 공개 HTML 페이지 최대 12개 본문 읽기, 전문가 패널 종합을 실행. 오버레이에서 '심층 조사해'라고 말하면 실행하고 출처 URL을 표시
 - 다중 전문가 분석: `POST /v1/analyze`에 `{"task":"분석할 요청","evidence":"선택 참고자료"}`를 보내면 계획·조사·비평 관점 3개를 병렬 실행하고 4번째 호출에서 종합. `NEX_DIVE_EXPERT_PLANNER/RESEARCHER/CRITIC/SYNTHESIS_URL` 및 `MODEL_ID`를 각각 지정하면 서로 다른 로컬 llama.cpp 서버/모델을 연결. 미설정 역할은 기본 모델을 공유. 외부 상용 모델 API를 자동으로 호출하지 않음.
-- 추론 피드백 기억: 사용자가 명시적으로 제공한 작업 교정·성공/실패 교훈을 로컬 JSON으로 저장하고, 관련성이 높은 항목만 대화 및 계획 프롬프트에 검색해 주입
+- 추론 피드백 기억: 사용자가 '배운 점 기억해: [교훈]'이라고 말하면 직전 작업과 연결해 로컬 JSON으로 저장하고, 관련성이 높은 항목만 대화 및 계획 프롬프트에 검색해 주입
 - 피드백 API: `POST /v1/reflect`에 `{"task":"작업","lesson":"교훈","outcome":"correction"}` 전달; `GET /v1/memory/lessons`로 확인; `POST /v1/memory/clear`로 삭제
 - 이 피드백 기억은 검색 기반 컨텍스트 학습이며 파운데이션 모델의 가중치를 바꾸는 미세조정/재훈련은 아님
 
