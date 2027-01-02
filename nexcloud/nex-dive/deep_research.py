@@ -147,12 +147,22 @@ def research(task: str, timeout: int = 25) -> dict:
         if len(sources) >= limits["max_sources"]:
             break
 
-    page_targets = sources[:limits["max_page_reads"]]
+    # The budget counts actual pages, not just seed URLs. Reserve room for
+    # bounded same-site expansion before selecting one-page seed targets.
+    site_seed_count = min(
+        6,
+        limits["max_page_reads"] // limits["max_pages_per_site"],
+    )
+    page_target_count = limits["max_page_reads"] - (
+        site_seed_count * (limits["max_pages_per_site"] - 1)
+    )
+    page_targets = sources[:page_target_count]
+
     def _read_source(pair):
         index, source = pair
         try:
             # Crawl a few related same-site pages for a limited number of high-value seeds.
-            if index < min(6, len(page_targets)):
+            if index < min(site_seed_count, len(page_targets)):
                 site = read_site_pages(
                     source["url"],
                     max_pages=limits["max_pages_per_site"],
@@ -219,7 +229,10 @@ def research(task: str, timeout: int = 25) -> dict:
         "queryCount": len(queries),
         "sourceCount": len(sources),
         "uniqueDomainCount": len({s.get("domain") for s in sources if s.get("domain")}),
-        "pageReadCount": sum(1 for item in sources if item.get("pageRead") == "full-html-text"),
+        "pageReadSourceCount": sum(1 for item in sources if item.get("pageRead") == "full-html-text"),
+        "pagesReadCount": sum(
+            int(item.get("relatedPagesRead", 0)) for item in sources
+        ),
         "queries": queries,
         "searchErrors": search_errors,
         "sources": sources,
