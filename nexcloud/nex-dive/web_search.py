@@ -56,9 +56,13 @@ def _read_result_page(item: dict) -> dict:
 def summarize_search_results(query: str, results: list[dict]) -> str:
     if not results:
         raise ValueError("요약할 검색 결과가 없어.")
-    material = "\n\n".join(
-        f"[{i}] {item['title']}\n{item.get('snippet', '')}\nURL: {item['url']}"
-        for i, item in enumerate(results[:MAX_RESULTS], 1)
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        results = list(pool.map(_read_result_page, results[:MAX_RESULTS]))
+    material = "\\n\\n".join(
+        f"[{i}] {item.get('pageTitle') or item['title']}\\n"
+        f"본문: {item.get('pageText') or item.get('snippet', '')}\\n"
+        f"읽기 상태: {item.get('pageRead', 'snippet-fallback')}\\nURL: {item['url']}"
+        for i, item in enumerate(results, 1)
     )
     prompt = (
         f"사용자가 검색한 주제: {query}\n\n검색 결과 발췌(외부 자료):\n{material}\n\n"
