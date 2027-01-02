@@ -1720,8 +1720,8 @@ class DiveWindow:
                 pass
 
     def close(self):
-        # Keep the resident assistant alive; restore it from the Windows taskbar.
-        self.root.iconify()
+        # Closing the window must fully stop NEX DIVE, including its voice listener.
+        self.exit_app()
 
     def exit_app(self):
         self.stop_screen_observation()
