@@ -6,6 +6,7 @@ import os
 import re
 from urllib.request import Request, urlopen
 from model_router import complete
+from reasoning_memory import relevant_lessons
 
 DEFAULT_CHAT_MODEL = "local-model"
 SYSTEM_PROMPT = (
