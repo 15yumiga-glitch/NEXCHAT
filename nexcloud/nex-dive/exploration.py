@@ -26,6 +26,16 @@ NAVIGATION_ACTIONS = {
 }
 ALL_ACTIONS = NAVIGATION_ACTIONS | {"stop"}
 
+def is_visual_exploration_request(text: str) -> bool:
+    """Recognize explicit requests to find a place by visually exploring a game/map."""
+    compact = "".join(str(text).lower().split())
+    wants_find = any(word in compact for word in ("찾아줘", "찾아봐", "찾아", "탐색해", "어디있"))
+    target_context = any(word in compact for word in (
+        "게임", "사격장", "출구", "상점", "장소", "위치", "맵", "건물", "입구", "주변", "npc"
+    ))
+    return wants_find and target_context
+
+
 SYSTEM_PROMPT = """너는 NEX DIVE의 화면 기반 길찾기 보조 모듈이야.
 사용자가 요청한 장소나 UI를 찾기 위해 현재 스크린샷을 관찰하고 다음 한 단계만 결정해.
 응답은 JSON 하나만 반환해:
