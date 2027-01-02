@@ -30,7 +30,7 @@ def _review(role: str, instruction: str, task: str, evidence: str, timeout: int)
             f"분석 역할: {role}\n요청:\n{task}\n\n참고 자료:\n{evidence or '(제공되지 않음)'}"
         )},
     ]
-    answer, _provider = complete(messages, timeout=timeout, temperature=0.25, max_tokens=900)
+    answer, _provider = complete(messages, timeout=timeout, temperature=0.25, max_tokens=900, profile=role)
     return answer[:3500]
 
 
@@ -56,7 +56,7 @@ def analyze_task(task: str, evidence: str = "", timeout: int = 60) -> dict:
     answer, provider = complete(
         [{"role": "system", "content": "너는 NEX DIVE의 최종 검토자이자 답변 작성자야."},
          {"role": "user", "content": f"원래 요청: {task.strip()}\n\n{synthesis}"}],
-        timeout=timeout, temperature=0.2, max_tokens=1400,
+        timeout=timeout, temperature=0.2, max_tokens=1400, profile="synthesis",
     )
     return {
         "ok": True,
