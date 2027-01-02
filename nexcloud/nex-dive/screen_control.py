@@ -320,10 +320,10 @@ def press_navigation_key_for_duration(
         raise ValueError("Navigation key duration must be between 120 and 700 ms.")
     if not enabled:
         raise PermissionError("Enable screen control before navigation.")
-    if platform.system() != "Windows":
-        raise OSError("Navigation control is currently supported on Windows only.")
     if not target_hwnd:
         raise ValueError("Select a target window before navigation.")
+    if platform.system() != "Windows":
+        raise OSError("Navigation control is currently supported on Windows only.")
 
     import ctypes
     import time
