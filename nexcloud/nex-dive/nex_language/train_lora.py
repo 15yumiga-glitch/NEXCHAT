@@ -118,20 +118,22 @@ def main() -> int:
         target_modules="all-linear",
     )
 
+    config_signature = inspect.signature(SFTConfig).parameters
+    has_config_kwargs = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in config_signature.values())
+    length_key = "max_length" if "max_length" in config_signature or has_config_kwargs else "max_seq_length"
+    eval_key = "eval_strategy" if "eval_strategy" in config_signature or has_config_kwargs else "evaluation_strategy"
     config_values = {
         "output_dir": str(args.output_dir),
         "num_train_epochs": args.epochs,
         "learning_rate": args.learning_rate,
         "per_device_train_batch_size": args.batch_size,
         "gradient_accumulation_steps": args.gradient_accumulation,
-        "max_length": args.max_length,
-        "max_seq_length": args.max_length,
+        length_key: args.max_length,
         "dataset_text_field": "text",
         "packing": False,
         "logging_steps": 1,
         "save_strategy": "epoch",
-        "eval_strategy": "epoch" if eval_dataset else "no",
-        "evaluation_strategy": "epoch" if eval_dataset else "no",
+        eval_key: "epoch" if eval_dataset else "no",
         "report_to": "none",
         "fp16": False,
         "bf16": False,
@@ -140,13 +142,16 @@ def main() -> int:
     }
     training_args = SFTConfig(**_supported_kwargs(SFTConfig, config_values))
 
+    trainer_signature = inspect.signature(SFTTrainer).parameters
+    tokenizer_key = "processing_class" if "processing_class" in trainer_signature or any(
+        p.kind == inspect.Parameter.VAR_KEYWORD for p in trainer_signature.values()
+    ) else "tokenizer"
     trainer_values = {
         "model": args.model,
         "args": training_args,
         "train_dataset": train_dataset,
         "eval_dataset": eval_dataset,
-        "processing_class": tokenizer,
-        "tokenizer": tokenizer,
+        tokenizer_key: tokenizer,
         "peft_config": peft_config,
     }
     trainer = SFTTrainer(**_supported_kwargs(SFTTrainer, trainer_values))
