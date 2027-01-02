@@ -183,10 +183,9 @@ def read_webpage(url: str, timeout: int = 12) -> dict:
     parser.feed(html)
     text = " ".join(" ".join(parser.parts).split())
     title = " ".join(parser.title_parts).strip()[:300]
-    needs_render = len(text) < 500 or any(
-        marker in text.lower()
-        for marker in ("enable javascript", "javascript is required", "loading...")
-    )
+    # When the optional browser is installed, use it for every page so lazy-loaded
+    # and infinite-scroll sections are not missed just because the first HTML is long.
+    needs_render = True
     if needs_render:
         try:
             return _read_with_browser(final_url, timeout=min(timeout + 8, 25))
