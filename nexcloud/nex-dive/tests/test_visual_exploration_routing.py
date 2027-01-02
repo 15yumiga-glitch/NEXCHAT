@@ -1,6 +1,6 @@
 import unittest
 
-from desktop import is_visual_exploration_request
+from exploration import is_visual_exploration_request
 
 
 class VisualExplorationRoutingTests(unittest.TestCase):
