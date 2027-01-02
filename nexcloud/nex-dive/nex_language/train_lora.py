@@ -68,8 +68,10 @@ def main() -> int:
         parser.error("--max-length must be between 128 and 8192")
     if args.lora_rank < 1 or args.lora_rank > 128 or args.lora_alpha < 1:
         parser.error("LoRA rank must be 1..128 and alpha must be positive")
-    if args.output_dir.exists() and any(args.output_dir.iterdir()):
-        parser.error(f"output directory is not empty: {args.output_dir}")
+    if args.output_dir.exists() and (
+        not args.output_dir.is_dir() or any(args.output_dir.iterdir())
+    ):
+        parser.error(f"output path must be a new or empty directory: {args.output_dir}")
 
     root = Path(__file__).resolve().parent
     validator = root / "validate_dataset.py"
