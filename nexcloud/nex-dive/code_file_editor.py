@@ -20,7 +20,7 @@ TEXT_EXTENSIONS = {
 def _safe_edit_path(value: object) -> str:
     if not isinstance(value, str) or not value or len(value) > 180:
         raise ValueError("파일 경로가 올바르지 않아.")
-    if "\\\\" in value or value.startswith("/") or re.match(r"^[A-Za-z]:", value):
+    if "\\" in value or value.startswith("/") or re.match(r"^[A-Za-z]:", value):
         raise ValueError("workspace 내부의 상대 경로만 허용해.")
     parts = value.split("/")
     if parts[0] != "workspace" or any(part in {"", ".", ".."} for part in parts):
