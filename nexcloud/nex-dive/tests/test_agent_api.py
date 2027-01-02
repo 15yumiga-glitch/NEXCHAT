@@ -49,6 +49,13 @@ class AgentApiTests(unittest.TestCase):
         with urlopen(request, timeout=3) as response:
             return json.loads(response.read().decode("utf-8"))
 
+    def test_read_webpage_endpoint_returns_extracted_text(self):
+        fake = {"ok": True, "url": "https://example.com", "title": "Example", "text": "Page body"}
+        with patch.object(self.agent, "read_webpage", return_value=fake) as reader:
+            result = self.request_json("/v1/read-webpage", {"url": "https://example.com"})
+        self.assertEqual(result["text"], "Page body")
+        reader.assert_called_once_with("https://example.com")
+
     def test_iterative_research_endpoint(self):
         fake = {"ok": True, "mode": "iterative-web-research", "queries": ["검색 질문"], "sources": [{"title": "출처", "url": "https://example.com"}], "answer": "조사 결과"}
         with patch.object(self.agent, "research", return_value=fake) as research:
