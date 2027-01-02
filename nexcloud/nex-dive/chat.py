@@ -5,9 +5,8 @@ import json
 import os
 import re
 from urllib.request import Request, urlopen
-from urllib.error import URLError
+from model_router import complete
 
-OLLAMA_CHAT_URL = "http://127.0.0.1:11434/api/chat"
 DEFAULT_CHAT_MODEL = "llama3.2:3b"
 SYSTEM_PROMPT = (
     "너는 Windows PC에서 실행되는 개인 비서 NEX DIVE야. 한국어로 자연스럽고 "
@@ -68,24 +67,11 @@ def chat_reply(
     observations: list[dict] | None = None,
 ) -> str:
     payload = build_chat_payload(messages, model, observations)
-    request = Request(
-        OLLAMA_CHAT_URL,
-        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
     try:
-        with urlopen(request, timeout=timeout) as response:
-            result = json.loads(response.read().decode("utf-8"))
-    except (URLError, OSError) as exc:
-        raise RuntimeError(
-            "대화 AI에 연결하지 못했어. PC에서 Ollama를 실행하고 "
-            "'ollama pull llama3.2:3b'를 먼저 완료해 줘."
-        ) from exc
-    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-        raise RuntimeError("대화 AI 응답을 읽지 못했어.") from exc
-    message = result.get("message") if isinstance(result, dict) else None
-    content = message.get("content") if isinstance(message, dict) else None
-    if not isinstance(content, str) or not content.strip():
-        raise RuntimeError("대화 AI가 답변을 반환하지 않았어.")
-    return content.strip()[:4000]
+        content, provider = complete(
+            payload["messages"], timeout=timeout,
+            temperature=payload["options"]["temperature"],
+        )
+    except (RuntimeError, ValueError) as exc:
+        raise RuntimeError(str(exc)) from exc
+    return content[:4000]
