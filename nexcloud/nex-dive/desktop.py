@@ -22,6 +22,7 @@ class DiveWindow:
         self.root = root
         self.busy = False
         self.last_trigger = ""
+        self.last_user_task = ""
         self.cancel_requested = threading.Event()
         self.screen_image = None
         self.preview_photo = None
@@ -1547,6 +1548,18 @@ class DiveWindow:
 
     def process_phrase(self, phrase, screen_snapshot=None, capture_id=None):
         try:
+            is_feedback_command = any(marker in phrase for marker in ("교훈 기억해", "배운 점 기억해", "이걸 기억해"))
+            if not is_feedback_command:
+                self.last_user_task = phrase[:240]
+            if is_feedback_command:
+                lesson = re.split(r"(?:교훈 기억해|배운 점 기억해|이걸 기억해)\\s*[:：]?", phrase, maxsplit=1)[-1].strip()
+                task = self.last_user_task.strip()
+                if not task or not lesson:
+                    self.root.after(0, self.deliver_reply, "NEX DIVE 학습", "먼저 작업을 수행한 뒤 '배운 점 기억해: 다음부터 결과를 확인하고 알려줘'처럼 말해 줘.")
+                    return
+                saved = self.request("/v1/reflect", {"task": task, "lesson": lesson, "outcome": "correction"})
+                self.root.after(0, self.deliver_reply, "NEX DIVE 학습", f"이 작업의 교훈을 로컬 기억에 저장했어. 저장된 교훈 {saved.get('count', 0)}개.")
+                return
             if is_visual_exploration_request(phrase):
                 self.explore_visual_target(phrase)
                 return
