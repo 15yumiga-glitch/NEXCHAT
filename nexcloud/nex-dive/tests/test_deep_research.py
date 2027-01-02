@@ -31,17 +31,23 @@ class DeepResearchTests(unittest.TestCase):
 
     @patch("deep_research.analyze_task", return_value={"answer": "근거 기반 답변", "mode": "local-multi-perspective", "provider": "nex-dive-local"})
     @patch("deep_research.fetch_search_results")
+    @patch("deep_research.read_site_pages")
     @patch("deep_research.read_webpage")
     @patch("deep_research.complete")
-    def test_evidence_budget_includes_later_sources_and_requires_citations(self, complete, read_page, search, analyze):
+    def test_evidence_budget_includes_later_sources_and_requires_citations(self, complete, read_page, read_site, search, analyze):
         complete.return_value = ('{"queries":["독립 출처 조사"]}', "nex-dive-local")
         search.return_value = [
             {"title": f"출처 {i}", "snippet": f"발췌 {i}", "url": f"https://host{i}.example/article"}
             for i in range(1, 7)
         ]
+        read_site.side_effect = [
+            {"pages": [{"ok": True, "url": f"https://host{i}.example/article",
+                        "title": f"본문 {i}", "text": (f"UNIQUE_EVIDENCE_{i} " * 700)}]}
+            for i in range(1, 4)
+        ]
         read_page.side_effect = [
             {"title": f"본문 {i}", "text": (f"UNIQUE_EVIDENCE_{i} " * 700)}
-            for i in range(1, 7)
+            for i in range(4, 7)
         ]
         result = research("여러 출처를 비교해 줘")
         evidence = analyze.call_args.kwargs["evidence"]
