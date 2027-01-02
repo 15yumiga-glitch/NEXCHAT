@@ -100,7 +100,18 @@ def research(task: str, timeout: int = 25) -> dict:
         source["quality"] = quality_by_id.get(index, {})
     # Give every retrieved source a fair evidence budget; a global slice can
     # otherwise discard all later independent sources.
-    per_source_budget = max(250, MAX_EVIDENCE // max(1, len(sources)))
+    # Reserve space for per-source metadata and synthesis instructions first.
+    source_count = max(1, len(sources))
+    instruction = (
+        "조사 규칙: 핵심 사실 주장마다 [출처 번호]를 붙여. "
+        "서로 독립된 도메인에서 같은 주장이 확인되는지 비교하고, "
+        "상충하는 내용과 근거가 부족한 내용은 명시해. "
+        "검색 발췌와 실제 페이지 본문을 구분해. "
+        "HTTPS는 사실성을 보장하지 않으며 도메인 이름만으로 신뢰도를 단정하지 마."
+    )
+    metadata_budget = 260 * source_count
+    instruction_budget = len(instruction) + 8
+    per_source_budget = max(80, (MAX_EVIDENCE - metadata_budget - instruction_budget) // source_count)
     evidence_parts = []
     for i, source in enumerate(sources, 1):
         body = source.get("pageText") or source.get("snippet", "")
@@ -108,22 +119,19 @@ def research(task: str, timeout: int = 25) -> dict:
             body = ""
         quality_flags = source.get("quality", {}).get("flags", [])
         evidence_parts.append(
-            f"[출처 {i}] {source.get('title', '')}\\n"
-            f"페이지 제목: {source.get('pageTitle', '')}\\n"
+            f"[출처 {i}] {str(source.get('title', ''))[:120]}\\n"
+            f"페이지 제목: {str(source.get('pageTitle', ''))[:120]}\\n"
             f"본문 근거: {body[:per_source_budget]}\\n"
-            f"URL: {source.get('url', '')}\\n"
-            f"검색어: {source.get('query', '')}\\n"
+            f"URL: {str(source.get('url', ''))[:180]}\\n"
+            f"검색어: {str(source.get('query', ''))[:100]}\\n"
             f"읽기 상태: {source.get('pageRead', 'not-read')}\\n"
-            f"검증 메모: {', '.join(quality_flags) if quality_flags else '관찰된 경고 없음'}"
+            f"검증 메모: {', '.join(str(flag)[:60] for flag in quality_flags[:4]) if quality_flags else '관찰된 경고 없음'}"
         )
-    evidence = "\\n\\n".join(evidence_parts)[:MAX_EVIDENCE]
-    evidence += (
-        "\\n\\n조사 규칙: 핵심 사실 주장마다 [출처 번호]를 붙여. "
-        "서로 독립된 도메인에서 같은 주장이 확인되는지 비교하고, "
-        "상충하는 내용과 근거가 부족한 내용은 명시해. "
-        "검색 발췌와 실제 페이지 본문을 구분해. "
-        "HTTPS는 사실성을 보장하지 않으며 도메인 이름만으로 신뢰도를 단정하지 마."
-    )
+    evidence = "\\n\\n".join(evidence_parts) + "\\n\\n" + instruction
+    # Keep all source headers and a fair excerpt from each source; never slice
+    # the assembled string in a way that silently drops the final sources.
+    if len(evidence) > MAX_EVIDENCE:
+        raise RuntimeError("출처별 근거 예산 계산을 초과했어. 조사 자료를 다시 제한해야 해.")
     analysis = analyze_task(task.strip(), evidence=evidence, timeout=timeout + 35)
     return {
         "ok": True,
