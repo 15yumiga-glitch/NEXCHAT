@@ -17,7 +17,7 @@ NEX DIVE는 Windows용 독립형 개인 AI 에이전트 프로젝트다. ChatGPT
 - model_smoke_test.py: 실제 추론 요청으로 기본/선택 전문가 모델 연결을 검사하는 순차 자체 진단
 - vision.py / exploration.py: 로컬 멀티모달 모델을 이용한 화면 이해와 제한된 단계별 탐색
 - learning.py / practice.py / observation_memory.py: 사용자 루틴, 연습 예시, 텍스트 관찰 메모
-- desktop.py: 항상 위에 표시되는 소형 음성·텍스트 오버레이 및 확장 작업창
+- desktop.py: 항상 위에 표시되는 소형 음성·텍스트 오버레이 및 확장 작업창. 창의 X 버튼은 종료 대신 작업 표시줄로 최소화하며, 오버레이의 × 버튼으로 완전히 종료
 - voice_direct.py / voice.py: 로컬 PyAudio + faster-whisper 음성 인식
 - speech_output.py: Windows 내장 음성 출력
 - screen_control.py: 사용자 승인과 선택된 창을 대상으로 하는 화면·키보드 제어
@@ -38,7 +38,7 @@ NEX DIVE는 Windows용 독립형 개인 AI 에이전트 프로젝트다. ChatGPT
 - NEX_DIVE_LOCAL_MODEL_ID: 모델 서버에 전달할 모델 별칭 (기본 local-model)
 - 역할별 로컬 모델 선택(선택): `NEX_DIVE_EXPERT_PLANNER_URL/MODEL_ID`, `NEX_DIVE_EXPERT_RESEARCHER_URL/MODEL_ID`, `NEX_DIVE_EXPERT_CRITIC_URL/MODEL_ID`, `NEX_DIVE_EXPERT_SYNTHESIS_URL/MODEL_ID`, `NEX_DIVE_EXPERT_VISION_URL/MODEL_ID`. 각 URL은 별도 llama.cpp 서버의 `127.0.0.1` 주소여야 하며, 설정하지 않은 역할은 기본 로컬 모델을 공유
 
-Windows에서 터미널 없이 실행하려면 `NEX DIVE.vbs`를 더블클릭한다. Python 3.11 이상과 기본 화면 패키지는 필요하며, Pillow가 없으면 첫 실행 때 자동 설치를 제안한다. 로컬 llama.cpp 서버와 에이전트는 가능한 경우 백그라운드에서 자동 시작되고, NEX DIVE 창을 닫으면 이 실행기가 시작한 프로세스도 정리한다. `install_desktop_shortcut.vbs`를 한 번 실행하면 바탕화면에 NEX DIVE 바로가기를 만든다. 기존 터미널 방식은 `start_nex_dive.bat`로 계속 사용할 수 있다.
+Windows에서 터미널 없이 실행하려면 `NEX DIVE.vbs`를 더블클릭한다. `install_desktop_shortcut.vbs`를 한 번 더블클릭하면 바탕화면 바로가기를 만들 수 있다. 실행 중 창의 X는 백그라운드 실행을 유지한 채 작업 표시줄로 최소화하며, 작은 오버레이의 × 버튼으로 완전히 종료한다. Python 3.11 이상과 기본 화면 패키지는 필요하며, Pillow가 없으면 첫 실행 때 자동 설치를 제안한다. 로컬 llama.cpp 서버와 에이전트는 가능한 경우 백그라운드에서 자동 시작되고, NEX DIVE 창을 닫으면 이 실행기가 시작한 프로세스도 정리한다. `install_desktop_shortcut.vbs`를 한 번 실행하면 바탕화면에 NEX DIVE 바로가기를 만든다. 기존 터미널 방식은 `start_nex_dive.bat`로 계속 사용할 수 있다.
 
     .\start_nex_dive.bat
 
@@ -94,3 +94,9 @@ API 호출 요금과 클라우드 계정은 필요하지 않다. 대신 모델 �
 nex-dive 폴더에서 실행:
 
     py -m unittest discover -s tests -v
+
+
+## 첫 MuseScore 사용
+
+- NEX DIVE에서 “뮤즈스코어 열어”라고 말하거나 입력하면 MuseScore 3/4/Studio의 알려진 설치 경로를 찾아 실행한다.
+- MuseScore 사용법 조사와 작업 계획은 자율 조사·계획 경로에 연결된다. 실제 악보를 스스로 편집하고 연주 가능성까지 검증하는 전체 컴퓨터 조작 루프는 아직 검증 전이며, 첫 실사용에서 단계별로 확인한다.
