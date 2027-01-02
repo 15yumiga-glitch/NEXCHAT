@@ -94,8 +94,22 @@ def research(task: str, timeout: int = 25) -> dict:
     limits = research_limits()
     queries = _plan_queries(task.strip(), timeout, limits["max_queries"])
     workers = min(6, len(queries))
+    def _search_query(query):
+        try:
+            return fetch_search_results(query, timeout=timeout), None
+        except (RuntimeError, ValueError, OSError) as exc:
+            return [], str(exc)[:240]
+
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        batches = list(pool.map(lambda q: fetch_search_results(q, timeout=timeout), queries))
+        outcomes = list(pool.map(_search_query, queries))
+    batches = [item[0] for item in outcomes]
+    search_errors = [
+        {"query": query, "error": outcome[1]}
+        for query, outcome in zip(queries, outcomes) if outcome[1]
+    ]
+    if not any(batches):
+        detail = search_errors[0]["error"] if search_errors else "검색 결과가 없어."
+        raise RuntimeError(f"모든 검색 질문이 실패했어: {detail}")
 
     # Interleave query batches so early results do not monopolize the source budget.
     sources, seen_urls, seen_hosts = [], set(), set()
@@ -207,6 +221,7 @@ def research(task: str, timeout: int = 25) -> dict:
         "uniqueDomainCount": len({s.get("domain") for s in sources if s.get("domain")}),
         "pageReadCount": sum(1 for item in sources if item.get("pageRead") == "full-html-text"),
         "queries": queries,
+        "searchErrors": search_errors,
         "sources": sources,
         "sourceQuality": source_quality,
         "answer": analysis["answer"],
