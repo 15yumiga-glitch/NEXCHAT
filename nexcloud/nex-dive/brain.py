@@ -15,13 +15,11 @@ CORRECT_WORDS = ("아니", "틀렸어", "잘못", "그게 아니라", "수정해
 VISUAL_CLICK_WORDS = ("클릭", "눌러", "click", "tap", "매칭해", "매칭 해", "매칭을 해", "매칭 시작", "매칭 찾아", "상대 찾아", "매치 찾아")
 VISUAL_CLICK_NEGATIVE = ("클릭하지 마", "클릭 하지 마", "누르지 마", "눌러 주지 마", "눌러주지 마", "누르면 안 돼", "누르면 안돼", "클릭하면 안 돼", "클릭하면 안돼", "do not click", "dont click", "don't click", "never click")
 
-
 def wants_visual_click(text: str) -> bool:
     phrase = normalize(text)
     return any(word in phrase for word in VISUAL_CLICK_WORDS) and not any(word in phrase for word in VISUAL_CLICK_NEGATIVE)
 
 DATASET = Path(__file__).parent / "training" / "basic_ko.json"
-
 
 def load_examples() -> list[dict]:
     try:
@@ -31,9 +29,7 @@ def load_examples() -> list[dict]:
     except (OSError, json.JSONDecodeError, AttributeError):
         return []
 
-
 SEARCH_ENDINGS = ("검색해 줘", "검색해줘", "검색해 봐", "검색해봐", "검색해", "검색", "찾아 줘", "찾아줘", "찾아 봐", "찾아봐")
-
 
 def extract_web_search_query(text: str) -> str | None:
     """Extract an explicit web-search request without guessing missing topics."""
@@ -59,7 +55,6 @@ def extract_web_search_query(text: str) -> str | None:
         return None
     return query
 
-
 def think(text: str, store, practice_store=None) -> dict:
     if not isinstance(text, str) or not text.strip() or len(text) > 500:
         return {"ok": False, "intent": "needs_input", "reply": "무엇을 할지 다시 말해 줘.", "plan": []}
@@ -73,7 +68,7 @@ def think(text: str, store, practice_store=None) -> dict:
     search_query = extract_web_search_query(text)
     if search_query:
         return {"ok": True, "intent": "web_search", "reply": f"웹에서 '{search_query}'를 검색할게.", "plan": [{"action": "search-web", "query": search_query, "risk": "low", "approval": "user_requested"}], "execution": "not_started"}
-    # Curated examples are loaded from the versioned starter dataset.
+
     for example in load_examples():
         sample = normalize(example["text"])
         if phrase == sample and example.get("intent") == "open_app" and example.get("app"):
@@ -82,25 +77,10 @@ def think(text: str, store, practice_store=None) -> dict:
 
     result = interpret(text, store)
     remembered = practice_store.match_exact(text) if practice_store is not None else None
-    # A user-taught routine takes priority. Otherwise, an exact self-practice
-    # example can correct a phrase the general rule parser does not understand.
-    if remembered and (
-        remembered.get("source") == "self_practice_verified"
-        and result.get("kind") != "learned_task"
-    ):
-        result = {
-            "ok": True,
-            "kind": "verified_training_example",
-            "trigger": remembered.get("text"),
-            "steps": remembered.get("steps", []),
-        }
+    if remembered and remembered.get("source") == "self_practice_verified" and result.get("kind") != "learned_task":
+        result = {"ok": True, "kind": "verified_training_example", "trigger": remembered.get("text"), "steps": remembered.get("steps", [])}
     elif not result.get("ok") and remembered:
-        result = {
-            "ok": True,
-            "kind": "verified_training_example",
-            "trigger": remembered.get("text"),
-            "steps": remembered.get("steps", []),
-        }
+        result = {"ok": True, "kind": "verified_training_example", "trigger": remembered.get("text"), "steps": remembered.get("steps", [])}
     if result.get("ok"):
         if result.get("kind") == "no_action":
             return {"ok": True, "intent": "no_action", "reply": "실행하지 말라는 뜻으로 이해했어. 아무 앱도 열지 않을게.", "plan": []}
@@ -116,12 +96,10 @@ def think(text: str, store, practice_store=None) -> dict:
             "ok": True,
             "intent": "reuse_learned_task" if result["kind"] == "learned_task" else ("press_key" if has_key else "open_app"),
             "trigger": result.get("trigger"),
-            "reply": (
-                "저장된 작업 순서를 찾았어." if result["kind"] == "learned_task"
-                else "자가 연습에서 검증된 표현을 찾았어." if result["kind"] == "verified_training_example"
-                else ("키 입력 요청으로 이해했어. 실행 전에 확인할게." if has_key else "앱 실행 요청으로 이해했어.")
-            ),
+            "reply": ("저장된 작업 순서를 찾았어." if result["kind"] == "learned_task" else "자가 연습에서 검증된 표현을 찾았어." if result["kind"] == "verified_training_example" else ("키 입력 요청으로 이해했어. 실행 전에 확인할게." if has_key else "앱 실행 요청으로 이해했어.")),
             "plan": plan,
             "execution": "not_started",
         }
-    return {"ok": False, "intent": "unknown", "reply": "아직 정확히 이해하지 못했어. 가르치기 버튼으로 새 작업을 알려 줄 수 있어.", "plan": []}
+    # Unknown requests are deliberately handed to the local model planner by agent.py.
+    # Do not tell the user to teach a fixed routine as the only way forward.
+    return {"ok": False, "intent": "unknown", "reply": "요청을 기존 명령으로 분류하지 못했어. 가능한 방법을 분석해 볼게.", "plan": []}

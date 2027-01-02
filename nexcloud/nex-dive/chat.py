@@ -1,14 +1,14 @@
-"""Local-only conversational replies for NEX DIVE through Ollama."""
+"""Conversational replies through the NEX DIVE local reasoning engine."""
 from __future__ import annotations
 
 import json
 import os
 import re
 from urllib.request import Request, urlopen
-from urllib.error import URLError
+from model_router import complete
+from reasoning_memory import relevant_lessons
 
-OLLAMA_CHAT_URL = "http://127.0.0.1:11434/api/chat"
-DEFAULT_CHAT_MODEL = "llama3.2:3b"
+DEFAULT_CHAT_MODEL = "local-model"
 SYSTEM_PROMPT = (
     "너는 Windows PC에서 실행되는 개인 비서 NEX DIVE야. 한국어로 자연스럽고 "
     "간결하게 답해. 사용자가 질문하면 답하고, 모르는 것은 모른다고 말해. "
@@ -19,9 +19,9 @@ SYSTEM_PROMPT = (
 
 
 def build_chat_payload(messages: list[dict], model: str | None = None, observations: list[dict] | None = None) -> dict:
-    selected = model or os.environ.get("NEX_DIVE_CHAT_MODEL", DEFAULT_CHAT_MODEL)
+    selected = model or os.environ.get("NEX_DIVE_LOCAL_MODEL_ID", DEFAULT_CHAT_MODEL)
     if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,80}", selected):
-        raise ValueError("Invalid local chat model name.")
+        raise ValueError("로컬 AI 모델 ID가 올바르지 않아.")
     if not isinstance(messages, list):
         raise ValueError("대화 기록 형식이 올바르지 않아.")
     clean = []
@@ -34,6 +34,13 @@ def build_chat_payload(messages: list[dict], model: str | None = None, observati
     if not clean or clean[-1]["role"] != "user":
         raise ValueError("마지막 메시지는 사용자 질문이어야 해.")
     system_content = SYSTEM_PROMPT
+    lessons = relevant_lessons(clean[-1]["content"], limit=5)
+    if lessons:
+        system_content += (
+            "\n\n사용자가 직접 제공한 과거 피드백이야. 현재 요청과 관련 있을 때만 참고하고, "
+            "현재 지시와 충돌하거나 사실 확인이 필요한 내용은 그대로 단정하지 마.\n"
+            + json.dumps(lessons, ensure_ascii=False)
+        )
     safe_observations = []
     if isinstance(observations, list):
         for item in observations[-5:]:
@@ -68,24 +75,11 @@ def chat_reply(
     observations: list[dict] | None = None,
 ) -> str:
     payload = build_chat_payload(messages, model, observations)
-    request = Request(
-        OLLAMA_CHAT_URL,
-        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
     try:
-        with urlopen(request, timeout=timeout) as response:
-            result = json.loads(response.read().decode("utf-8"))
-    except (URLError, OSError) as exc:
-        raise RuntimeError(
-            "대화 AI에 연결하지 못했어. PC에서 Ollama를 실행하고 "
-            "'ollama pull llama3.2:3b'를 먼저 완료해 줘."
-        ) from exc
-    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-        raise RuntimeError("대화 AI 응답을 읽지 못했어.") from exc
-    message = result.get("message") if isinstance(result, dict) else None
-    content = message.get("content") if isinstance(message, dict) else None
-    if not isinstance(content, str) or not content.strip():
-        raise RuntimeError("대화 AI가 답변을 반환하지 않았어.")
-    return content.strip()[:4000]
+        content, provider = complete(
+            payload["messages"], timeout=timeout,
+            temperature=payload["options"]["temperature"],
+        )
+    except (RuntimeError, ValueError) as exc:
+        raise RuntimeError(str(exc)) from exc
+    return content[:4000]

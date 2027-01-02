@@ -25,12 +25,16 @@ class WebSearchTests(unittest.TestCase):
 
     def test_summary_uses_local_chat_and_includes_sources(self):
         results = [{"title":"Result title","snippet":"Result excerpt","url":"https://example.com"}]
-        with patch("web_search.chat_reply", return_value="요약") as chat:
+        with patch("web_search.chat_reply", return_value="요약") as chat, \
+             patch("web_search.read_webpage", return_value={"title": "실제 페이지 제목", "text": "실제 페이지 본문"}) as reader:
             summary = summarize_search_results("테스트", results)
         self.assertEqual(summary, "요약")
         prompt = chat.call_args.args[0][0]["content"]
-        self.assertIn("Result title", prompt)
+        self.assertIn("실제 페이지 제목", prompt)
+        self.assertIn("실제 페이지 본문", prompt)
         self.assertIn("https://example.com", prompt)
+        self.assertEqual(results[0]["pageRead"], "full-html-text")
+        reader.assert_called_once_with("https://example.com", timeout=10)
 
 
 if __name__ == "__main__":

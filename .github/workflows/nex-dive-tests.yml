@@ -8,6 +8,7 @@ on:
   push:
     branches:
       - feature/nex-dive-foundation
+      - feature/nex-dive-independent-ai
     paths:
       - "nexcloud/nex-dive/**"
       - ".github/workflows/nex-dive-tests.yml"
@@ -18,7 +19,12 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    name: Unit tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     defaults:
       run:
         working-directory: nexcloud/nex-dive
@@ -27,9 +33,39 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install runtime dependencies
-        run: python -m pip install -r requirements.txt
+      - name: Install runtime and optional PDF dependencies
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip install -r requirements-pdf.txt
       - name: Check Python syntax
         run: python -m compileall -q .
       - name: Run NEX DIVE unit tests
         run: python -m unittest discover -s tests -v
+
+  package-source:
+    name: Package latest source ZIP
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build source archive
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+          root = Path(".")
+          output = Path("NEXCHAT-feature-nex-dive-independent-ai.zip")
+          excluded = {".git", ".venv", "__pycache__", ".pytest_cache"}
+          with ZipFile(output, "w", ZIP_DEFLATED) as archive:
+              for path in root.rglob("*"):
+                  if any(part in excluded for part in path.parts) or not path.is_file():
+                      continue
+                  archive.write(path, Path("NEXCHAT") / path)
+          print(f"Created {output} ({output.stat().st_size} bytes)")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NEXCHAT-feature-nex-dive-independent-ai
+          path: NEXCHAT-feature-nex-dive-independent-ai.zip
+          if-no-files-found: error
+          retention-days: 7

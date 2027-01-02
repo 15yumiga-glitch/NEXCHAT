@@ -86,43 +86,25 @@ class RealtimeVoiceTests(unittest.TestCase):
             listener._run()
         self.assertTrue(any("requirements-voice.txt" in state for state in states))
 
-    def test_listener_delivers_stable_partial_text_and_shuts_down(self):
-        observed = []
-        states = []
-        ended = []
-        holder = {}
-        instances = []
-
-        class FakeRecorder:
-            def __init__(self, **kwargs):
-                self.kwargs = kwargs
+    def test_stop_closes_active_audio_stream(self):
+        class FakeStream:
+            def __init__(self):
+                self.stopped = False
                 self.closed = False
-                instances.append(self)
 
-            def text(self, on_final):
-                self.kwargs["on_realtime_transcription_stabilized"]("메모장 열어")
-                self.kwargs["on_recording_stop"]()
-                on_final("메모장 열어")
-                holder["listener"]._stop.set()
+            def stop_stream(self):
+                self.stopped = True
 
-            def shutdown(self):
+            def close(self):
                 self.closed = True
 
-        fake_module = types.ModuleType("RealtimeSTT")
-        fake_module.AudioToTextRecorder = FakeRecorder
-        listener = RealtimeVoiceListener(observed.append, states.append, lambda: ended.append(True))
-        holder["listener"] = listener
-        with patch.dict(sys.modules, {"RealtimeSTT": fake_module}):
-            listener._run()
-
-        self.assertEqual(observed, ["메모장 열어"])
-        self.assertEqual(ended, [True])
-        self.assertTrue(instances[0].closed)
-        self.assertEqual(instances[0].kwargs["language"], "ko")
-        self.assertTrue(instances[0].kwargs["use_microphone"])
-        self.assertTrue(instances[0].kwargs["no_log_file"])
-        self.assertEqual(instances[0].kwargs["realtime_processing_pause"], 0.1)
-        self.assertEqual(states[-1], "마이크 꺼짐")
+        listener = RealtimeVoiceListener(lambda _text: None)
+        stream = FakeStream()
+        listener._stream = stream
+        listener.stop()
+        self.assertTrue(listener._stop.is_set())
+        self.assertTrue(stream.stopped)
+        self.assertTrue(stream.closed)
 
     def test_rejects_empty_or_oversized_transcript(self):
         self.assertFalse(is_action_ready(""))

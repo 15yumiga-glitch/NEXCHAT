@@ -1,9 +1,10 @@
 """Minimal always-on-top NEX DIVE desktop companion."""
-import json, threading, time, tkinter as tk
-from tkinter import messagebox, simpledialog
+import json, re, threading, time, tkinter as tk
+from tkinter import messagebox, simpledialog, filedialog
 from PIL import ImageTk
-from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen, press_key, set_process_dpi_awareness, list_visible_windows
+from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen, press_key, press_navigation_key_for_duration, move_mouse_relative, set_process_dpi_awareness, list_visible_windows
 from vision import analyze_screen, locate_click_target, vision_model_available
+from exploration import plan_exploration_step, is_visual_exploration_request
 from observation_memory import record_observation, recent_observations
 from speech_output import speak_text, stop_speech
 from voice import RealtimeVoiceListener, next_action_segment, next_learned_trigger, normalize_live_text
@@ -15,11 +16,13 @@ from urllib.error import URLError, HTTPError
 API = "http://127.0.0.1:8765"
 EXPECTED_AGENT_VERSION = "1.6.0"
 
+
 class DiveWindow:
     def __init__(self, root):
         self.root = root
         self.busy = False
         self.last_trigger = ""
+        self.last_user_task = ""
         self.cancel_requested = threading.Event()
         self.screen_image = None
         self.preview_photo = None
@@ -1413,8 +1416,207 @@ class DiveWindow:
             raise RuntimeError(outcome["error"])
         return outcome["image"], outcome["capture_id"]
 
+
+    def request_exploration_consent_from_worker(self):
+        """Request one explicit consent for a short, bounded navigation session."""
+        completed = threading.Event()
+        outcome = {"approved": False}
+
+        def ask():
+            try:
+                approved = messagebox.askyesno(
+                    "NEX DIVE 자율 화면 탐색",
+                    "NEX DIVE가 선택한 게임/앱 창에서 목표를 찾도록 짧게 이동해 볼까?\n\n"
+                    "최대 30단계, 각 입력은 최대 0.7초야. W/A/S/D와 방향키만 사용하고 "
+                    "공격·조준·사격·클릭은 하지 않아. 언제든 ‘중지’를 누를 수 있어.",
+                    parent=self.root,
+                )
+                if approved:
+                    if not self.screen_control_enabled:
+                        self.toggle_screen_control()
+                    outcome["approved"] = self.screen_control_enabled
+            finally:
+                completed.set()
+
+        self.root.after(0, ask)
+        while not completed.wait(0.1):
+            if self.cancel_requested.is_set():
+                return False
+        return outcome["approved"]
+
+    def explore_visual_target(self, objective):
+        """Observe, choose one bounded navigation step, then observe again."""
+        action_keys = {
+            "look_left": "LEFT",
+            "look_right": "RIGHT",
+            "look_up": "UP",
+            "look_down": "DOWN",
+            "move_forward": "W",
+            "move_backward": "S",
+            "strafe_left": "A",
+            "strafe_right": "D",
+        }
+        history = []
+        max_steps = 30
+        control_was_enabled = self.screen_control_enabled
+        try:
+            if not self.request_exploration_consent_from_worker():
+                self.root.after(0, self.deliver_reply, "NEX DIVE", "화면 탐색 권한을 받지 못해 실행하지 않았어.")
+                return
+            if not self.target_window_hwnd and not self.wait_for_target_window():
+                self.root.after(0, self.deliver_reply, "NEX DIVE", "탐색할 게임 창을 선택하지 않아 중단했어.")
+                return
+            self.root.after(0, self.write, "NEX VISION", f"목표 탐색 시작: {objective}")
+            for step_number in range(max_steps):
+                if self.cancel_requested.is_set():
+                    self.root.after(0, self.deliver_reply, "NEX DIVE", "요청한 화면 탐색을 중지했어.")
+                    return
+                image, _capture_id = self.capture_screen_for_worker()
+                if image is None:
+                    raise RuntimeError("현재 화면을 캡처하지 못했어.")
+                decision = plan_exploration_step(image, objective, history=history, timeout=45)
+                history.append({
+                    "action": decision["action"],
+                    "reason": decision["reason"],
+                })
+                if decision["status"] == "found":
+                    self.root.after(0, self.deliver_reply, "NEX DIVE", "목표로 보이는 장소를 발견했어. 화면을 확인해 줘.")
+                    return
+                if decision["status"] == "uncertain":
+                    self.root.after(
+                        0, self.write, "NEX VISION",
+                        (decision["reason"] or "목표가 아직 화면에 보이지 않아.") + " 다른 방향을 계속 확인할게.",
+                    )
+                view_directions = {
+                    "look_left": (-1, 0),
+                    "look_right": (1, 0),
+                    "look_up": (0, -1),
+                    "look_down": (0, 1),
+                }
+                if decision["action"] in view_directions:
+                    dx_sign, dy_sign = view_directions[decision["action"]]
+                    distance = max(30, min(180, decision["duration_ms"] // 4))
+                    move_mouse_relative(
+                        dx_sign * distance,
+                        dy_sign * distance,
+                        enabled=self.screen_control_enabled,
+                        target_hwnd=self.target_window_hwnd,
+                    )
+                else:
+                    key = action_keys.get(decision["action"])
+                    if not key:
+                        raise RuntimeError("화면 탐색 모델이 허용되지 않은 이동을 제안했어.")
+                    press_navigation_key_for_duration(
+                        key,
+                        decision["duration_ms"],
+                        enabled=self.screen_control_enabled,
+                        target_hwnd=self.target_window_hwnd,
+                    )
+                self.root.after(
+                    0, self.screen_status.configure,
+                    {"text": f"AI 탐색 {step_number + 1}/{max_steps} · {decision['status']} · {decision['reason'][:40]}"},
+                )
+                time.sleep(0.25)
+            self.root.after(0, self.deliver_reply, "NEX DIVE", "12단계까지 살펴봤지만 목표를 확실히 찾지 못했어. 다른 방향으로 더 탐색할 수 있어.")
+        except (RuntimeError, ValueError, OSError, PermissionError) as exc:
+            self.root.after(0, self.deliver_reply, "NEX DIVE", f"화면 탐색을 완료하지 못했어: {exc}")
+        finally:
+            if not control_was_enabled:
+                self.root.after(
+                    0,
+                    lambda: self.toggle_screen_control() if self.screen_control_enabled else None,
+                )
+
+
+    def choose_pdf_document(self):
+        path = filedialog.askopenfilename(
+            title="읽을 PDF 선택", filetypes=[("PDF 문서", "*.pdf")], parent=self.root)
+        if not path:
+            return
+        self.write("NEX DIVE PDF", "PDF 문서를 읽고 있어...")
+        threading.Thread(target=self.read_pdf_document, args=(path,), daemon=True).start()
+
+    def read_pdf_document(self, source):
+        try:
+            result = self.request("/v1/read-document", {"source": source, "analyze": True}, timeout=600)
+            self.root.after(0, self.deliver_reply, "NEX DIVE PDF",
+                f"{result.get('pageCount', 0)}페이지 · {result.get('characters', 0)}자\\n\\n{result.get('analysis', result.get('text', ''))[:12000]}")
+            if result.get("truncated"):
+                self.root.after(0, self.write, "PDF 안내", "표시 길이 제한 때문에 일부 텍스트는 생략했어.")
+        except (RuntimeError, ValueError, OSError) as exc:
+            self.root.after(0, self.deliver_reply, "NEX DIVE PDF", f"PDF를 읽지 못했어: {exc}")
+
     def process_phrase(self, phrase, screen_snapshot=None, capture_id=None):
         try:
+            is_feedback_command = any(marker in phrase for marker in ("교훈 기억해", "배운 점 기억해", "이걸 기억해"))
+            if not is_feedback_command:
+                self.last_user_task = phrase[:240]
+            if is_feedback_command:
+                lesson = re.split(r"(?:교훈 기억해|배운 점 기억해|이걸 기억해)\s*[:：]?", phrase, maxsplit=1)[-1].strip()
+                task = self.last_user_task.strip()
+                if not task or not lesson:
+                    self.root.after(0, self.deliver_reply, "NEX DIVE 학습", "먼저 작업을 수행한 뒤 '배운 점 기억해: 다음부터 결과를 확인하고 알려줘'처럼 말해 줘.")
+                    return
+                saved = self.request("/v1/reflect", {"task": task, "lesson": lesson, "outcome": "correction"})
+                self.root.after(0, self.deliver_reply, "NEX DIVE 학습", f"이 작업의 교훈을 로컬 기억에 저장했어. 저장된 교훈 {saved.get('count', 0)}개.")
+                return
+            if is_visual_exploration_request(phrase):
+                self.explore_visual_target(phrase)
+                return
+            if any(marker in phrase for marker in ("브라우저 로그인 설정", "웹 로그인 세션 설정")):
+                self.root.after(0, self.write, "NEX DIVE 브라우저", "전용 브라우저를 열게. 직접 로그인한 뒤 브라우저 창을 닫아 줘.")
+                result = self.request("/v1/browser-session/setup", {}, timeout=300)
+                self.root.after(0, self.deliver_reply, "NEX DIVE 브라우저", result.get("message", "로그인 세션 설정을 마쳤어."))
+                return
+            if "pdf" in phrase.lower() and any(word in phrase for word in ("읽어", "분석해", "요약해")):
+                match = re.search(r"https?://[^\s<>]+", phrase)
+                if match:
+                    result = self.request("/v1/read-document", {"source": match.group(0).rstrip(".,!?)]}"), "analyze": True}, timeout=600)
+                    self.root.after(0, self.deliver_reply, "NEX DIVE PDF", result.get("analysis", result.get("text", ""))[:12000])
+                else:
+                    self.root.after(0, self.choose_pdf_document)
+                return
+            if any(marker in phrase for marker in ("사이트 전체 읽어", "사이트 여러 페이지 읽어", "사이트 내부 링크 읽어")):
+                match = re.search(r"https?://[^\s<>]+", phrase)
+                if not match:
+                    self.root.after(0, self.deliver_reply, "NEX DIVE 사이트 읽기", "사이트 주소를 함께 말해 줘.")
+                    return
+                result = self.request("/v1/read-site", {"url": match.group(0).rstrip(".,!?)]}"), "max_pages": 6}, timeout=300)
+                summary = "\\n\\n".join(f"[{item.get('title', '페이지')}]\\n{item.get('text', '')[:2500]}" for item in result.get("pages", []) if item.get("text"))
+                self.root.after(0, self.deliver_reply, "NEX DIVE 사이트 읽기", summary[:12000] or "읽을 수 있는 페이지가 없었어.")
+                return
+            if any(marker in phrase for marker in ("웹페이지 읽어", "페이지 읽어", "사이트 내용 읽어", "본문 읽어")):
+                match = re.search(r"https?://[^\s<>]+", phrase)
+                if not match:
+                    self.root.after(0, self.deliver_reply, "NEX DIVE 웹페이지", "읽을 웹페이지 주소를 함께 말해 줘. 예: 이 웹페이지 읽어 https://example.com")
+                    return
+                page_url = match.group(0).rstrip(".,!?)]}")
+                self.root.after(0, self.write, "NEX DIVE 웹페이지", "공개 웹페이지 본문을 읽고 있어...")
+                page = self.request("/v1/read-webpage", {"url": page_url}, timeout=30)
+                self.root.after(0, self.deliver_reply, "NEX DIVE 웹페이지", (page.get("title", "웹페이지") + "\\n\\n" + page.get("text", "")[:4500]))
+                self.root.after(0, self.write, "웹페이지 출처", page.get("url", page_url))
+                if page.get("truncated"):
+                    self.root.after(0, self.write, "웹페이지 안내", "본문이 길어 일부만 표시했어.")
+                return
+            if any(marker in phrase for marker in ("심층 조사", "깊이 조사", "자료 조사")):
+                self.root.after(0, self.write, "NEX DIVE 조사", "검색 질문을 만들고 여러 출처를 모아 교차 검토하고 있어...")
+                research_result = self.request("/v1/research", {"task": phrase}, timeout=300)
+                answer = research_result.get("answer", "").strip()
+                if answer:
+                    self.chat_history = (self.chat_history + [{"role": "user", "content": phrase}, {"role": "assistant", "content": answer}])[-10:]
+                    self.root.after(0, self.deliver_reply, "NEX DIVE 심층 조사", answer)
+                for item in research_result.get("sources", [])[:8]:
+                    detail = (item.get("pageTitle") or item.get("title", "제목 없음")) + "\n" + (item.get("pageText") or item.get("snippet", ""))[:3500] + "\n읽기 상태: " + item.get("pageRead", "검색 발췌만") + "\n" + item.get("url", "")
+                    self.root.after(0, self.write, "조사 출처", detail)
+                return
+            if any(marker in phrase for marker in ("깊게 분석", "다각도로 분석", "전문가 분석", "여러 관점으로 분석")):
+                self.root.after(0, self.write, "NEX DIVE 분석", "계획·조사·비평 관점으로 나눠 검토하고 있어...")
+                analysis = self.request("/v1/analyze", {"task": phrase}, timeout=240)
+                answer = analysis.get("answer", "").strip()
+                if answer:
+                    self.chat_history = (self.chat_history + [{"role": "user", "content": phrase}, {"role": "assistant", "content": answer}])[-10:]
+                    self.root.after(0, self.deliver_reply, "NEX DIVE 다중 분석", answer)
+                return
             result = self.request("/v1/think", {"text":phrase})
             if result.get("trigger"):
                 self.root.after(0, setattr, self, "last_trigger", result["trigger"])
@@ -1431,7 +1633,7 @@ class DiveWindow:
                 opened = self.request("/v1/actions/search-web", {"query": search_step["query"]}, timeout=120)
                 self.root.after(0, self.deliver_reply, "NEX DIVE 검색 요약", opened.get("summary", "검색 결과 요약이 없어."))
                 for item in opened.get("results", [])[:5]:
-                    detail = item.get("title", "제목 없음") + "\n" + item.get("snippet", "") + "\n" + item.get("url", "")
+                    detail = (item.get("pageTitle") or item.get("title", "제목 없음")) + "\n" + (item.get("pageText") or item.get("snippet", ""))[:3500] + "\n읽기 상태: " + item.get("pageRead", "검색 발췌만") + "\n" + item.get("url", "")
                     self.root.after(0, self.write, "검색 결과", detail)
                 return
             if result.get("requires_teaching"):

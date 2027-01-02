@@ -2,13 +2,13 @@ import json
 import unittest
 from unittest.mock import patch
 
-from planner import build_planner_payload, validate_model_plan, plan_user_request, OLLAMA_CHAT_URL
+from planner import build_planner_payload, validate_model_plan, plan_user_request
 
 
 class PlannerTests(unittest.TestCase):
-    def test_payload_uses_only_local_model_and_strict_json(self):
+    def test_payload_uses_local_model_and_strict_json(self):
         payload = build_planner_payload("메모장 열어")
-        self.assertEqual(payload["model"], "llama3.2:3b")
+        self.assertEqual(payload["model"], "local-model")
         self.assertEqual(payload["format"], "json")
         self.assertEqual(payload["messages"][-1]["content"], "메모장 열어")
 
@@ -52,20 +52,16 @@ class PlannerTests(unittest.TestCase):
                 "actions": [{"action": "press-key", "key": "CTRL+ALT+DELETE"}],
             }))
 
-    @patch("planner.urlopen")
-    def test_request_uses_loopback_ollama(self, mocked_urlopen):
-        class Response:
-            def __enter__(self): return self
-            def __exit__(self, *_args): return False
-            def read(self):
-                return json.dumps({"message": {"content": json.dumps({
-                    "reply": "계산기를 열게.",
-                    "actions": [{"action": "open-app", "app": "calculator"}],
-                })}}).encode("utf-8")
-        mocked_urlopen.return_value = Response()
+    @patch("planner.complete", return_value=(json.dumps({
+        "reply": "계산기를 열게.",
+        "actions": [{"action": "open-app", "app": "calculator"}],
+    }), "nex-dive-local"))
+    def test_request_uses_local_gateway(self, mocked_complete):
         result = plan_user_request("계산기 열어")
         self.assertEqual(result["plan"][0]["app"], "calculator")
-        self.assertEqual(mocked_urlopen.call_args.args[0].full_url, OLLAMA_CHAT_URL)
+        self.assertEqual(result["provider"], "nex-dive-local")
+        self.assertEqual(mocked_complete.call_args.kwargs["json_mode"], True)
+        self.assertEqual(mocked_complete.call_args.kwargs["profile"], "planner")
 
 
 if __name__ == "__main__":

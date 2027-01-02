@@ -270,6 +270,83 @@ def press_key(key: str, *, enabled: bool, target_hwnd: int | None = None) -> Non
             user32.keybd_event(modifier, 0, key_up, 0)
 
 
+
+
+def move_mouse_relative(
+    dx: int,
+    dy: int,
+    *,
+    enabled: bool,
+    target_hwnd: int | None = None,
+) -> None:
+    """Move the pointer/camera by a small relative delta without clicking."""
+    if isinstance(dx, bool) or isinstance(dy, bool) or not isinstance(dx, int) or not isinstance(dy, int):
+        raise ValueError("Mouse movement must use integer offsets.")
+    if not (-180 <= dx <= 180 and -180 <= dy <= 180) or (dx == 0 and dy == 0):
+        raise ValueError("Relative mouse movement must be between 1 and 180 pixels per axis.")
+    if not enabled:
+        raise PermissionError("Enable screen control before moving the view.")
+    if platform.system() != "Windows":
+        raise OSError("Relative mouse movement is currently supported on Windows only.")
+    if not target_hwnd:
+        raise ValueError("Select a target window before moving the view.")
+
+    import ctypes
+    user32 = ctypes.windll.user32
+    hwnd = ctypes.c_void_p(target_hwnd)
+    if not user32.IsWindow(hwnd) or not user32.IsWindowVisible(hwnd):
+        raise ValueError("The selected target window is no longer available.")
+    if not user32.SetForegroundWindow(hwnd):
+        raise OSError("Windows did not allow focusing the selected target window.")
+    user32.mouse_event(0x0001, dx, dy, 0, 0)
+
+
+
+def press_navigation_key_for_duration(
+    key: str,
+    duration_ms: int,
+    *,
+    enabled: bool,
+    target_hwnd: int | None = None,
+) -> None:
+    """Hold one non-combat navigation key briefly in the selected visible window.
+
+    This is intended for a user-approved, bounded visual search session only.
+    """
+    normalized = validate_key(key)
+    if normalized not in {"W", "A", "S", "D", "UP", "DOWN", "LEFT", "RIGHT"}:
+        raise ValueError("Only basic navigation keys are allowed.")
+    if isinstance(duration_ms, bool) or not isinstance(duration_ms, int) or not 120 <= duration_ms <= 700:
+        raise ValueError("Navigation key duration must be between 120 and 700 ms.")
+    if not enabled:
+        raise PermissionError("Enable screen control before navigation.")
+    if not target_hwnd:
+        raise ValueError("Select a target window before navigation.")
+    if platform.system() != "Windows":
+        raise OSError("Navigation control is currently supported on Windows only.")
+
+    import ctypes
+    import time
+
+    user32 = ctypes.windll.user32
+    hwnd = ctypes.c_void_p(target_hwnd)
+    if not user32.IsWindow(hwnd) or not user32.IsWindowVisible(hwnd):
+        raise ValueError("The selected target window is no longer available.")
+    if not user32.SetForegroundWindow(hwnd):
+        raise OSError("Windows did not allow focusing the selected target window.")
+
+    vk, modifiers = key_virtual_code(normalized)
+    if modifiers:
+        raise ValueError("Navigation actions cannot include modifier keys.")
+    key_up = 0x0002
+    extended = 0x0001 if vk in EXTENDED_KEYS else 0
+    user32.keybd_event(vk, 0, extended, 0)
+    try:
+        time.sleep(duration_ms / 1000.0)
+    finally:
+        user32.keybd_event(vk, 0, extended | key_up, 0)
+
+
 def start_windows_voice_typing() -> None:
     """Open Windows' own voice-typing UI; NEX DIVE does not access the microphone."""
     if platform.system() != "Windows":

@@ -49,6 +49,55 @@ class AgentApiTests(unittest.TestCase):
         with urlopen(request, timeout=3) as response:
             return json.loads(response.read().decode("utf-8"))
 
+    def test_read_document_endpoint_extracts_pdf_text(self):
+        fake = {"ok": True, "source": "sample.pdf", "pageCount": 1, "text": "PDF 본문"}
+        with patch.object(self.agent, "read_pdf_file", return_value=fake) as reader:
+            result = self.request_json("/v1/read-document", {"source": "sample.pdf"})
+        self.assertEqual(result["text"], "PDF 본문")
+        reader.assert_called_once_with("sample.pdf")
+
+    def test_read_document_endpoint_can_analyze_pdf(self):
+        fake = {"ok": True, "analysis": "종합 분석", "analyzedChunks": 2}
+        with patch.object(self.agent, "analyze_pdf", return_value=fake) as analyzer:
+            result = self.request_json("/v1/read-document", {"source": "sample.pdf", "analyze": True})
+        self.assertEqual(result["analysis"], "종합 분석")
+        analyzer.assert_called_once_with("sample.pdf")
+
+    def test_read_document_endpoint_rejects_empty_source(self):
+        with self.assertRaises(HTTPError) as caught:
+            self.request_json("/v1/read-document", {"source": " "})
+        self.assertEqual(caught.exception.code, 400)
+
+    def test_read_site_endpoint_returns_multi_page_result(self):
+        fake = {"ok": True, "pagesRead": 2, "pages": [{"url": "https://example.com", "text": "첫 페이지"}, {"url": "https://example.com/about", "text": "둘째 페이지"}]}
+        with patch.object(self.agent, "read_site_pages", return_value=fake) as reader:
+            result = self.request_json("/v1/read-site", {"url": "https://example.com", "max_pages": 2})
+        self.assertEqual(result["pagesRead"], 2)
+        reader.assert_called_once_with("https://example.com", max_pages=2)
+
+    def test_read_webpage_endpoint_returns_extracted_text(self):
+        fake = {"ok": True, "url": "https://example.com", "title": "Example", "text": "Page body"}
+        with patch.object(self.agent, "read_webpage", return_value=fake) as reader:
+            result = self.request_json("/v1/read-webpage", {"url": "https://example.com"})
+        self.assertEqual(result["text"], "Page body")
+        reader.assert_called_once_with("https://example.com")
+
+    def test_iterative_research_endpoint(self):
+        fake = {"ok": True, "mode": "iterative-web-research", "queries": ["검색 질문"], "sources": [{"title": "출처", "url": "https://example.com"}], "answer": "조사 결과"}
+        with patch.object(self.agent, "research", return_value=fake) as research:
+            result = self.request_json("/v1/research", {"task": "주제 조사"})
+        self.assertEqual(result["mode"], "iterative-web-research")
+        self.assertEqual(result["answer"], "조사 결과")
+        research.assert_called_once_with("주제 조사")
+
+    def test_multi_perspective_analysis_endpoint(self):
+        fake = {"ok": True, "mode": "local-multi-perspective", "provider": "nex-dive-local", "perspectives": {"planner": "계획", "researcher": "조사", "critic": "비평"}, "answer": "종합 결과", "model_calls": 4}
+        with patch.object(self.agent, "analyze_task", return_value=fake) as analyze:
+            result = self.request_json("/v1/analyze", {"task": "프로젝트 분석", "evidence": "기초 자료"})
+        self.assertEqual(result["mode"], "local-multi-perspective")
+        self.assertEqual(result["answer"], "종합 결과")
+        analyze.assert_called_once_with("프로젝트 분석", "기초 자료")
+
     def test_search_web_endpoint_fetches_and_summarizes_results(self):
         fake_results = [{"title":"Python tutorial","snippet":"Beginner guide","url":"https://example.com/python"}]
         with patch.object(self.agent.webbrowser, "open_new_tab", return_value=True) as opened, \
@@ -75,12 +124,33 @@ class AgentApiTests(unittest.TestCase):
             self.request_json("/v1/actions/search-web", {"query": ""})
         self.assertEqual(caught.exception.code, 400)
 
+    def test_code_plan_endpoint_returns_reviewable_proposal(self):
+        fake = {
+            "ok": True, "mode": "proposal-only", "provider": "nex-dive-local",
+            "summary": "작업 큐 구현",
+            "plan": ["큐 구현"],
+            "files": [{"path": "workspace/job_queue.py", "content": "class JobQueue: pass"}],
+            "tests": ["중복 방지"], "risks": [],
+            "execution": "not_started",
+        }
+        with patch.object(self.agent, "propose_code", return_value=fake) as proposer:
+            result = self.request_json("/v1/code/plan", {"task": "비동기 작업 큐를 구현해"})
+        self.assertEqual(result["mode"], "proposal-only")
+        self.assertEqual(result["files"][0]["path"], "workspace/job_queue.py")
+        proposer.assert_called_once_with("비동기 작업 큐를 구현해")
+
+    def test_code_plan_endpoint_rejects_invalid_task(self):
+        with patch.object(self.agent, "propose_code", side_effect=ValueError("작업 설명 오류")):
+            with self.assertRaises(HTTPError) as caught:
+                self.request_json("/v1/code/plan", {"task": ""})
+        self.assertEqual(caught.exception.code, 400)
+
     def test_local_chat_endpoint_returns_model_reply(self):
         with patch.object(self.agent, "chat_reply", return_value="안녕! 무엇을 도와줄까?"):
             result = self.request_json("/v1/chat", {"messages": [{"role": "user", "content": "안녕"}]})
         self.assertTrue(result["ok"])
         self.assertEqual(result["reply"], "안녕! 무엇을 도와줄까?")
-        self.assertEqual(result["provider"], "ollama-local")
+        self.assertEqual(result["provider"], "nex-dive-local")
 
     def test_learn_list_and_forget_endpoint_flow(self):
         learned = self.request_json(
@@ -122,6 +192,13 @@ class AgentApiTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as caught:
             urlopen(request, timeout=3)
         self.assertEqual(caught.exception.code, 400)
+
+    def test_diagnostics_endpoint_reports_local_model_routes(self):
+        fake = {"ok": True, "mode": "local-only", "model_server_count": 1, "routes": {"default": {"available": False}}}
+        with patch.object(self.agent, "collect_diagnostics", return_value=fake):
+            result = self.request_json("/v1/diagnostics")
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["model_server_count"], 1)
 
     def test_health_reports_current_agent_version(self):
         request = Request(self.url + "/health", headers={"Host": "127.0.0.1:8765"})

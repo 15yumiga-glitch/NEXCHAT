@@ -1,71 +1,90 @@
-# NEX DIVE — local-first learning desktop agent
+# NEX DIVE — 독자 AI 데스크톱 에이전트
 
-NEX DIVE is an experimental Windows desktop companion. This foundation update
-runs locally, stores user-taught routines on the PC, and executes allowlisted app
-launches plus explicitly confirmed desktop input actions.
+NEX DIVE는 Windows용 독립형 개인 AI 에이전트 프로젝트다. ChatGPT/OpenAI API, API 키, Ollama를 필수로 사용하지 않는다. 자체 에이전트 코드가 요청 처리, 계획 검증, 기억, 학습 데이터, 도구 실행, 화면 제어와 음성 UI를 관리하고, 언어·비전 추론은 사용자의 PC에서 실행하는 공개 가중치 모델로 처리한다.
 
-## Current MVP
-- chat.py: optional local-only Korean conversational replies through Ollama (`llama3.2:3b` by default). NEX DIVE routes ordinary questions and greetings to this chat endpoint when they are not recognized as desktop actions; recent user/assistant turns are kept in memory for the current app session only. No cloud chat service is used.
-- agent.py: loopback-only local HTTP agent at 127.0.0.1:8765. Explicit Korean web-search requests open a Bing results tab, fetch RSS snippets, and summarize those snippets through local Ollama; the search phrase is URL-encoded and never passed to a shell.
-- brain.py: NEX BRAIN Korean intent classification, known-command handling, and safe baseline planning.
-- planner.py: optional local Ollama language-model fallback for natural Korean requests. It converts requests into strict JSON plans containing only allowlisted app launches, validated key presses, confirmed visual clicks, and web searches; arbitrary scripts, free-form typing, and unsafe actions are rejected.
-- learning.py: persistent routine memory, thread-safe writes, deterministic intent matching, and explicit routine removal.
-- training/basic_ko.json: inspectable starter examples for Korean intents.
-- desktop.py: a compact always-on-top voice overlay shown by default; the overlay displays live speech transcription while listening and replaces the user's transcript with the AI reply while speaking. The microphone auto-starts when the desktop opens and the visible mic button is a mute switch. Offline Windows SAPI spoken replies are enabled by default and can be muted. The expanded workspace contains text interaction, a manually refreshed local screen preview, automatic local screen observation when the configured Ollama vision model is installed (2.5-second polling after each completed analysis) with bounded text-only memory (no screenshots stored), local-AI target finding with marked preview and confirmation-gated clicks, user-specified keyboard keys/chords sent only to a user-selected window after confirmation, optional live microphone control, a sandbox-practice button, background task handling, and a stop control. Agent status is checked against the local /health endpoint instead of showing a fixed connection label.
-- screen_control.py: primary-screen capture, guarded mouse clicks, and selected-window keyboard input; screenshots stay in memory and are not saved.
-- speech_output.py: optional offline Windows SAPI speech output; spoken text is Base64-encoded before passing to a fixed PowerShell script and is never evaluated as script source.
-- requirements.txt: Pillow for screen preview rendering.
-- security.py: loopback client, Host, Origin, and Referer checks for the local HTTP agent.
-- vision.py: optional screenshot description and target localization through a local Ollama vision model; screenshots are sent only to 127.0.0.1:11434 when manual analysis is requested or automatic screen observation is enabled after detecting the installed local model. Observation descriptions, not screenshots, are stored locally in observation_memory.py.
-- voice.py and voice_direct.py: direct local PyAudio capture plus faster-whisper Korean transcription. The microphone is captured at the device's native rate (48 kHz on the tested laptop), voice activity is segmented locally, and completed utterances are resampled to 16 kHz for Whisper. RealtimeSTT is no longer on the active voice path.
-- voice_common.py: shared Korean command phrase matching and negative-command filtering.
-- requirements-voice.txt: PyAudio, NumPy, SciPy, and faster-whisper for the direct local voice engine.
-- practice.py: bounded self-practice against base examples, verified Korean phrase variations, and an in-memory desktop simulator. Every planned app/key/visual/search action is also rehearsed in that simulator before the desktop receives it; the simulator never clicks the live screen. The desktop schedules another sandbox-only evaluation every 15 minutes while it is open and idle; it never explores or controls the live desktop autonomously. It never launches real apps or sends real keyboard/mouse input. Verified phrase variations are stored in the local dataset and can be reused only on an exact normalized phrase match.
-- tests/: unit and local API integration tests, including local conversation payload validation covering intent planning, flexible keyboard input, learning, sandbox practice, screen controls, local request security, and local vision target validation.
-- The desktop window includes a guided routine editor: add allowlisted app/key steps individually, reorder or remove them, and save the exact sequence. Unknown actions are rejected instead of guessed. Saved routines can be inspected, executed after a confirmation prompt, edited, and deleted. Saying “기억해” or correcting NEX BRAIN opens the teaching dialog automatically; correction pre-fills the last matched routine so its steps can be replaced.
+## 핵심 구조
 
-NEX BRAIN first classifies known Korean requests and avoids launching apps for clear negative or prohibited commands. If a request is unfamiliar and Ollama is available, planner.py asks the local language model for a strict JSON plan and validates every action against the allowlists before execution. It handles “A 말고 B” alternatives and ordered multi-app commands, and reuses
-user-taught routines. It returns a structured plan through POST /v1/think.
-The starter examples are transparent rule-based examples, not neural-network
-fine-tuning. The optional local planner is model inference, not model fine-tuning. Learning stores user-defined routines as structured steps, tolerates Korean spacing differences, and prefers the most specific matching trigger. The guided editor accepts user-specified single keys and modifier chords, such as A, F5, Space, Backspace, and Ctrl+Shift+S. A single voice or typed command can contain multiple ordered key presses and common key-entry verbs such as “눌러”, “입력해”, or “타이핑해”; negative phrases such as “입력하지 마” are suppressed. Every key press still requires confirmation and goes only to the selected visible target window. The self-practice engine runs a finite set of known commands and labelled Korean phrasing variants against an in-memory desktop simulator. When the rule parser does not understand a curated variant, its pre-labelled plan is first validated against the same safe app/key simulator; the phrase-to-plan example is then stored locally and reused by NEX BRAIN only on an exact normalized phrase match. User-taught routines take priority over synthetic examples. User-taught routines and examples are also stored locally; forgetting a routine removes its matching training example. This is deterministic example-based adaptation, not neural-network fine-tuning. Automatic observation/replay of arbitrary screen demonstrations, screen-coordinate action recording, autonomous exploration of the live desktop, and online neural fine-tuning are not implemented yet. Web search supports explicit phrases such as “구글에서 파이썬 초보 강좌 검색해 줘”; it opens a browser tab, retrieves Bing RSS snippets, and summarizes them with local Ollama. It does not crawl full webpages. Recurring self-practice evaluates only the bounded in-memory simulator; it is not autonomous game play or live-app training. In-app streaming Korean speech recognition is implemented through the direct PyAudio + faster-whisper listener; the microphone auto-starts when the desktop opens and remains active until the user mutes it, presses Stop, or closes the app. The “AI 클릭 위치 찾기” control or a spoken/typed request such as “설정 버튼 눌러” can locate a requested visible element using the local vision model, mark its estimated coordinates, and click only after the user confirms. Local visual description is available only when the optional Ollama vision model is installed. The microphone auto-starts when the desktop opens if the optional direct PyAudio + faster-whisper packages is installed; the compact mic button mutes or resumes it. Stabilized partial transcripts are analyzed while the user is still speaking; a clear supported command is dispatched as soon as its action phrase is recognized, without waiting for a fixed 2.5-second pause or for the whole utterance to finish. Only complete imperative endings or an exact user-taught trigger are dispatched; incomplete fragments and clear negative commands are ignored. Saying “기억해” or “가르쳐” pauses the microphone and opens the routine-teaching dialog. Saying “멈춰”, “중지”, “취소”, or “그만” interrupts the active routine immediately and clears queued voice commands. Additional commands recognized in the same growing utterance are separated and queued in order, up to five pending commands. The microphone auto-starts on desktop launch and is closed when the user toggles the mic off, presses Stop, or closes the app. The compact overlay shows live transcription; AI replies replace the transcript in the overlay. A new detected user utterance attempts to stop the current spoken reply. Audio transcription runs locally with the faster-whisper backend; no audio is sent to a cloud speech service, and NEX DIVE disables the speech engine's log-file output. The
-first screen-control step is manual: the user clicks “화면 새로 보기” to capture the
-primary display locally with Windows DPI awareness (captures expire after 120 seconds), then optionally clicks “로컬 AI 분석” or “AI 클릭 위치 찾기” (requires a local Ollama vision model) and explicitly enables control; every preview click, AI-suggested click, and each supported user-specified key or key chord requires a separate confirmation. Keyboard input is sent only to a visible window the user explicitly selected from the window list. The microphone starts automatically on desktop launch and is stopped by the visible mic toggle, Stop button, or app close. Captures are not stored or sent to the agent server. If the user requests AI analysis, the screenshot is sent only to the local Ollama service on 127.0.0.1:11434; no cloud vision API is used. The stop control prevents remaining steps in a multi-app routine from starting; it cannot close apps that have already launched.
+- agent.py: 127.0.0.1:8765에서 동작하는 로컬 에이전트 API
+- coding_agent.py: 로컬 모델 기반 코드 생성 제안, workspace/ 경로 제한, 자동 저장·실행 없이 검토 가능한 파일 초안 반환
+- brain.py / planner.py: 요청 분류, 자연어 작업 계획, 허용된 작업 검증
+- expert_council.py: 기본 모델 또는 역할별 로컬 모델을 계획가·조사자·비평가·종합가로 연결해 다중 관점 분석
+- deep_research.py: 검색 질문 계획 → 여러 검색 병렬 수행 → 중복 출처 제거 → 공개 HTML 페이지 본문 읽기 → 전문가 패널로 근거 기반 종합
+- page_reader.py: JavaScript 렌더링, 최대 40회/90초 범위의 설정 가능한 자동 스크롤, 동일 사이트 내부 링크 탐색, 내부망 차단
+- document_reader.py: 로컬/PDF URL의 텍스트 추출 (최대 200페이지, 30MB, 스캔 PDF OCR 제외)
+- browser_session.py: 사용자가 직접 로그인하는 전용 Chromium 프로필을 선택적으로 생성
+- model_router.py: PC의 llama.cpp 서버(기본 127.0.0.1:8080)에만 연결하는 추론 게이트웨이
+- vision.py / exploration.py: 로컬 멀티모달 모델을 이용한 화면 이해와 제한된 단계별 탐색
+- learning.py / practice.py / observation_memory.py: 사용자 루틴, 연습 예시, 텍스트 관찰 메모
+- desktop.py: 항상 위에 표시되는 소형 음성·텍스트 오버레이 및 확장 작업창
+- voice_direct.py / voice.py: 로컬 PyAudio + faster-whisper 음성 인식
+- speech_output.py: Windows 내장 음성 출력
+- screen_control.py: 사용자 승인과 선택된 창을 대상으로 하는 화면·키보드 제어
 
-## Run on Windows 11
-Install the screen-preview dependency with: `py -m pip install -r requirements.txt`. Double-click `start_nex_dive.bat` to start the agent and compact floating UI. The small capsule has a microphone toggle and an expand button; press ↗ to open the full workspace, or “작게 접기” to return to the capsule. The compact capsule shows live speech text while listening and the AI response while speaking; it does not show the user's transcript during an AI reply. The microphone starts automatically and can be muted with the mic button. The header and capsule show the real local-agent health status. If live voice is not installed, the launcher reports that voice is unavailable while allowing the basic UI to start. You can also install it separately by double-clicking `install_voice.bat`, or run `py -m pip install -r requirements-voice.txt`. Live voice requires Python 3.11 or 3.12; the first microphone start downloads local Whisper model files and can take a while.
-Optional local conversation and search summaries: install Ollama, run `ollama pull llama3.2:3b`, and keep Ollama running. Windows' built-in offline speech is enabled by default and can be muted in the expanded desktop window. Ordinary questions and greetings are sent only to Ollama at 127.0.0.1:11434; the recent conversation context is held in memory until NEX DIVE closes. Optional local visual analysis and continuous observation: run `ollama pull qwen2.5vl:3b` after the code setup. On the next NEX DIVE launch, it detects the installed local vision model and starts screen observation automatically; press the compact ◉ button at any time to stop it.
-In PowerShell, start the agent with: py agent.py
-Or double-click start_nex_dive.bat to start both components; it reuses an already-running local agent or starts one, then waits for its health check before opening the desktop window. Live voice recognition auto-starts when the desktop opens if the optional package is installed; the compact microphone button mutes or resumes it. If the package is missing, install it later with `install_voice.bat`.
-For manual startup, in a second PowerShell window run: py desktop.py
-Type a supported command such as "계산기 열어" or "메모장 열고 계산기 켜 줘". The "중지" button prevents the remaining steps of a multi-app routine from starting.
+## 로컬 AI 서버 준비
 
-## Teach a routine
-POST JSON to http://127.0.0.1:8765/v1/learn:
-{"trigger":"작업공간 준비해","steps":[{"app":"notepad"},{"app":"calculator"}]}
-Then use the desktop window's "가르치기" button to open the guided editor. Add app/key steps one at a time, change their order with the move buttons, remove mistakes, and save the trigger plus ordered sequence. For keyboard steps, enter any supported key or chord such as A, F5, Space, Backspace, or Ctrl+Shift+S. Spoken commands such as "에이 눌러", "F5 눌러", or "컨트롤 쉬프트 에스 눌러" are interpreted as key requests. Keys go only to a visible window that you selected and every key/chord requires confirmation.
-The "배운 작업" button lists saved routines and lets you inspect, run after confirmation, edit, or delete the selected routine. Then say the trigger in the window.
+1. Windows용 llama.cpp에서 llama-server.exe를 준비한다.
+2. 호환 GGUF 모델을 준비한다. 화면 인식까지 사용하려면 이미지 입력을 지원하는 멀티모달 모델 및 필요한 mmproj 파일도 준비한다.
+3. 환경 변수 NEX_DIVE_LLAMA_SERVER와 NEX_DIVE_MODEL_PATH를 설정하거나 실행 스크립트 기본 경로에 파일을 둔다.
+4. PowerShell에서 다음을 실행한다.
 
-## NEX BRAIN
-POST JSON to http://127.0.0.1:8765/v1/think with {"text":"메모장 켜 줘"}.
-This returns an intent and a plan; it does not execute the plan. The current
-desktop app still uses the bounded action endpoint for supported app launches.
+    .\start_local_ai_server.ps1
 
-GitHub Actions runs the unit tests automatically when this branch changes.
+기본 서버 주소는 http://127.0.0.1:8080 이다. 선택 환경 변수:
+- NEX_DIVE_MMProj_PATH: 비전 모델용 mmproj 파일
+- NEX_DIVE_GPU_LAYERS: GPU 오프로딩 레이어 수 (기본 99)
+- NEX_DIVE_LOCAL_MODEL_URL: 로컬 OpenAI 호환 채팅 주소
+- NEX_DIVE_LOCAL_MODEL_ID: 모델 서버에 전달할 모델 별칭 (기본 local-model)
+- 역할별 로컬 모델 선택(선택): `NEX_DIVE_EXPERT_PLANNER_URL/MODEL_ID`, `NEX_DIVE_EXPERT_RESEARCHER_URL/MODEL_ID`, `NEX_DIVE_EXPERT_CRITIC_URL/MODEL_ID`, `NEX_DIVE_EXPERT_SYNTHESIS_URL/MODEL_ID`, `NEX_DIVE_EXPERT_VISION_URL/MODEL_ID`. 각 URL은 별도 llama.cpp 서버의 `127.0.0.1` 주소여야 하며, 설정하지 않은 역할은 기본 로컬 모델을 공유
 
-## Safety boundaries
-- The agent binds only to loopback, checks local Host/Origin/Referer values, and must never be exposed directly to the internet.
-- Only calculator, Notepad, Paint, and Explorer can be launched.
-- No shell strings, arbitrary scripts, file deletion, password entry, purchases,
-  or unattended external messaging are supported.
-- App steps are validated against the app allowlist. Keyboard input accepts user-specified single keys and modifier chords, rejects system-critical chords such as Ctrl+Alt+Delete and Win+L, targets only a selected visible window, and requires per-action confirmation. Free-form text typing, passwords, shell commands, and arbitrary scripts are not supported.
-- Self-practice is finite and sandbox-only. It does not explore or click the real desktop without the user's explicit actions.
+서버가 준비된 뒤 두 번째 PowerShell에서 NEX DIVE를 시작한다.
 
+    .\start_nex_dive.bat
 
-## Explicit web search, screen observation, and recurring sandbox practice
-Say or type “구글에서 파이썬 초보 강좌 검색해 줘” or “검색해 인공지능 기초”. NEX BRAIN extracts the topic, opens a Bing results tab, fetches RSS result snippets, and asks the local Ollama chat model to summarize them. The query is URL-encoded; it is never executed as a shell command. If Ollama is unavailable, the agent returns snippets without an AI summary. The desktop repeats bounded in-memory self-practice every 15 minutes while the app is open and idle. If the configured local Ollama vision model is already installed, NEX DIVE automatically starts local screen observation on launch; otherwise it waits without capturing. The compact ◉ button or expanded “화면 관찰 시작” control can stop or restart repeated local vision observation, polling every 2.5 seconds after each prior analysis completes; spoken visual tasks such as “게임 매칭해 줘” request a fresh local screen capture and locate the requested UI element, but still require explicit confirmation before clicking. only short text descriptions are stored, with a 100-item limit, and no screenshot is saved. Recent descriptions can be added as context to ordinary chat questions. This scheduled practice never sends input to live apps or games. When the local vision model is installed, NEX DIVE starts repeated screen observation automatically on launch. It repeatedly analyzes the display locally, waiting 2.5 seconds after each completed analysis, until you press the compact ◉ button, expanded observation button, or Stop. Only text descriptions are stored in a bounded local file; screenshots are not saved. This mode observes but never clicks or types. AI replies are spoken aloud by default using Windows SAPI; speech output can be muted at any time.
+음성 기능을 설치하려면 install_voice.bat 또는 requirements-voice.txt를 사용한다. 음성 인식 모델 파일은 최초 실행 시 로컬에 내려받을 수 있다. PDF 텍스트 추출 및 로컬 모델의 구간별 종합 분석은 `python -m pip install -r requirements-pdf.txt`, JS 브라우저와 로그인 세션은 `python -m pip install -r requirements-browser.txt` 및 `python -m playwright install chromium`으로 선택 설치한다.
 
+## 다른 AI 제품에서 참고한 에이전트 설계
 
-## NEX DIVE V2 — direct voice path
-The V2 audio branch replaces the RealtimeSTT audio worker with `voice_direct.py`. PyAudio captures mono audio at the selected microphone's native rate (the tested Galaxy Book microphone reports 48 kHz). A local energy-based segmenter detects complete utterances; SciPy resamples each utterance to 16 kHz and faster-whisper transcribes Korean locally. No audio file is saved or sent to a cloud service. The listener keeps the existing desktop callback interface, so the overlay, learned command triggers, and stop controls remain connected. This is utterance-level recognition, not token-by-token live transcription; model inference begins after a short silence. If the default microphone is not the desired input, set `NEX_DIVE_MIC_DEVICE` to the Windows/PyAudio device index before launching. Use `NEX_DIVE_STT_MODEL` to select another locally cached faster-whisper model.
+- Claude 계열의 도구 사용·컴퓨터 조작·코드 작업·장기 작업 흐름에서 도구 호출과 결과 검증 패턴을 참고
+- Gemini Deep Research의 다단계 조사·여러 출처 수집·근거 종합·자기 비평 패턴을 참고
+- NEX DIVE에는 이를 독립적인 로컬 코드로 구현하며, 외부 상용 모델의 가중치나 비공개 내부 구현을 복제하지 않음
+- 역할별 모델 URL을 따로 지정하지 않으면 전문가 패널은 동일한 로컬 모델을 서로 다른 역할 프롬프트로 4회 호출. 역할별 URL을 설정하면 각 로컬 llama.cpp 서버에 다른 공개 가중치 모델을 연결 가능
+- Qwen 계열의 thinking/non-thinking 전환·도구 사용, DeepSeek의 장기 에이전트·코딩·비전, Mistral의 에이전트·코딩 모델 구성을 참고. 실제 모델 성능은 선택한 GGUF와 하드웨어에 따르며, 여러 서버 동시 실행은 메모리를 크게 사용
 
-The existing vision path remains local through Ollama, with bounded text-only observation memory and sandbox-only practice. These features do not fine-tune model weights; improvement means saving explicit user-taught routines and verified examples. Live game combat automation is not part of this branch.
+## 실제 독립성의 의미와 한계
+
+NEX DIVE의 에이전트, 기억, 계획, 도구 연결은 이 저장소의 코드로 관리된다. 다만 언어 이해 능력 자체를 처음부터 학습한 파운데이션 모델은 아직 아니다. 공개 가중치 모델을 로컬에서 실행해 추론을 제공하는 구조다. 따라서 성능은 모델 크기·양자화·GPU 지원·RAM/VRAM에 따라 달라진다. 클라우드 최상급 모델과 동등한 성능이나 무한한 지능을 보장하지 않는다.
+
+API 호출 요금과 클라우드 계정은 필요하지 않다. 대신 모델 다운로드·저장 공간·전력·컴퓨터 자원을 사용하며 처리량은 PC 성능의 한계를 받는다. 웹 검색을 실행하면 검색어는 검색 서비스에 전달된다.
+
+## 기능 상태
+
+- 한국어 텍스트 대화와 작업 계획: 로컬 모델 서버 필요
+- 음성 입력/출력: 로컬 음성 패키지와 Windows 음성 기능 필요
+- 웹 검색: Bing RSS 결과를 가져와 로컬 모델로 요약
+- 웹페이지 읽기: `POST /v1/read-webpage`는 JS 렌더링과 30회 기본 스크롤(최대 40회/90초), 50,000자 추출을 지원. 페이지별 환경 변수로 상한 조정 가능. 브라우저가 없으면 정적 HTML로 대체. 자동 스크롤은 유한하며 사이트가 더 늦게 콘텐츠를 로드하거나 가상화된 목록을 쓰면 일부가 누락될 수 있음.
+- 사이트 탐색: `POST /v1/read-site`는 같은 출처의 내부 링크만 최대 8페이지까지 읽어. 심층 조사는 상위 3개 검색 결과에서 페이지당 최대 3개 관련 페이지를 추가로 읽어 근거에 포함.
+- PDF: `POST /v1/read-document`에 로컬 PDF 경로나 공개 PDF URL을 주면 텍스트 추출. 최대 30MB/200페이지/100,000자. 스캔 이미지 PDF OCR, 암호 PDF는 지원하지 않음.
+- 로그인 사이트: `POST /v1/browser-session/setup`을 실행하면 별도 로컬 Chromium 창이 열려. 사용자가 직접 로그인하고 창을 닫으면 전용 프로필이 저장되고 이후 페이지 읽기에서 사용. 로그인 쿠키는 PC에 저장되며 NEX DIVE가 검색 서비스로 전송하지 않음. CAPTCHA, 유료벽, 사이트 접근 제한을 우회하지 않으며 일부 사이트는 여전히 차단될 수 있음.
+- 화면 설명과 UI 대상 위치 추정: 멀티모달 GGUF 모델 및 mmproj 설정 필요
+- 화면 탐색: 명시적 동의, 선택된 창, 단계별 관찰, 제한된 이동 입력 필요
+- 사용자 루틴 학습: 실행 가능한 루틴과 예시를 로컬 저장; 모델 가중치를 자동 재학습하는 것은 아님
+- 심층 웹 조사: `POST /v1/research`로 검색 질문 계획, 병렬 검색, 중복 출처 정리, 검색 결과에서 발견한 공개 HTML 페이지 최대 12개 본문 읽기, 전문가 패널 종합을 실행. 오버레이에서 '심층 조사해'라고 말하면 실행하고 출처 URL을 표시
+- 코드 작업 초안: `POST /v1/code/plan`에 `{"task":"구현할 작업"}`을 보내면 로컬 모델이 최대 5개 파일의 코드 초안, 계획, 테스트 항목과 위험을 반환. 파일 경로는 `workspace/` 내부로 제한하며 자동 저장·실행·테스트하지 않음. 코드 제안을 실제 프로젝트에 적용하고 실행하는 기능은 별도의 승인형 격리 실행기가 필요함.
+- 다중 전문가 분석: `POST /v1/analyze`에 `{"task":"분석할 요청","evidence":"선택 참고자료"}`를 보내면 계획·조사·비평 관점 3개를 병렬 실행하고 4번째 호출에서 종합. `NEX_DIVE_EXPERT_PLANNER/RESEARCHER/CRITIC/SYNTHESIS_URL` 및 `MODEL_ID`를 각각 지정하면 서로 다른 로컬 llama.cpp 서버/모델을 연결. 미설정 역할은 기본 모델을 공유. 외부 상용 모델 API를 자동으로 호출하지 않음.
+- 추론 피드백 기억: 사용자가 '배운 점 기억해: [교훈]'이라고 말하면 직전 작업과 연결해 로컬 JSON으로 저장하고, 관련성이 높은 항목만 대화 및 계획 프롬프트에 검색해 주입
+- 피드백 API: `POST /v1/reflect`에 `{"task":"작업","lesson":"교훈","outcome":"correction"}` 전달; `GET /v1/memory/lessons`로 확인; `POST /v1/memory/clear`로 삭제
+- 이 피드백 기억은 검색 기반 컨텍스트 학습이며 파운데이션 모델의 가중치를 바꾸는 미세조정/재훈련은 아님
+
+## 안전 및 제어 제한
+
+- 로컬 에이전트는 loopback에만 바인딩하며 인터넷에 직접 공개하지 않는다.
+- 임의 셸 명령, 임의 스크립트, 암호 입력, 파일 삭제, 구매, 외부 메시지 전송은 지원하지 않는다.
+- 화면 클릭과 키 입력은 대상 확인 및 사용자 승인 흐름을 유지한다.
+- 시각 탐색은 짧은 이동·시야 조작만 제한적으로 제안하며 공격·조준·사격·전투 자동화는 포함하지 않는다.
+- 외부 웹페이지와 화면의 텍스트는 신뢰할 수 없는 데이터로 취급한다.
+
+## 테스트
+
+nex-dive 폴더에서 실행:
+
+    py -m unittest discover -s tests -v

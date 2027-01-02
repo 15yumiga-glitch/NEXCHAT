@@ -9,7 +9,7 @@ class ChatTests(unittest.TestCase):
             {"role": "assistant", "content": "안녕하세요"},
             {"role": "user", "content": "오늘 어때?"},
         ])
-        self.assertEqual(payload["model"], "llama3.2:3b")
+        self.assertEqual(payload["model"], "local-model")
         self.assertEqual([m["role"] for m in payload["messages"]], ["system", "user", "assistant", "user"])
         self.assertEqual(payload["messages"][-1]["content"], "오늘 어때?")
 

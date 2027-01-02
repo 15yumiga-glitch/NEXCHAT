@@ -13,7 +13,7 @@ import time
 from collections import deque
 from typing import Callable
 
-import numpy as np
+np = None  # Loaded only when the optional local voice engine starts.
 
 from voice_common import (
     ACTION_ENDINGS,
@@ -86,13 +86,16 @@ class RealtimeVoiceListener:
         return np.clip(converted / 32768.0, -1.0, 1.0).astype(np.float32)
 
     def _run(self) -> None:
+        global np
         try:
+            import numpy as numpy_module
+            np = numpy_module
             import pyaudio
             from faster_whisper import WhisperModel
         except ImportError as exc:
             self.on_state(
                 "음성 엔진이 설치되지 않았어. "
-                "requirements-voice-direct.txt 설치가 필요해."
+                "requirements-voice.txt 설치가 필요해."
             )
             return
 
