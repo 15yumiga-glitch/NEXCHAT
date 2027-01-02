@@ -70,13 +70,14 @@ def _plan_queries(task: str, timeout: int, max_queries: int) -> list[str]:
     # Deterministic expansions preserve useful coverage if model planning fails.
     if not clean:
         clean = [task[:MAX_QUERY]]
-    if len(clean) < min(2, max_queries):
+    minimum_queries = min(3, max_queries) if not isinstance(values, list) or len(clean) < 2 else min(2, max_queries)
+    if len(clean) < minimum_queries:
         suffixes = ["공식 문서 구현 방법", "독립적인 성능 평가와 한계", "보안 라이선스 호환성"]
         for suffix in suffixes:
             candidate = f"{task[:150]} {suffix}"[:MAX_QUERY]
             if candidate.casefold() not in {x.casefold() for x in clean}:
                 clean.append(candidate)
-            if len(clean) >= min(2, max_queries):
+            if len(clean) >= minimum_queries:
                 break
     return clean
 
