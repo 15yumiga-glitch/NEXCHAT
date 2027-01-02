@@ -12,6 +12,7 @@ from observation_memory import recent_observations
 from planner import plan_user_request
 from model_router import provider_config
 from coding_agent import propose_code
+from code_workspace import apply_code_proposal
 from reasoning_memory import add_lesson, list_lessons, clear_lessons
 from expert_council import analyze_task
 from deep_research import research
@@ -23,7 +24,7 @@ from document_reader import read_pdf_file, read_pdf_url, analyze_pdf
 from media_reader import analyze_image_file, analyze_video_file
 from browser_session import open_login_browser, profile_path
 
-HOST, PORT, SERVICE, MAX_BODY = "127.0.0.1", 8765, "NEX DIVE AGENT", 8192
+HOST, PORT, SERVICE, MAX_BODY = "127.0.0.1", 8765, "NEX DIVE AGENT", 64 * 1024
 store = LearningStore()
 practice_store = PracticeStore()
 
@@ -159,6 +160,17 @@ class Handler(BaseHTTPRequestHandler):
             except RuntimeError as exc:
                 return self.send_json(503, {"ok": False, "error": str(exc)})
             return self.send_json(200, result)
+        if self.path == "/v1/code/apply":
+            try:
+                result = apply_code_proposal(
+                    payload.get("files"),
+                    confirmed=payload.get("confirmed") is True,
+                )
+            except PermissionError as exc:
+                return self.send_json(403, {"ok": False, "error": str(exc)})
+            except (ValueError, TypeError, OSError) as exc:
+                return self.send_json(400, {"ok": False, "error": str(exc)})
+            return self.send_json(201, result)
         if self.path == "/v1/chat":
             try:
                 answer = chat_reply(
