@@ -49,6 +49,32 @@ class AgentApiTests(unittest.TestCase):
         with urlopen(request, timeout=3) as response:
             return json.loads(response.read().decode("utf-8"))
 
+    def test_read_document_endpoint_extracts_pdf_text(self):
+        fake = {"ok": True, "source": "sample.pdf", "pageCount": 1, "text": "PDF 본문"}
+        with patch.object(self.agent, "read_pdf_file", return_value=fake) as reader:
+            result = self.request_json("/v1/read-document", {"source": "sample.pdf"})
+        self.assertEqual(result["text"], "PDF 본문")
+        reader.assert_called_once_with("sample.pdf")
+
+    def test_read_document_endpoint_can_analyze_pdf(self):
+        fake = {"ok": True, "analysis": "종합 분석", "analyzedChunks": 2}
+        with patch.object(self.agent, "analyze_pdf", return_value=fake) as analyzer:
+            result = self.request_json("/v1/read-document", {"source": "sample.pdf", "analyze": True})
+        self.assertEqual(result["analysis"], "종합 분석")
+        analyzer.assert_called_once_with("sample.pdf")
+
+    def test_read_document_endpoint_rejects_empty_source(self):
+        with self.assertRaises(HTTPError) as caught:
+            self.request_json("/v1/read-document", {"source": " "})
+        self.assertEqual(caught.exception.code, 400)
+
+    def test_read_site_endpoint_returns_multi_page_result(self):
+        fake = {"ok": True, "pagesRead": 2, "pages": [{"url": "https://example.com", "text": "첫 페이지"}, {"url": "https://example.com/about", "text": "둘째 페이지"}]}
+        with patch.object(self.agent, "read_site_pages", return_value=fake) as reader:
+            result = self.request_json("/v1/read-site", {"url": "https://example.com", "max_pages": 2})
+        self.assertEqual(result["pagesRead"], 2)
+        reader.assert_called_once_with("https://example.com", max_pages=2)
+
     def test_read_webpage_endpoint_returns_extracted_text(self):
         fake = {"ok": True, "url": "https://example.com", "title": "Example", "text": "Page body"}
         with patch.object(self.agent, "read_webpage", return_value=fake) as reader:
