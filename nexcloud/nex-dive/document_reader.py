@@ -30,7 +30,7 @@ def _extract(data: bytes, source: str) -> dict:
         for index, page in enumerate(reader.pages, 1):
             text = (page.extract_text() or "").strip()
             if text:
-                chunks.append(f"[페이지 {index}]\\n{text}")
+                chunks.append(f"[페이지 {index}]\n{text}")
             else:
                 ocr_pages.append(index - 1)
         ocr_used = False
@@ -55,7 +55,7 @@ def _extract(data: bytes, source: str) -> dict:
                             image, lang=os.environ.get("NEX_DIVE_OCR_LANG", "kor+eng"), config="--psm 3"
                         ).strip()
                         if recognized:
-                            chunks.append(f"[페이지 {page_index + 1} · OCR]\\n{recognized}")
+                            chunks.append(f"[페이지 {page_index + 1} · OCR]\n{recognized}")
                     ocr_used = True
                 finally:
                     pdf.close()
@@ -63,7 +63,7 @@ def _extract(data: bytes, source: str) -> dict:
                 raise RuntimeError("스캔 PDF OCR에는 requirements-pdf.txt와 Tesseract OCR 프로그램이 필요해.") from exc
             except Exception as exc:
                 raise RuntimeError(f"스캔 PDF OCR에 실패했어: {type(exc).__name__}. Tesseract와 kor+eng 언어 데이터를 확인해 줘.") from exc
-        combined = "\\n\\n".join(chunks)
+        combined = "\n\n".join(chunks)
         if not combined:
             raise RuntimeError("PDF에서 읽을 수 있는 텍스트를 찾지 못했어.")
         return {"ok": True, "source": source, "pageCount": len(reader.pages),
