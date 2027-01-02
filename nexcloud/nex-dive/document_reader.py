@@ -1,4 +1,4 @@
-"""Bounded PDF text extraction for NEX DIVE. Scanned-image OCR is intentionally separate."""
+"""Bounded PDF text extraction with optional local OCR for scanned pages."""
 from __future__ import annotations
 from pathlib import Path
 from urllib.request import Request, build_opener
@@ -11,6 +11,7 @@ from page_reader import _validate_url
 MAX_PDF_BYTES = 30 * 1024 * 1024
 MAX_PAGES = 200
 MAX_CHARS = 100_000
+MAX_OCR_PAGES = 20
 
 def _extract(data: bytes, source: str) -> dict:
     try:
@@ -25,16 +26,50 @@ def _extract(data: bytes, source: str) -> dict:
         if len(reader.pages) > MAX_PAGES:
             raise ValueError(f"PDF는 최대 {MAX_PAGES}페이지까지 읽을 수 있어.")
         chunks = []
+        ocr_pages = []
         for index, page in enumerate(reader.pages, 1):
             text = (page.extract_text() or "").strip()
             if text:
-                chunks.append(f"[페이지 {index}]\n{text}")
-        combined = "\n\n".join(chunks)
+                chunks.append(f"[페이지 {index}]\\n{text}")
+            else:
+                ocr_pages.append(index - 1)
+        ocr_used = False
+        if ocr_pages:
+            if len(ocr_pages) > MAX_OCR_PAGES:
+                raise ValueError(f"OCR이 필요한 페이지가 {MAX_OCR_PAGES}페이지를 초과했어. 문서를 나눠서 분석해 줘.")
+            try:
+                import fitz
+                import pytesseract
+                from PIL import Image
+                import io
+                import os
+                executable = os.environ.get("NEX_DIVE_TESSERACT_CMD", "").strip()
+                if executable:
+                    pytesseract.pytesseract.tesseract_cmd = executable
+                pdf = fitz.open(stream=data, filetype="pdf")
+                try:
+                    for page_index in ocr_pages:
+                        pix = pdf[page_index].get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
+                        image = Image.open(io.BytesIO(pix.tobytes("png"))).convert("RGB")
+                        recognized = pytesseract.image_to_string(
+                            image, lang=os.environ.get("NEX_DIVE_OCR_LANG", "kor+eng"), config="--psm 3"
+                        ).strip()
+                        if recognized:
+                            chunks.append(f"[페이지 {page_index + 1} · OCR]\\n{recognized}")
+                    ocr_used = True
+                finally:
+                    pdf.close()
+            except ImportError as exc:
+                raise RuntimeError("스캔 PDF OCR에는 requirements-pdf.txt와 Tesseract OCR 프로그램이 필요해.") from exc
+            except Exception as exc:
+                raise RuntimeError(f"스캔 PDF OCR에 실패했어: {type(exc).__name__}. Tesseract와 kor+eng 언어 데이터를 확인해 줘.") from exc
+        combined = "\\n\\n".join(chunks)
         if not combined:
-            raise RuntimeError("텍스트가 없는 스캔 PDF일 수 있어. OCR은 아직 지원하지 않아.")
+            raise RuntimeError("PDF에서 읽을 수 있는 텍스트를 찾지 못했어.")
         return {"ok": True, "source": source, "pageCount": len(reader.pages),
                 "text": combined[:MAX_CHARS], "characters": min(len(combined), MAX_CHARS),
-                "truncated": len(combined) > MAX_CHARS, "reader": "pypdf"}
+                "truncated": len(combined) > MAX_CHARS, "reader": "pypdf+local-ocr" if ocr_used else "pypdf",
+                "ocrPages": len(ocr_pages) if ocr_used else 0}
     except (ValueError, RuntimeError):
         raise
     except Exception as exc:
