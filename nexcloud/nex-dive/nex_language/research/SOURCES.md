@@ -92,6 +92,15 @@ Research reviewed on 2027-01-03. This register records primary documentation, pr
 36. vLLM GPU installation guide: https://docs.vllm.ai/en/stable/getting_started/installation/gpu/
     Backend support matrix, including Intel XPU.
 
+## Adapter deployment and current API compatibility
+
+37. Hugging Face TRL — current SFT Trainer API: https://huggingface.co/docs/trl/en/sft_trainer
+    Current SFTTrainer signature, processing_class, eval_dataset, and SFTConfig fields. Re-check the installed version because APIs evolve.
+38. llama.cpp — PEFT LoRA conversion: https://github.com/ggml-org/llama.cpp/blob/master/convert_lora_to_gguf.py
+    Official conversion script and accepted GGUF output types; requires a supported architecture and matching base-model config.
+39. llama.cpp — server documentation: https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md
+    Server-side --lora / --lora-scaled options and LoRA adapter API.
+
 ## Engineering conclusions for NEX AI
 
 - Separate the agent system from the base language model. NEX AI owns orchestration, memory, retrieval, provenance, validation, and tool execution; inference backends remain replaceable.
