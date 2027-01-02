@@ -179,13 +179,14 @@ def ensure_local_ai(base_dir: str | Path, progress: Callable[[str], None] | None
     if not server_path.is_file() or server_path.stat().st_size < MIN_SERVER_BYTES:
         report("llama.cpp 공식 Windows 실행 파일 찾는 중")
         release_url, archive_name = _release_asset()
+        backend = "vulkan" if "vulkan" in archive_name.lower() else "cpu"
         archive = runtime / archive_name
         if not archive.is_file() or archive.stat().st_size < 1_000_000:
             _download(release_url, archive, report)
         extracted = _safe_extract_server(archive, runtime / "llama")
         shutil.copy2(extracted, server_path)
         # Copy neighboring DLLs required by the executable.
-        for dll in extracted.parent.glob("*.dll"):
+        for dll in (runtime / "llama").rglob("*.dll"):
             shutil.copy2(dll, base / dll.name)
         report("llama.cpp 실행 엔진 설치 완료")
 
@@ -195,8 +196,8 @@ def ensure_local_ai(base_dir: str | Path, progress: Callable[[str], None] | None
         _download(MMPROJ_URL, mmproj_path, report)
 
     config = _runtime_config()
-    config["backend"] = "vulkan" if "vulkan" in str(runtime).lower() else "auto"
-    config["gpu_layers"] = 99
+    config["backend"] = locals().get("backend", "existing")
+    config["gpu_layers"] = 99 if config["backend"] == "vulkan" else 0
     config["server_path"] = str(server_path)
     config["model_path"] = str(model_path)
     config["mmproj_path"] = str(mmproj_path)
