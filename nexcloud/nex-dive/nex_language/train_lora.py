@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
-"""Optional LoRA supervised fine-tuning for NEX LANGUAGE.
-
-This script is intentionally opt-in. It never downloads a model unless the user
-runs it with a model ID, and it writes only to the chosen output directory.
-"""
+"""Optional, explicit LoRA supervised fine-tuning for NEX LANGUAGE."""
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
 import subprocess
 import sys
@@ -24,14 +21,33 @@ def load_jsonl(path: Path) -> list[dict]:
             raise ValueError(f"{path}:{line_no}: invalid JSON: {exc.msg}") from exc
         rows.append(row)
     if not rows:
-        raise ValueError(f"No training records found in {path}")
+        raise ValueError(f"No records found in {path}")
     return rows
+
+
+def _supported_kwargs(callable_obj, values: dict) -> dict:
+    """Pass only parameters supported by the installed TRL/Transformers version."""
+    signature = inspect.signature(callable_obj)
+    if any(p.kind == inspect.Parameter.VAR_KEYWORD for p in signature.parameters.values()):
+        return values
+    return {key: value for key, value in values.items() if key in signature.parameters}
+
+
+def _render_dataset(rows: list[dict], tokenizer, Dataset):
+    rendered = [
+        {"text": tokenizer.apply_chat_template(
+            row["messages"], tokenize=False, add_generation_prompt=False
+        )}
+        for row in rows
+    ]
+    return Dataset.from_list(rendered)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", required=True, help="Local model path or permitted Hugging Face model ID")
-    parser.add_argument("--dataset", type=Path, required=True)
+    parser.add_argument("--dataset", type=Path, required=True, help="Training JSONL")
+    parser.add_argument("--eval-dataset", type=Path, help="Optional held-out evaluation JSONL")
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--epochs", type=float, default=1.0)
     parser.add_argument("--learning-rate", type=float, default=2e-4)
@@ -46,17 +62,21 @@ def main() -> int:
 
     if args.epochs <= 0 or args.learning_rate <= 0 or args.batch_size < 1:
         parser.error("epochs, learning rate, and batch size must be positive")
+    if args.gradient_accumulation < 1:
+        parser.error("--gradient-accumulation must be at least 1")
     if args.max_length < 128 or args.max_length > 8192:
         parser.error("--max-length must be between 128 and 8192")
-    if args.lora_rank < 1 or args.lora_rank > 128:
-        parser.error("--lora-rank must be between 1 and 128")
+    if args.lora_rank < 1 or args.lora_rank > 128 or args.lora_alpha < 1:
+        parser.error("LoRA rank must be 1..128 and alpha must be positive")
+    if args.output_dir.exists() and any(args.output_dir.iterdir()):
+        parser.error(f"output directory is not empty: {args.output_dir}")
 
     root = Path(__file__).resolve().parent
     validator = root / "validate_dataset.py"
-    check = subprocess.run(
-        [sys.executable, str(validator), "--input", str(args.dataset)],
-        capture_output=True, text=True,
-    )
+    command = [sys.executable, str(validator), "--input", str(args.dataset)]
+    if args.eval_dataset:
+        command.extend(["--eval", str(args.eval_dataset)])
+    check = subprocess.run(command, capture_output=True, text=True)
     print(check.stdout)
     if check.returncode:
         print(check.stderr, file=sys.stderr)
@@ -72,11 +92,14 @@ def main() -> int:
         print(f"Missing import: {exc}", file=sys.stderr)
         return 3
 
-    rows = load_jsonl(args.dataset)
+    train_rows = load_jsonl(args.dataset)
+    eval_rows = load_jsonl(args.eval_dataset) if args.eval_dataset else None
     tokenizer = AutoTokenizer.from_pretrained(
         args.model, trust_remote_code=args.trust_remote_code
     )
     if tokenizer.pad_token is None:
+        if tokenizer.eos_token is None:
+            raise RuntimeError("Tokenizer has neither pad_token nor eos_token.")
         tokenizer.pad_token = tokenizer.eos_token
     if not getattr(tokenizer, "chat_template", None):
         raise RuntimeError(
@@ -84,13 +107,8 @@ def main() -> int:
             "documented template or add a reviewed template before training."
         )
 
-    def render(row: dict) -> dict:
-        text = tokenizer.apply_chat_template(
-            row["messages"], tokenize=False, add_generation_prompt=False
-        )
-        return {"text": text}
-
-    dataset = Dataset.from_list([render(row) for row in rows])
+    train_dataset = _render_dataset(train_rows, tokenizer, Dataset)
+    eval_dataset = _render_dataset(eval_rows, tokenizer, Dataset) if eval_rows else None
     peft_config = LoraConfig(
         r=args.lora_rank,
         lora_alpha=args.lora_alpha,
@@ -99,44 +117,56 @@ def main() -> int:
         task_type="CAUSAL_LM",
         target_modules="all-linear",
     )
-    training_args = SFTConfig(
-        output_dir=str(args.output_dir),
-        num_train_epochs=args.epochs,
-        learning_rate=args.learning_rate,
-        per_device_train_batch_size=args.batch_size,
-        gradient_accumulation_steps=args.gradient_accumulation,
-        max_length=args.max_length,
-        dataset_text_field="text",
-        packing=False,
-        logging_steps=1,
-        save_strategy="epoch",
-        report_to="none",
-        fp16=False,
-        bf16=False,
-        gradient_checkpointing=True,
-        optim="adamw_torch",
-    )
-    trainer = SFTTrainer(
-        model=args.model,
-        args=training_args,
-        train_dataset=dataset,
-        processing_class=tokenizer,
-        peft_config=peft_config,
-    )
+
+    config_values = {
+        "output_dir": str(args.output_dir),
+        "num_train_epochs": args.epochs,
+        "learning_rate": args.learning_rate,
+        "per_device_train_batch_size": args.batch_size,
+        "gradient_accumulation_steps": args.gradient_accumulation,
+        "max_length": args.max_length,
+        "max_seq_length": args.max_length,
+        "dataset_text_field": "text",
+        "packing": False,
+        "logging_steps": 1,
+        "save_strategy": "epoch",
+        "eval_strategy": "epoch" if eval_dataset else "no",
+        "evaluation_strategy": "epoch" if eval_dataset else "no",
+        "report_to": "none",
+        "fp16": False,
+        "bf16": False,
+        "gradient_checkpointing": True,
+        "optim": "adamw_torch",
+    }
+    training_args = SFTConfig(**_supported_kwargs(SFTConfig, config_values))
+
+    trainer_values = {
+        "model": args.model,
+        "args": training_args,
+        "train_dataset": train_dataset,
+        "eval_dataset": eval_dataset,
+        "processing_class": tokenizer,
+        "tokenizer": tokenizer,
+        "peft_config": peft_config,
+    }
+    trainer = SFTTrainer(**_supported_kwargs(SFTTrainer, trainer_values))
     trainer.train()
     trainer.save_model(str(args.output_dir))
     tokenizer.save_pretrained(str(args.output_dir))
 
     manifest = {
         "base_model": args.model,
-        "dataset": str(args.dataset),
-        "records": len(rows),
+        "train_dataset": str(args.dataset),
+        "eval_dataset": str(args.eval_dataset) if args.eval_dataset else None,
+        "train_records": len(train_rows),
+        "eval_records": len(eval_rows) if eval_rows else 0,
         "epochs": args.epochs,
         "learning_rate": args.learning_rate,
         "lora_rank": args.lora_rank,
         "max_length": args.max_length,
         "adapter_type": "PEFT LoRA",
-        "note": "Evaluate on a separate held-out set before using this adapter.",
+        "trl_config_parameters": list(inspect.signature(SFTConfig).parameters),
+        "note": "Run the held-out evaluation suite and review regressions before using this adapter.",
     }
     args.output_dir.mkdir(parents=True, exist_ok=True)
     (args.output_dir / "nex_training_manifest.json").write_text(
