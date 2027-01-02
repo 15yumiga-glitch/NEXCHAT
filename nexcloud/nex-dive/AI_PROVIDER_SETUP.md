@@ -33,6 +33,7 @@ PowerShell에서 이 폴더로 이동한 다음:
 
     Invoke-RestMethod http://127.0.0.1:8080/health
     Invoke-RestMethod http://127.0.0.1:8765/v1/capabilities
+    Invoke-RestMethod http://127.0.0.1:8765/v1/diagnostics
 
 ## 개인정보와 비용
 
