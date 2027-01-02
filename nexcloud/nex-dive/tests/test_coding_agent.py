@@ -52,7 +52,7 @@ class CodingAgentTests(unittest.TestCase):
         self.assertIn("return 43", result["files"][0]["content"])
 
     def test_repaired_code_must_pass_second_review(self):
-        fixed = proposal("def answer():\\n    return 43\\n")
+        fixed = proposal("def answer():\n    return 43\n")
         with patch.object(coding_agent, "complete", side_effect=[
             (json.dumps(proposal()), "local"),
             (json.dumps({"findings": ["반환값 오류"], "blocking": True}), "critic"),
