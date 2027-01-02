@@ -5,59 +5,83 @@ from unittest.mock import patch
 import coding_agent
 
 
+def proposal(content="def answer():\n    return 42\n"):
+    return {
+        "summary": "작업 구현",
+        "plan": ["구현", "검토"],
+        "files": [{"path": "workspace/answer.py", "content": content}],
+        "tests": ["반환값 확인"],
+        "risks": [],
+    }
+
+
 class CodingAgentTests(unittest.TestCase):
-    def test_returns_bounded_reviewable_file_proposal(self):
-        model = {
-            "summary": "작업 큐 구현",
-            "plan": ["큐 자료구조 구현", "재시도와 중복 방지 추가"],
-            "files": [{"path": "workspace/job_queue.py", "content": "class JobQueue:\n    pass\n"}],
-            "tests": ["중복 작업 확인"],
-            "risks": ["프로세스 종료 시 저장소 손상 여부"],
-        }
-        with patch.object(coding_agent, "complete", return_value=(json.dumps(model), "local")):
-            result = coding_agent.propose_code("비동기 작업 큐를 구현해")
+    def test_returns_bounded_proposal_and_static_syntax_check(self):
+        with patch.object(coding_agent, "complete", side_effect=[
+            (json.dumps(proposal()), "local"),
+            (json.dumps({"findings": [], "blocking": False}), "critic"),
+        ]):
+            result = coding_agent.propose_code("함수를 구현해")
         self.assertTrue(result["ok"])
         self.assertEqual(result["mode"], "proposal-only")
         self.assertEqual(result["provider"], "local")
-        self.assertEqual(result["files"][0]["path"], "workspace/job_queue.py")
+        self.assertEqual(result["files"][0]["path"], "workspace/answer.py")
+        self.assertEqual(result["static_checks"][0]["check"], "python-ast")
+        self.assertTrue(result["static_checks"][0]["ok"])
+        self.assertEqual(result["review"]["status"], "passed")
         self.assertEqual(result["execution"], "not_started")
 
+    def test_rejects_python_syntax_errors(self):
+        with patch.object(coding_agent, "complete", return_value=(json.dumps(proposal("def broken(:\n pass")), "local")):
+            with self.assertRaisesRegex(RuntimeError, "Python 문법 오류"):
+                coding_agent.propose_code("함수를 구현해")
+
+    def test_repairs_once_when_critic_marks_blocking_issue(self):
+        fixed = proposal("def answer():\n    return 43\n")
+        with patch.object(coding_agent, "complete", side_effect=[
+            (json.dumps(proposal()), "local"),
+            (json.dumps({"findings": ["반환값 오류"], "blocking": True}), "critic"),
+            (json.dumps(fixed), "local"),
+        ]) as mocked:
+            result = coding_agent.propose_code("함수를 구현해")
+        self.assertEqual(mocked.call_count, 3)
+        self.assertEqual(result["review"]["repair_rounds"], 1)
+        self.assertEqual(result["review"]["status"], "repaired_once")
+        self.assertIn("return 43", result["files"][0]["content"])
+
+    def test_critic_failure_is_not_reported_as_passed(self):
+        with patch.object(coding_agent, "complete", side_effect=[
+            (json.dumps(proposal()), "local"),
+            RuntimeError("critic offline"),
+        ]):
+            result = coding_agent.propose_code("함수를 구현해")
+        self.assertEqual(result["review"]["status"], "unavailable")
+
     def test_rejects_path_traversal(self):
-        model = {
-            "summary": "bad",
-            "files": [{"path": "workspace/../../agent.py", "content": "x"}],
-        }
-        with patch.object(coding_agent, "complete", return_value=(json.dumps(model), "local")):
+        bad = proposal()
+        bad["files"][0]["path"] = "workspace/../../agent.py"
+        with patch.object(coding_agent, "complete", return_value=(json.dumps(bad), "local")):
             with self.assertRaises(ValueError):
                 coding_agent.propose_code("테스트")
 
     def test_rejects_absolute_paths(self):
-        model = {
-            "summary": "bad",
-            "files": [{"path": "C:/Users/test.py", "content": "x"}],
-        }
-        with patch.object(coding_agent, "complete", return_value=(json.dumps(model), "local")):
+        bad = proposal()
+        bad["files"][0]["path"] = "C:/Users/test.py"
+        with patch.object(coding_agent, "complete", return_value=(json.dumps(bad), "local")):
             with self.assertRaises(ValueError):
                 coding_agent.propose_code("테스트")
 
     def test_rejects_duplicate_paths(self):
-        model = {
-            "summary": "duplicate",
-            "files": [
-                {"path": "workspace/a.py", "content": "a"},
-                {"path": "workspace/a.py", "content": "b"},
-            ],
-        }
-        with patch.object(coding_agent, "complete", return_value=(json.dumps(model), "local")):
+        bad = proposal()
+        bad["files"].append(dict(bad["files"][0]))
+        with patch.object(coding_agent, "complete", return_value=(json.dumps(bad), "local")):
             with self.assertRaises(RuntimeError):
                 coding_agent.propose_code("테스트")
 
     def test_rejects_too_many_files(self):
-        model = {
-            "summary": "too many",
-            "files": [{"path": f"workspace/f{i}.py", "content": "x"} for i in range(6)],
-        }
-        with patch.object(coding_agent, "complete", return_value=(json.dumps(model), "local")):
+        bad = proposal()
+        bad["files"] = [{"path": f"workspace/f{i}.txt", "content": "x"} for i in range(6)]
+        with patch.object(coding_agent, "complete", return_value=(json.dumps(bad), "local")):
             with self.assertRaises(RuntimeError):
                 coding_agent.propose_code("테스트")
 
