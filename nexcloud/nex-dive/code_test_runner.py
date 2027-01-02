@@ -50,7 +50,7 @@ def run_workspace_tests(paths: object, *, confirmed: bool, workspace_root: str |
     if len(set(selected)) != len(selected):
         raise ValueError("중복된 테스트 파일이 있어.")
 
-    command = [sys.executable, "-I", "-m", "unittest", *[str(p) for p in selected], "-v"]
+    command = [sys.executable, "-I", *[str(p) for p in selected]]
     env = {"PATH": os.environ.get("PATH", ""), "PYTHONIOENCODING": "utf-8"}
     try:
         completed = subprocess.run(
