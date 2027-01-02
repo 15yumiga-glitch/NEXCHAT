@@ -124,6 +124,27 @@ class AgentApiTests(unittest.TestCase):
             self.request_json("/v1/actions/search-web", {"query": ""})
         self.assertEqual(caught.exception.code, 400)
 
+    def test_code_plan_endpoint_returns_reviewable_proposal(self):
+        fake = {
+            "ok": True, "mode": "proposal-only", "provider": "nex-dive-local",
+            "summary": "작업 큐 구현",
+            "plan": ["큐 구현"],
+            "files": [{"path": "workspace/job_queue.py", "content": "class JobQueue: pass"}],
+            "tests": ["중복 방지"], "risks": [],
+            "execution": "not_started",
+        }
+        with patch.object(self.agent, "propose_code", return_value=fake) as proposer:
+            result = self.request_json("/v1/code/plan", {"task": "비동기 작업 큐를 구현해"})
+        self.assertEqual(result["mode"], "proposal-only")
+        self.assertEqual(result["files"][0]["path"], "workspace/job_queue.py")
+        proposer.assert_called_once_with("비동기 작업 큐를 구현해")
+
+    def test_code_plan_endpoint_rejects_invalid_task(self):
+        with patch.object(self.agent, "propose_code", side_effect=ValueError("작업 설명 오류")):
+            with self.assertRaises(HTTPError) as caught:
+                self.request_json("/v1/code/plan", {"task": ""})
+        self.assertEqual(caught.exception.code, 400)
+
     def test_local_chat_endpoint_returns_model_reply(self):
         with patch.object(self.agent, "chat_reply", return_value="안녕! 무엇을 도와줄까?"):
             result = self.request_json("/v1/chat", {"messages": [{"role": "user", "content": "안녕"}]})
