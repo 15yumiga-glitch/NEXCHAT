@@ -43,7 +43,7 @@ workspace/ 상대 경로, 최대 5개 파일, 파일당 12000자, 전체 40000�
 def _validate_path(path: object) -> str:
     if not isinstance(path, str) or not path or len(path) > 180:
         raise ValueError("파일 경로가 올바르지 않아.")
-    if "\\\\" in path or path.startswith("/") or re.match(r"^[A-Za-z]:", path):
+    if "\\" in path or path.startswith("/") or re.match(r"^[A-Za-z]:", path):
         raise ValueError("workspace 내부의 상대 경로만 허용해.")
     parts = path.split("/")
     if parts[0] != "workspace" or any(p in {"", ".", ".."} for p in parts):
