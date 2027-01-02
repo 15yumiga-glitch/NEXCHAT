@@ -5,7 +5,8 @@ NEX DIVE는 Windows용 독립형 개인 AI 에이전트 프로젝트다. ChatGPT
 ## 핵심 구조
 
 - agent.py: 127.0.0.1:8765에서 동작하는 로컬 에이전트 API
-- coding_agent.py: 로컬 모델 기반 코드 생성, 독립 비평 모델 검토, 차단성 문제 1회 수정, Python AST 문법 검사. 제안은 자동 저장·실행하지 않음\n- code_workspace.py: 사용자가 명시적으로 확인한 코드 제안만 workspace/ 아래 새 파일로 생성. 기존 파일 덮어쓰기·코드 실행은 금지
+- coding_agent.py: 로컬 모델 기반 코드 생성, 독립 비평 모델 검토, 차단성 문제 1회 수정, Python AST 문법 검사. 제안은 자동 저장·실행하지 않음
+- code_workspace.py: 사용자가 명시적으로 확인한 코드 제안만 workspace/ 아래 새 파일로 생성. 기존 파일 덮어쓰기·코드 실행은 금지
 - brain.py / planner.py: 요청 분류, 자연어 작업 계획, 허용된 작업 검증
 - expert_council.py: 기본 모델 또는 역할별 로컬 모델을 계획가·조사자·비평가·종합가로 연결해 다중 관점 분석
 - deep_research.py: 검색 질문 계획 → 여러 검색 병렬 수행 → 중복 출처 제거 → 공개 HTML 페이지 본문 읽기 → 전문가 패널로 근거 기반 종합
