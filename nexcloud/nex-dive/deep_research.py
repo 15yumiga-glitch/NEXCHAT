@@ -98,11 +98,32 @@ def research(task: str, timeout: int = 25) -> dict:
     quality_by_id = {item["sourceId"]: item for item in source_quality["sources"]}
     for index, source in enumerate(sources, 1):
         source["quality"] = quality_by_id.get(index, {})
-    evidence = "\n\n".join(
-        f"[출처 {i}] {x['title']}\n페이지 제목: {x.get('pageTitle', '')}\n본문: {x.get('pageText', '') or x['snippet']}\nURL: {x['url']}\n검색어: {x['query']}\n읽기 상태: {x.get('pageRead', 'not-read')}\n검증 메모: {', '.join(x.get('quality', {}).get('flags', [])) or '관찰된 경고 없음'}"
-        for i, x in enumerate(sources, 1)
-    )[:MAX_EVIDENCE]
-    evidence += "\n\n출처 품질 점검 한계: HTTPS는 사실성을 보장하지 않으며, 도메인 이름만으로 신뢰도를 단정하지 마. 각 주장을 본문 근거 및 독립 출처와 대조해."
+    # Give every retrieved source a fair evidence budget; a global slice can
+    # otherwise discard all later independent sources.
+    per_source_budget = max(250, MAX_EVIDENCE // max(1, len(sources)))
+    evidence_parts = []
+    for i, source in enumerate(sources, 1):
+        body = source.get("pageText") or source.get("snippet", "")
+        if not isinstance(body, str):
+            body = ""
+        quality_flags = source.get("quality", {}).get("flags", [])
+        evidence_parts.append(
+            f"[출처 {i}] {source.get('title', '')}\\n"
+            f"페이지 제목: {source.get('pageTitle', '')}\\n"
+            f"본문 근거: {body[:per_source_budget]}\\n"
+            f"URL: {source.get('url', '')}\\n"
+            f"검색어: {source.get('query', '')}\\n"
+            f"읽기 상태: {source.get('pageRead', 'not-read')}\\n"
+            f"검증 메모: {', '.join(quality_flags) if quality_flags else '관찰된 경고 없음'}"
+        )
+    evidence = "\\n\\n".join(evidence_parts)[:MAX_EVIDENCE]
+    evidence += (
+        "\\n\\n조사 규칙: 핵심 사실 주장마다 [출처 번호]를 붙여. "
+        "서로 독립된 도메인에서 같은 주장이 확인되는지 비교하고, "
+        "상충하는 내용과 근거가 부족한 내용은 명시해. "
+        "검색 발췌와 실제 페이지 본문을 구분해. "
+        "HTTPS는 사실성을 보장하지 않으며 도메인 이름만으로 신뢰도를 단정하지 마."
+    )
     analysis = analyze_task(task.strip(), evidence=evidence, timeout=timeout + 35)
     return {
         "ok": True,
