@@ -13,6 +13,7 @@ from model_router import complete
 from learning import ALLOWED_APPS
 from screen_control import validate_key
 from practice import simulate_plan
+from reasoning_memory import relevant_lessons
 
 DEFAULT_MODEL = "local-model"
 MAX_ACTIONS = 5
@@ -43,7 +44,7 @@ SYSTEM_PROMPT = """너는 NEX DIVE의 범용 요청 분석 및 작업 계획 엔
 - 게임의 공격/조준/사격/전투 자동화는 제안하지 마.
 JSON 외의 문장은 출력하지 마."""
  
-def build_planner_payload(text: str, model: str | None = None) -> dict:
+def build_planner_payload(text: str, model: str | None = None, lessons: list[dict] | None = None) -> dict:
     if not isinstance(text, str) or not text.strip() or len(text) > 500:
         raise ValueError("작업 요청은 1~500자로 입력해 줘.")
     selected = model or os.environ.get("NEX_DIVE_LOCAL_MODEL_ID", DEFAULT_MODEL)
