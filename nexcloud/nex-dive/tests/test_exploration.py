@@ -44,10 +44,17 @@ class ExplorationTests(unittest.TestCase):
                 "status": "continue", "action": "move_forward", "duration_ms": 5000, "reason": "x",
             }))
 
-    def test_uncertain_must_stop(self):
+    def test_uncertain_can_continue_search_when_target_is_not_visible(self):
+        result = validate_exploration_decision(json.dumps({
+            "status": "uncertain", "action": "look_left", "duration_ms": 200, "reason": "아직 목표가 보이지 않아.",
+        }, ensure_ascii=False))
+        self.assertEqual(result["status"], "uncertain")
+        self.assertEqual(result["action"], "look_left")
+
+    def test_uncertain_still_rejects_stop_without_found(self):
         with self.assertRaises(ValueError):
             validate_exploration_decision(json.dumps({
-                "status": "uncertain", "action": "look_left", "duration_ms": 200, "reason": "x",
+                "status": "uncertain", "action": "stop", "duration_ms": 0, "reason": "x",
             }))
 
     @patch("exploration.complete_with_image", return_value=(json.dumps({
