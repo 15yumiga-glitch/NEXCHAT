@@ -52,6 +52,27 @@ class PlannerTests(unittest.TestCase):
                 "actions": [{"action": "press-key", "key": "CTRL+ALT+DELETE"}],
             }))
 
+    @patch("planner.complete", side_effect=[
+        ("not json", "nex-dive-local"),
+        (json.dumps({"reply": "계산기를 열게.", "actions": [
+            {"action": "open-app", "app": "calculator"}
+        ]}), "nex-dive-local"),
+    ])
+    def test_invalid_model_plan_gets_one_bounded_repair(self, mocked_complete):
+        result = plan_user_request("계산기 열어")
+        self.assertEqual(result["plan"][0]["app"], "calculator")
+        self.assertEqual(result["repair_attempts"], 1)
+        self.assertEqual(mocked_complete.call_count, 2)
+
+    @patch("planner.complete", side_effect=[
+        ("not json", "nex-dive-local"),
+        ("still not json", "nex-dive-local"),
+    ])
+    def test_invalid_repair_fails_closed(self, mocked_complete):
+        with self.assertRaisesRegex(RuntimeError, "1회 수정도 통과"):
+            plan_user_request("계산기 열어")
+        self.assertEqual(mocked_complete.call_count, 2)
+
     @patch("planner.complete", return_value=(json.dumps({
         "reply": "계산기를 열게.",
         "actions": [{"action": "open-app", "app": "calculator"}],
