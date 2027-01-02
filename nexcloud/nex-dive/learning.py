@@ -45,6 +45,7 @@ APP_LABELS = {
     "계산기": "calculator", "calculator": "calculator",
     "그림판": "paint", "paint": "paint",
     "파일 탐색기": "explorer", "탐색기": "explorer", "explorer": "explorer",
+    "뮤즈스코어": "musescore", "musescore": "musescore", "muse score": "musescore",
 }
 KEY_LABELS = {
     "enter": "ENTER", "엔터": "ENTER", "엔터키": "ENTER",
