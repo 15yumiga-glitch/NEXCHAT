@@ -1,6 +1,6 @@
 """NEX DIVE local Windows agent with bounded learned routines."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import json, platform, subprocess, webbrowser
+import json, os, platform, subprocess, webbrowser
 from urllib.parse import quote_plus
 from datetime import datetime, timezone
 from learning import ALLOWED_APPS, LearningStore, interpret, normalize_key
