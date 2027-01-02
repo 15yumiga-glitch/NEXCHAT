@@ -81,6 +81,13 @@ def _plan_queries(task: str, timeout: int, max_queries: int) -> list[str]:
     return clean
 
 
+def _page_read_plan(max_page_reads: int, max_pages_per_site: int, max_site_seeds: int = 6) -> tuple[int, int]:
+    """Return (site seeds, total seed URLs) without exceeding the page budget."""
+    site_seeds = min(max_site_seeds, max_page_reads // max_pages_per_site)
+    seed_urls = max_page_reads - site_seeds * (max_pages_per_site - 1)
+    return site_seeds, max(0, seed_urls)
+
+
 def _host(url: str) -> str:
     try:
         return (urlsplit(url).hostname or "").lower().removeprefix("www.")
@@ -149,12 +156,8 @@ def research(task: str, timeout: int = 25) -> dict:
 
     # The budget counts actual pages, not just seed URLs. Reserve room for
     # bounded same-site expansion before selecting one-page seed targets.
-    site_seed_count = min(
-        6,
-        limits["max_page_reads"] // limits["max_pages_per_site"],
-    )
-    page_target_count = limits["max_page_reads"] - (
-        site_seed_count * (limits["max_pages_per_site"] - 1)
+    site_seed_count, page_target_count = _page_read_plan(
+        limits["max_page_reads"], limits["max_pages_per_site"]
     )
     page_targets = sources[:page_target_count]
 
