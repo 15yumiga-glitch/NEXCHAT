@@ -1,4 +1,4 @@
-"""Local-only conversational replies for NEX DIVE through Ollama."""
+"""Conversational replies through the NEX DIVE local reasoning engine."""
 from __future__ import annotations
 
 import json
@@ -7,7 +7,7 @@ import re
 from urllib.request import Request, urlopen
 from model_router import complete
 
-DEFAULT_CHAT_MODEL = "llama3.2:3b"
+DEFAULT_CHAT_MODEL = "local-model"
 SYSTEM_PROMPT = (
     "너는 Windows PC에서 실행되는 개인 비서 NEX DIVE야. 한국어로 자연스럽고 "
     "간결하게 답해. 사용자가 질문하면 답하고, 모르는 것은 모른다고 말해. "
@@ -18,9 +18,9 @@ SYSTEM_PROMPT = (
 
 
 def build_chat_payload(messages: list[dict], model: str | None = None, observations: list[dict] | None = None) -> dict:
-    selected = model or os.environ.get("NEX_DIVE_CHAT_MODEL", DEFAULT_CHAT_MODEL)
+    selected = model or os.environ.get("NEX_DIVE_LOCAL_MODEL_ID", DEFAULT_CHAT_MODEL)
     if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,80}", selected):
-        raise ValueError("Invalid local chat model name.")
+        raise ValueError("로컬 AI 모델 ID가 올바르지 않아.")
     if not isinstance(messages, list):
         raise ValueError("대화 기록 형식이 올바르지 않아.")
     clean = []
