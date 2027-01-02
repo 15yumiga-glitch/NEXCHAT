@@ -67,6 +67,33 @@ class _TextExtractor(HTMLParser):
 
 
 
+
+def _extract_rendered_content(page) -> tuple[str, str]:
+    """Prefer the article/main region and discard common page chrome."""
+    result = page.evaluate("""() => {
+      const selectors = ['main', 'article', '[role="main"]', '#content', '.content', '.post-content'];
+      let root = null;
+      for (const selector of selectors) {
+        const candidate = document.querySelector(selector);
+        if (candidate && (candidate.innerText || '').trim().length > 120) {
+          root = candidate;
+          break;
+        }
+      }
+      const source = root || document.body;
+      if (!source) return {title: document.title || '', text: ''};
+      const clone = source.cloneNode(true);
+      clone.querySelectorAll('nav, footer, header, aside, form, script, style, noscript, [aria-hidden="true"], [hidden]')
+        .forEach(node => node.remove());
+      clone.querySelectorAll('*').forEach(node => {
+        const style = window.getComputedStyle(node);
+        if (style.display === 'none' || style.visibility === 'hidden') node.remove();
+      });
+      return {title: document.title || '', text: clone.innerText || clone.textContent || ''};
+    }""")
+    return str(result.get("title", ""))[:300], str(result.get("text", ""))
+
+
 def _read_with_browser(url: str, timeout: int = 20) -> dict:
     """Render JS pages and perform bounded incremental scrolling for lazy/infinite content."""
     try:
@@ -120,10 +147,17 @@ def _read_with_browser(url: str, timeout: int = 20) -> dict:
             for _ in range(max_scroll_rounds):
                 if time.monotonic() - started >= max_seconds:
                     break
-                metrics = page.evaluate("""() => ({
-                    height: Math.max(document.body?.scrollHeight || 0, document.documentElement?.scrollHeight || 0),
-                    textLength: (document.body?.innerText || '').length
-                })""")
+                metrics = page.evaluate("""() => {
+                    const nodes = [document.scrollingElement, ...document.querySelectorAll('*')];
+                    const scrollable = nodes.filter(el => el && el.scrollHeight > el.clientHeight + 80)
+                      .sort((a, b) => (b.scrollHeight - b.clientHeight) - (a.scrollHeight - a.clientHeight))[0];
+                    return {
+                      height: Math.max(document.body?.scrollHeight || 0, document.documentElement?.scrollHeight || 0,
+                        scrollable?.scrollHeight || 0),
+                      textLength: (document.body?.innerText || '').length,
+                      scrollTop: scrollable?.scrollTop || 0
+                    };
+                }""")
                 height = int(metrics.get("height", 0))
                 length = int(metrics.get("textLength", 0))
                 if height == previous_height and length == previous_length:
@@ -133,12 +167,17 @@ def _read_with_browser(url: str, timeout: int = 20) -> dict:
                 if stable_rounds >= 2:
                     break
                 previous_height, previous_length = height, length
-                page.evaluate("window.scrollTo(0, Math.max(document.body.scrollHeight, document.documentElement.scrollHeight))")
+                page.evaluate("""() => {
+                    const nodes = [document.scrollingElement, ...document.querySelectorAll('*')];
+                    const scrollable = nodes.filter(el => el && el.scrollHeight > el.clientHeight + 80)
+                      .sort((a, b) => (b.scrollHeight - b.clientHeight) - (a.scrollHeight - a.clientHeight))[0];
+                    if (scrollable) scrollable.scrollTo(0, scrollable.scrollHeight);
+                    else window.scrollTo(0, Math.max(document.body.scrollHeight, document.documentElement.scrollHeight));
+                }""")
                 page.wait_for_timeout(650)
                 scroll_rounds += 1
 
-            title = page.title()[:300]
-            body_text = page.locator("body").inner_text(timeout=3000)
+            title, body_text = _extract_rendered_content(page)
             text = "\\n".join(line.strip() for line in body_text.splitlines() if line.strip())
             if not text.strip():
                 raise RuntimeError("브라우저 렌더링 후에도 읽을 수 있는 본문이 없어.")
@@ -189,9 +228,9 @@ def read_webpage(url: str, timeout: int = 12) -> dict:
     if needs_render:
         try:
             return _read_with_browser(final_url, timeout=min(timeout + 8, 25))
-        except (RuntimeError, ValueError, OSError):
+        except Exception as exc:
             if not text:
-                raise
+                raise RuntimeError(f"브라우저로 페이지를 읽지 못했어: {type(exc).__name__}") from exc
     if not text:
         raise RuntimeError("읽을 수 있는 본문 텍스트가 없어. 로그인이나 JavaScript 렌더링이 필요한 페이지일 수 있어.")
     return {
