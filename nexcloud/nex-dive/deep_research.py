@@ -75,8 +75,8 @@ def research(task: str, timeout: int = 25) -> dict:
                 site = read_site_pages(source["url"], max_pages=3, timeout=timeout)
                 readable = [page for page in site["pages"] if page.get("ok", True) and page.get("text")]
                 source["pageTitle"] = readable[0].get("title", source["title"]) if readable else source["title"]
-                source["pageText"] = "\\n\\n".join(
-                    f"[페이지: {page.get('url', '')}]\\n{page.get('text', '')}" for page in readable
+                source["pageText"] = "\n\n".join(
+                    f"[페이지: {page.get('url', '')}]\n{page.get('text', '')}" for page in readable
                 )[:5000]
                 source["relatedPagesRead"] = len(readable)
             else:
