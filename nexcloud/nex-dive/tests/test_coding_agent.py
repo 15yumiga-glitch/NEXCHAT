@@ -45,7 +45,7 @@ class CodingAgentTests(unittest.TestCase):
             (json.dumps({"findings": [], "blocking": False}), "critic"),
         ]) as mocked:
             result = coding_agent.propose_code("함수를 구현해")
-        self.assertEqual(mocked.call_count, 3)
+        self.assertEqual(mocked.call_count, 4)
         self.assertEqual(result["review"]["repair_rounds"], 1)
         self.assertEqual(result["review"]["status"], "passed_after_repair")
         self.assertTrue(result["ok"])
