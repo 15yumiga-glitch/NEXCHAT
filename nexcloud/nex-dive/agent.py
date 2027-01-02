@@ -16,6 +16,7 @@ from expert_council import analyze_task
 from deep_research import research
 from web_search import fetch_search_results, summarize_search_results
 from diagnostics import collect_diagnostics
+from page_reader import read_webpage
 
 HOST, PORT, SERVICE, MAX_BODY = "127.0.0.1", 8765, "NEX DIVE AGENT", 8192
 store = LearningStore()
@@ -59,6 +60,12 @@ class Handler(BaseHTTPRequestHandler):
         if not self.is_local_request(): return self.send_json(403, {"error":"LOCAL_ONLY"})
         payload, error = self.read_payload()
         if error: return self.send_json(400, {"error":error})
+        if self.path == "/v1/read-webpage":
+            try:
+                result = read_webpage(payload.get("url", ""))
+            except (RuntimeError, ValueError) as exc:
+                return self.send_json(502 if isinstance(exc, RuntimeError) else 400, {"ok": False, "error": str(exc)})
+            return self.send_json(200, result)
         if self.path == "/v1/research":
             try:
                 result = research(payload.get("task", ""))
