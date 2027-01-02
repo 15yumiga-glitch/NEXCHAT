@@ -7,6 +7,7 @@ from model_router import complete
 from web_search import fetch_search_results
 from expert_council import analyze_task
 from page_reader import read_webpage, read_site_pages
+from source_verification import inspect_sources
 
 MAX_QUERY = 240
 MAX_SOURCES = 12
@@ -93,10 +94,15 @@ def research(task: str, timeout: int = 25) -> dict:
     with ThreadPoolExecutor(max_workers=4) as pool:
         sources = list(pool.map(_read_source, enumerate(sources[:MAX_PAGE_READS])))
 
+    source_quality = inspect_sources(sources)
+    quality_by_id = {item["sourceId"]: item for item in source_quality["sources"]}
+    for index, source in enumerate(sources, 1):
+        source["quality"] = quality_by_id.get(index, {})
     evidence = "\n\n".join(
-        f"[출처 {i}] {x['title']}\n페이지 제목: {x.get('pageTitle', '')}\n본문: {x.get('pageText', '') or x['snippet']}\nURL: {x['url']}\n검색어: {x['query']}\n읽기 상태: {x.get('pageRead', 'not-read')}"
+        f"[출처 {i}] {x['title']}\n페이지 제목: {x.get('pageTitle', '')}\n본문: {x.get('pageText', '') or x['snippet']}\nURL: {x['url']}\n검색어: {x['query']}\n읽기 상태: {x.get('pageRead', 'not-read')}\n검증 메모: {', '.join(x.get('quality', {}).get('flags', [])) or '관찰된 경고 없음'}"
         for i, x in enumerate(sources, 1)
     )[:MAX_EVIDENCE]
+    evidence += "\n\n출처 품질 점검 한계: HTTPS는 사실성을 보장하지 않으며, 도메인 이름만으로 신뢰도를 단정하지 마. 각 주장을 본문 근거 및 독립 출처와 대조해."
     analysis = analyze_task(task.strip(), evidence=evidence, timeout=timeout + 35)
     return {
         "ok": True,
@@ -104,6 +110,7 @@ def research(task: str, timeout: int = 25) -> dict:
         "pageReadCount": sum(1 for item in sources if item.get("pageRead") == "full-html-text"),
         "queries": queries,
         "sources": sources,
+        "sourceQuality": source_quality,
         "answer": analysis["answer"],
         "analysisMode": analysis["mode"],
         "provider": analysis["provider"],
