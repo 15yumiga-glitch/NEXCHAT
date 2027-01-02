@@ -10,6 +10,7 @@ from practice import PracticeStore, run_self_practice, simulate_plan
 from chat import chat_reply
 from observation_memory import recent_observations
 from planner import plan_user_request
+from autonomous_task import run_autonomous_task
 from model_router import provider_config
 from coding_agent import propose_code
 from code_workspace import apply_code_proposal
@@ -121,6 +122,12 @@ class Handler(BaseHTTPRequestHandler):
             except (RuntimeError, ValueError) as exc:
                 return self.send_json(503 if isinstance(exc, RuntimeError) else 400, {"ok": False, "error": str(exc)})
             return self.send_json(200, result)
+        if self.path == "/v1/auto-task":
+            try:
+                result = run_autonomous_task(payload.get("task", ""))
+            except (RuntimeError, ValueError) as exc:
+                return self.send_json(503 if isinstance(exc, RuntimeError) else 400, {"ok": False, "error": str(exc)})
+            return self.send_json(200 if result.get("ok") else 422, result)
         if self.path == "/v1/analyze":
             try:
                 result = analyze_task(payload.get("task", ""), payload.get("evidence", ""))
@@ -144,9 +151,9 @@ class Handler(BaseHTTPRequestHandler):
             result = think(text, store, practice_store)
             if not result.get("ok") and result.get("intent") == "unknown":
                 try:
-                    result = plan_user_request(text)
+                    result = run_autonomous_task(text)
                 except (RuntimeError, ValueError):
-                    # Keep the deterministic baseline response when the local model server is unavailable.
+                    # Keep the deterministic baseline response when the local model or search service is unavailable.
                     pass
             if result.get("ok") and result.get("plan"):
                 try:
