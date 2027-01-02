@@ -147,13 +147,29 @@ def propose_code(task: str) -> dict:
             ], timeout=180, json_mode=True, temperature=0.1, max_tokens=7000)
             proposal = _validate_proposal(_decode_json(repair_raw, "코드 수정"))
             repair_rounds = 1
-            review_status = "repaired_once"
+            # A repaired proposal is not accepted until an independent second review passes.
+            verify_raw, _ = complete([
+                {"role": "system", "content": CRITIC_PROMPT},
+                {"role": "user", "content": json.dumps(
+                    {"task": task, "proposal": proposal, "prior_findings": findings},
+                    ensure_ascii=False
+                )},
+            ], timeout=120, json_mode=True, temperature=0.1, max_tokens=1800, profile="critic")
+            verify = _decode_json(verify_raw, "수정 코드 재검토")
+            verify_findings = verify.get("findings", [])
+            verify_blocking = verify.get("blocking", False)
+            if (not isinstance(verify_findings, list) or len(verify_findings) > 20
+                    or any(not isinstance(item, str) or len(item) > 500 for item in verify_findings)
+                    or not isinstance(verify_blocking, bool)):
+                raise RuntimeError("수정 코드 재검토 결과의 형식이 올바르지 않아.")
+            findings = verify_findings
+            review_status = "blocking_findings" if verify_blocking or findings else "passed_after_repair"
     except (RuntimeError, ValueError):
         # A failed critic must never be reported as a successful review.
         review_status = "unavailable"
 
     return {
-        "ok": True, "mode": "proposal-only", "provider": provider,
+        "ok": review_status in {"passed", "passed_after_repair"}, "mode": "proposal-only", "provider": provider,
         **proposal,
         "review": {
             "status": review_status,
@@ -162,5 +178,5 @@ def propose_code(task: str) -> dict:
             "execution_performed": False,
         },
         "execution": "not_started",
-        "notice": "코드는 검토용 제안이야. 자동 저장·실행·테스트하지 않았어. Python 문법 검사만 수행했어.",
+        "notice": ("코드 리뷰와 재검토를 통과했어. 그래도 저장·실행·테스트는 하지 않았어." if review_status in {"passed", "passed_after_repair"} else "코드 리뷰가 완료되지 않았거나 차단 문제가 남아 있어. 적용하지 말고 findings를 먼저 해결해야 해."),
     }
