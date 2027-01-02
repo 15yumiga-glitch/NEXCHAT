@@ -6,10 +6,12 @@ from concurrent.futures import ThreadPoolExecutor
 from model_router import complete
 from web_search import fetch_search_results
 from expert_council import analyze_task
+from page_reader import read_webpage
 
 MAX_QUERY = 240
 MAX_SOURCES = 12
 MAX_EVIDENCE = 7000
+MAX_PAGE_READS = 12
 
 
 def _plan_queries(task: str, timeout: int) -> list[str]:
@@ -65,14 +67,30 @@ def research(task: str, timeout: int = 25) -> dict:
                 break
         if len(sources) >= MAX_SOURCES:
             break
+    # Read actual public HTML pages, not just search-engine snippets.
+    def _read_source(source):
+        try:
+            page = read_webpage(source["url"], timeout=timeout)
+            source["pageTitle"] = page["title"]
+            source["pageText"] = page["text"][:5000]
+            source["pageRead"] = "full-html-text"
+        except (RuntimeError, ValueError) as exc:
+            source["pageRead"] = "snippet-fallback"
+            source["pageReadError"] = str(exc)[:240]
+        return source
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        sources = list(pool.map(_read_source, sources[:MAX_PAGE_READS]))
+
     evidence = "\n\n".join(
-        f"[출처 {i}] {x['title']}\n검색 발췌: {x['snippet']}\nURL: {x['url']}\n검색어: {x['query']}"
+        f"[출처 {i}] {x['title']}\n페이지 제목: {x.get('pageTitle', '')}\n본문: {x.get('pageText', '') or x['snippet']}\nURL: {x['url']}\n검색어: {x['query']}\n읽기 상태: {x.get('pageRead', 'not-read')}"
         for i, x in enumerate(sources, 1)
     )[:MAX_EVIDENCE]
     analysis = analyze_task(task.strip(), evidence=evidence, timeout=timeout + 35)
     return {
         "ok": True,
         "mode": "iterative-web-research",
+        "pageReadCount": sum(1 for item in sources if item.get("pageRead") == "full-html-text"),
         "queries": queries,
         "sources": sources,
         "answer": analysis["answer"],
