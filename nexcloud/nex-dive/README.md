@@ -8,7 +8,9 @@ NEX DIVE는 Windows용 독립형 개인 AI 에이전트 프로젝트다. ChatGPT
 - brain.py / planner.py: 요청 분류, 자연어 작업 계획, 허용된 작업 검증
 - expert_council.py: 기본 모델 또는 역할별 로컬 모델을 계획가·조사자·비평가·종합가로 연결해 다중 관점 분석
 - deep_research.py: 검색 질문 계획 → 여러 검색 병렬 수행 → 중복 출처 제거 → 공개 HTML 페이지 본문 읽기 → 전문가 패널로 근거 기반 종합
-- page_reader.py: 공개 HTTP/HTTPS 페이지의 정적 HTML 추출과 선택형 Chromium 렌더링, 제한된 자동 스크롤, 요청별 내부망 차단, 크기·시간 제한
+- page_reader.py: JavaScript 렌더링, 최대 40회/90초 범위의 설정 가능한 자동 스크롤, 동일 사이트 내부 링크 탐색, 내부망 차단
+- document_reader.py: 로컬/PDF URL의 텍스트 추출 (최대 200페이지, 30MB, 스캔 PDF OCR 제외)
+- browser_session.py: 사용자가 직접 로그인하는 전용 Chromium 프로필을 선택적으로 생성
 - model_router.py: PC의 llama.cpp 서버(기본 127.0.0.1:8080)에만 연결하는 추론 게이트웨이
 - vision.py / exploration.py: 로컬 멀티모달 모델을 이용한 화면 이해와 제한된 단계별 탐색
 - learning.py / practice.py / observation_memory.py: 사용자 루틴, 연습 예시, 텍스트 관찰 메모
@@ -37,7 +39,7 @@ NEX DIVE는 Windows용 독립형 개인 AI 에이전트 프로젝트다. ChatGPT
 
     .\start_nex_dive.bat
 
-음성 기능을 설치하려면 install_voice.bat 또는 requirements-voice.txt를 사용한다. 음성 인식 모델 파일은 최초 실행 시 로컬에 내려받을 수 있다.
+음성 기능을 설치하려면 install_voice.bat 또는 requirements-voice.txt를 사용한다. 음성 인식 모델 파일은 최초 실행 시 로컬에 내려받을 수 있다. PDF 텍스트 추출은 `python -m pip install -r requirements-pdf.txt`, JS 브라우저와 로그인 세션은 `python -m pip install -r requirements-browser.txt` 및 `python -m playwright install chromium`으로 선택 설치한다.
 
 ## 다른 AI 제품에서 참고한 에이전트 설계
 
@@ -58,12 +60,15 @@ API 호출 요금과 클라우드 계정은 필요하지 않다. 대신 모델 �
 - 한국어 텍스트 대화와 작업 계획: 로컬 모델 서버 필요
 - 음성 입력/출력: 로컬 음성 패키지와 Windows 음성 기능 필요
 - 웹 검색: Bing RSS 결과를 가져와 로컬 모델로 요약
-- 웹페이지 읽기: `POST /v1/read-webpage` 또는 오버레이의 '이 웹페이지 읽어 https://...' 명령으로 공개 HTML 페이지를 읽음. 정적 HTML을 기본으로 읽고, 선택형 Playwright/Chromium이 설치되어 있으면 모든 페이지를 브라우저로 렌더링해 최대 10회 자동 스크롤하며 JavaScript로 추가되는 콘텐츠도 읽음. 브라우저가 없으면 정적 HTML로 대체. 브라우저 요청마다 공개 HTTP(S) 주소인지 검사하고 이미지·미디어·폰트 요청은 차단. 로그인·유료벽·봇 차단·일부 복잡한 사이트는 읽지 못할 수 있고, PDF는 아직 지원하지 않음
+- 웹페이지 읽기: `POST /v1/read-webpage`는 JS 렌더링과 30회 기본 스크롤(최대 40회/90초), 50,000자 추출을 지원. 페이지별 환경 변수로 상한 조정 가능. 브라우저가 없으면 정적 HTML로 대체. 자동 스크롤은 유한하며 사이트가 더 늦게 콘텐츠를 로드하거나 가상화된 목록을 쓰면 일부가 누락될 수 있음.
+- 사이트 탐색: `POST /v1/read-site`는 같은 출처의 내부 링크만 최대 8페이지까지 읽어. 심층 조사는 상위 3개 검색 결과에서 페이지당 최대 3개 관련 페이지를 추가로 읽어 근거에 포함.
+- PDF: `POST /v1/read-document`에 로컬 PDF 경로나 공개 PDF URL을 주면 텍스트 추출. 최대 30MB/200페이지/100,000자. 스캔 이미지 PDF OCR, 암호 PDF는 지원하지 않음.
+- 로그인 사이트: `POST /v1/browser-session/setup`을 실행하면 별도 로컬 Chromium 창이 열려. 사용자가 직접 로그인하고 창을 닫으면 전용 프로필이 저장되고 이후 페이지 읽기에서 사용. 로그인 쿠키는 PC에 저장되며 NEX DIVE가 검색 서비스로 전송하지 않음. CAPTCHA, 유료벽, 사이트 접근 제한을 우회하지 않으며 일부 사이트는 여전히 차단될 수 있음.
 - 화면 설명과 UI 대상 위치 추정: 멀티모달 GGUF 모델 및 mmproj 설정 필요
 - 화면 탐색: 명시적 동의, 선택된 창, 단계별 관찰, 제한된 이동 입력 필요
 - 사용자 루틴 학습: 실행 가능한 루틴과 예시를 로컬 저장; 모델 가중치를 자동 재학습하는 것은 아님
 - 심층 웹 조사: `POST /v1/research`로 검색 질문 계획, 병렬 검색, 중복 출처 정리, 검색 결과에서 발견한 공개 HTML 페이지 최대 12개 본문 읽기, 전문가 패널 종합을 실행. 오버레이에서 '심층 조사해'라고 말하면 실행하고 출처 URL을 표시
-- 다중 전문가 분석: `POST /v1/analyze`에 `{"task":"분석할 요청","evidence":"선택 참고자료"}`를 보내면 계획·조사·비평 관점 3개를 병렬 실행하고 4번째 호출에서 종합. 역할별 URL을 지정하지 않으면 동일한 로컬 모델을 공유하고, 지정하면 서로 다른 로컬 모델 서버를 사용. Claude/Gemini의 비공개 모델 자체를 가져오거나 호출하는 기능은 아님
+- 다중 전문가 분석: `POST /v1/analyze`에 `{"task":"분석할 요청","evidence":"선택 참고자료"}`를 보내면 계획·조사·비평 관점 3개를 병렬 실행하고 4번째 호출에서 종합. `NEX_DIVE_EXPERT_PLANNER/RESEARCHER/CRITIC/SYNTHESIS_URL` 및 `MODEL_ID`를 각각 지정하면 서로 다른 로컬 llama.cpp 서버/모델을 연결. 미설정 역할은 기본 모델을 공유. 외부 상용 모델 API를 자동으로 호출하지 않음.
 - 추론 피드백 기억: 사용자가 명시적으로 제공한 작업 교정·성공/실패 교훈을 로컬 JSON으로 저장하고, 관련성이 높은 항목만 대화 및 계획 프롬프트에 검색해 주입
 - 피드백 API: `POST /v1/reflect`에 `{"task":"작업","lesson":"교훈","outcome":"correction"}` 전달; `GET /v1/memory/lessons`로 확인; `POST /v1/memory/clear`로 삭제
 - 이 피드백 기억은 검색 기반 컨텍스트 학습이며 파운데이션 모델의 가중치를 바꾸는 미세조정/재훈련은 아님
