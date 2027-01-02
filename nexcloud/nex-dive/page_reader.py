@@ -8,9 +8,10 @@ from urllib.error import URLError, HTTPError
 import ipaddress
 import socket
 import time
+import os
 
 MAX_BYTES = 1_500_000
-MAX_TEXT = 12_000
+MAX_TEXT = 50_000
 BLOCKED = {"localhost", "localhost.localdomain"}
 
 
@@ -49,7 +50,11 @@ class _TextExtractor(HTMLParser):
         self.parts = []
         self.in_title = False
         self.title_parts = []
+        self.links = []
     def handle_starttag(self, tag, attrs):
+        if tag == 'a':
+            href = dict(attrs).get('href')
+            if href: self.links.append(href)
         if tag in self.SKIP: self.skip += 1
         if tag == "title": self.in_title = True
         if tag in {"p", "br", "div", "article", "section", "h1", "h2", "h3", "li"}:
@@ -107,11 +112,20 @@ def _read_with_browser(url: str, timeout: int = 20) -> dict:
 
     _validate_url(url)
     started = time.monotonic()
-    max_seconds = max(8, min(int(timeout), 25))
-    max_scroll_rounds = 10
+    max_seconds = max(8, min(int(os.environ.get('NEX_DIVE_MAX_READ_SECONDS', '60')), 90, max(int(timeout), 8)))
+    max_scroll_rounds = max(5, min(int(os.environ.get('NEX_DIVE_MAX_SCROLL_ROUNDS', '30')), 40))
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True)
-        try:
+        browser = None
+        persistent = os.environ.get('NEX_DIVE_ENABLE_BROWSER_SESSION', '').strip() == '1'
+        profile_dir = os.environ.get('NEX_DIVE_BROWSER_PROFILE', '').strip()
+        if persistent and not profile_dir:
+            raise RuntimeError('로그인 세션을 사용하려면 NEX_DIVE_BROWSER_PROFILE에 전용 프로필 폴더를 지정해야 해.')
+        if persistent:
+            context = playwright.chromium.launch_persistent_context(
+                user_data_dir=profile_dir, headless=True, accept_downloads=False,
+                service_workers='block', viewport={'width': 1365, 'height': 900})
+        else:
+            browser = playwright.chromium.launch(headless=True)
             context = browser.new_context(
                 java_script_enabled=True,
                 accept_downloads=False,
@@ -181,17 +195,20 @@ def _read_with_browser(url: str, timeout: int = 20) -> dict:
             text = "\\n".join(line.strip() for line in body_text.splitlines() if line.strip())
             if not text.strip():
                 raise RuntimeError("브라우저 렌더링 후에도 읽을 수 있는 본문이 없어.")
+            links = page.evaluate("""() => Array.from(document.querySelectorAll('a[href]')).map(a => a.href).slice(0, 100)""")
             return {
                 "ok": True, "url": final_url, "title": title,
                 "text": text[:MAX_TEXT], "truncated": len(text) > MAX_TEXT,
-                "characters": min(len(text), MAX_TEXT),
-                "reader": "playwright-rendered-dom", "scrollRounds": scroll_rounds,
+                "characters": min(len(text), MAX_TEXT), "reader": "playwright-rendered-dom",
+                "scrollRounds": scroll_rounds, "links": links,
             }
         finally:
-            browser.close()
+            context.close()
+            if browser:
+                browser.close()
 
 
-def read_webpage(url: str, timeout: int = 12) -> dict:
+def read_webpage(url: str, timeout: int = 45) -> dict:
     """Read visible text from a public HTML page; never execute page scripts."""
     _validate_url(url)
     request = Request(url, headers={
@@ -239,4 +256,34 @@ def read_webpage(url: str, timeout: int = 12) -> dict:
         "truncated": len(text) > MAX_TEXT or len(raw) >= MAX_BYTES,
         "characters": min(len(text), MAX_TEXT),
         "reader": "stdlib-html-text", "scrollRounds": 0,
+        "links": [urljoin(final_url, link) for link in parser.links[:100]],
     }
+
+
+def read_site_pages(url: str, max_pages: int = 6, timeout: int = 45) -> dict:
+    """Read a bounded set of same-origin pages discovered from the starting page."""
+    start = _validate_url(url)
+    origin = (urlsplit(start).scheme, urlsplit(start).hostname, urlsplit(start).port)
+    limit = max(1, min(int(max_pages), 8))
+    queue, seen, pages = [start], set(), []
+    while queue and len(pages) < limit:
+        current = queue.pop(0)
+        if current in seen:
+            continue
+        seen.add(current)
+        try:
+            result = read_webpage(current, timeout=timeout)
+        except (RuntimeError, ValueError) as exc:
+            pages.append({"url": current, "ok": False, "error": str(exc)[:240]})
+            continue
+        pages.append({key: value for key, value in result.items() if key != "links"})
+        for link in result.get("links", []):
+            try:
+                candidate = _validate_url(urljoin(current, link))
+                parsed = urlsplit(candidate)
+                if (parsed.scheme, parsed.hostname, parsed.port) == origin and candidate not in seen and candidate not in queue:
+                    queue.append(candidate)
+            except (ValueError, OSError):
+                continue
+    return {"ok": True, "startUrl": start, "pagesRead": sum(1 for item in pages if item.get("ok", True)),
+            "pageCount": len(pages), "pages": pages, "bounded": True}
