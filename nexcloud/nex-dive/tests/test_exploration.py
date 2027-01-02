@@ -14,6 +14,9 @@ from vision import OLLAMA_CHAT_URL
 class FakeImage:
     size = (640, 360)
 
+    def copy(self):
+        return self
+
     def save(self, buffer, format):
         buffer.write(b"fake-image")
 
