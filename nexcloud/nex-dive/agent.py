@@ -17,7 +17,7 @@ from deep_research import research
 from web_search import fetch_search_results, summarize_search_results
 from diagnostics import collect_diagnostics
 from page_reader import read_webpage, read_site_pages
-from document_reader import read_pdf_file, read_pdf_url
+from document_reader import read_pdf_file, read_pdf_url, analyze_pdf
 from browser_session import open_login_browser, profile_path
 
 HOST, PORT, SERVICE, MAX_BODY = "127.0.0.1", 8765, "NEX DIVE AGENT", 8192
@@ -75,7 +75,7 @@ class Handler(BaseHTTPRequestHandler):
                 source = payload.get("source", "")
                 if not isinstance(source, str) or not source.strip():
                     raise ValueError("PDF 파일 경로나 URL이 필요해.")
-                result = read_pdf_url(source) if source.lower().startswith(("http://", "https://")) else read_pdf_file(source)
+                result = analyze_pdf(source) if payload.get("analyze") else (read_pdf_url(source) if source.lower().startswith(("http://", "https://")) else read_pdf_file(source))
             except (RuntimeError, ValueError, OSError) as exc:
                 return self.send_json(502 if isinstance(exc, RuntimeError) else 400, {"ok": False, "error": str(exc)})
             return self.send_json(200, result)
