@@ -1,4 +1,4 @@
-"""Fetch public search snippets and summarize them using local Ollama."""
+"""Fetch public search snippets and summarize them using the NEX DIVE local model."""
 from __future__ import annotations
 import xml.etree.ElementTree as ET
 from urllib.parse import quote_plus
