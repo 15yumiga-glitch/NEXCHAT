@@ -1538,9 +1538,9 @@ class DiveWindow:
 
     def read_pdf_document(self, source):
         try:
-            result = self.request("/v1/read-document", {"source": source}, timeout=90)
+            result = self.request("/v1/read-document", {"source": source, "analyze": True}, timeout=600)
             self.root.after(0, self.deliver_reply, "NEX DIVE PDF",
-                f"{result.get('pageCount', 0)}페이지 · {result.get('characters', 0)}자\\n\\n{result.get('text', '')[:12000]}")
+                f"{result.get('pageCount', 0)}페이지 · {result.get('characters', 0)}자\\n\\n{result.get('analysis', result.get('text', ''))[:12000]}")
             if result.get("truncated"):
                 self.root.after(0, self.write, "PDF 안내", "표시 길이 제한 때문에 일부 텍스트는 생략했어.")
         except (RuntimeError, ValueError, OSError) as exc:
@@ -1571,8 +1571,8 @@ class DiveWindow:
             if "pdf" in phrase.lower() and any(word in phrase for word in ("읽어", "분석해", "요약해")):
                 match = re.search(r"https?://[^\s<>]+", phrase)
                 if match:
-                    result = self.request("/v1/read-document", {"source": match.group(0).rstrip(".,!?)]}")}, timeout=90)
-                    self.root.after(0, self.deliver_reply, "NEX DIVE PDF", result.get("text", "")[:12000])
+                    result = self.request("/v1/read-document", {"source": match.group(0).rstrip(".,!?)]}"), "analyze": True}, timeout=600)
+                    self.root.after(0, self.deliver_reply, "NEX DIVE PDF", result.get("analysis", result.get("text", ""))[:12000])
                 else:
                     self.root.after(0, self.choose_pdf_document)
                 return
