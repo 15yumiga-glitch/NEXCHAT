@@ -49,6 +49,14 @@ class AgentApiTests(unittest.TestCase):
         with urlopen(request, timeout=3) as response:
             return json.loads(response.read().decode("utf-8"))
 
+    def test_multi_perspective_analysis_endpoint(self):
+        fake = {"ok": True, "mode": "local-multi-perspective", "provider": "nex-dive-local", "perspectives": {"planner": "계획", "researcher": "조사", "critic": "비평"}, "answer": "종합 결과", "model_calls": 4}
+        with patch.object(self.agent, "analyze_task", return_value=fake) as analyze:
+            result = self.request_json("/v1/analyze", {"task": "프로젝트 분석", "evidence": "기초 자료"})
+        self.assertEqual(result["mode"], "local-multi-perspective")
+        self.assertEqual(result["answer"], "종합 결과")
+        analyze.assert_called_once_with("프로젝트 분석", "기초 자료")
+
     def test_search_web_endpoint_fetches_and_summarizes_results(self):
         fake_results = [{"title":"Python tutorial","snippet":"Beginner guide","url":"https://example.com/python"}]
         with patch.object(self.agent.webbrowser, "open_new_tab", return_value=True) as opened, \
