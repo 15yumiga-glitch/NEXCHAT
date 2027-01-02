@@ -7,6 +7,7 @@ NEX DIVE는 Windows용 독립형 개인 AI 에이전트 프로젝트다. ChatGPT
 - agent.py: 127.0.0.1:8765에서 동작하는 로컬 에이전트 API
 - brain.py / planner.py: 요청 분류, 자연어 작업 계획, 허용된 작업 검증
 - expert_council.py: 동일한 로컬 모델을 계획가·조사자·비평가 관점으로 병렬 분석한 뒤 최종 종합(외부 모델 API 미사용)
+- deep_research.py: 검색 질문 계획 → 여러 검색 병렬 수행 → 중복 출처 제거 → 전문가 패널로 근거 기반 종합
 - model_router.py: PC의 llama.cpp 서버(기본 127.0.0.1:8080)에만 연결하는 추론 게이트웨이
 - vision.py / exploration.py: 로컬 멀티모달 모델을 이용한 화면 이해와 제한된 단계별 탐색
 - learning.py / practice.py / observation_memory.py: 사용자 루틴, 연습 예시, 텍스트 관찰 메모
@@ -57,6 +58,7 @@ API 호출 요금과 클라우드 계정은 필요하지 않다. 대신 모델 �
 - 화면 설명과 UI 대상 위치 추정: 멀티모달 GGUF 모델 및 mmproj 설정 필요
 - 화면 탐색: 명시적 동의, 선택된 창, 단계별 관찰, 제한된 이동 입력 필요
 - 사용자 루틴 학습: 실행 가능한 루틴과 예시를 로컬 저장; 모델 가중치를 자동 재학습하는 것은 아님
+- 심층 웹 조사: `POST /v1/research`로 검색 질문 계획, 병렬 검색, 중복 출처 정리, 전문가 패널 종합을 실행. 오버레이에서 '심층 조사해'라고 말하면 실행하고 출처 URL을 표시
 - 다중 전문가 분석: `POST /v1/analyze`에 `{"task":"분석할 요청","evidence":"선택 참고자료"}`를 보내면 계획·조사·비평 관점 3개를 병렬 실행하고 4번째 호출에서 종합. 동일한 로컬 모델을 역할별 프롬프트로 사용하므로 Claude/Gemini 자체 모델을 가져오거나 호출하는 기능은 아님
 - 추론 피드백 기억: 사용자가 명시적으로 제공한 작업 교정·성공/실패 교훈을 로컬 JSON으로 저장하고, 관련성이 높은 항목만 대화 및 계획 프롬프트에 검색해 주입
 - 피드백 API: `POST /v1/reflect`에 `{"task":"작업","lesson":"교훈","outcome":"correction"}` 전달; `GET /v1/memory/lessons`로 확인; `POST /v1/memory/clear`로 삭제
