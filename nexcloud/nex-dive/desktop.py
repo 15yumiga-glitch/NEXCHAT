@@ -4,7 +4,7 @@ from tkinter import messagebox, simpledialog
 from PIL import ImageTk
 from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen, press_key, press_navigation_key_for_duration, move_mouse_relative, set_process_dpi_awareness, list_visible_windows
 from vision import analyze_screen, locate_click_target, vision_model_available
-from exploration import plan_exploration_step
+from exploration import plan_exploration_step, is_visual_exploration_request
 from observation_memory import record_observation, recent_observations
 from speech_output import speak_text, stop_speech
 from voice import RealtimeVoiceListener, next_action_segment, next_learned_trigger, normalize_live_text
@@ -15,16 +15,6 @@ from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
 API = "http://127.0.0.1:8765"
 EXPECTED_AGENT_VERSION = "1.6.0"
-
-
-def is_visual_exploration_request(text):
-    """Recognize explicit requests to find a place by visually exploring a game/map."""
-    compact = "".join(str(text).lower().split())
-    wants_find = any(word in compact for word in ("찾아줘", "찾아봐", "찾아", "탐색해", "어디있"))
-    target_context = any(word in compact for word in (
-        "게임", "사격장", "출구", "상점", "장소", "위치", "맵", "건물", "입구", "주변", "npc"
-    ))
-    return wants_find and target_context
 
 
 class DiveWindow:
