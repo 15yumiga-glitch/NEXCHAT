@@ -8,7 +8,7 @@ NEX DIVE는 Windows용 독립형 개인 AI 에이전트 프로젝트다. ChatGPT
 - brain.py / planner.py: 요청 분류, 자연어 작업 계획, 허용된 작업 검증
 - expert_council.py: 기본 모델 또는 역할별 로컬 모델을 계획가·조사자·비평가·종합가로 연결해 다중 관점 분석
 - deep_research.py: 검색 질문 계획 → 여러 검색 병렬 수행 → 중복 출처 제거 → 공개 HTML 페이지 본문 읽기 → 전문가 패널로 근거 기반 종합
-- page_reader.py: 공개 HTTP/HTTPS HTML 페이지의 표시 텍스트 추출, 리디렉션 재검증, 내부망 주소 차단, 크기·시간 제한
+- page_reader.py: 공개 HTTP/HTTPS 페이지의 정적 HTML 추출과 선택형 Chromium 렌더링, 제한된 자동 스크롤, 요청별 내부망 차단, 크기·시간 제한
 - model_router.py: PC의 llama.cpp 서버(기본 127.0.0.1:8080)에만 연결하는 추론 게이트웨이
 - vision.py / exploration.py: 로컬 멀티모달 모델을 이용한 화면 이해와 제한된 단계별 탐색
 - learning.py / practice.py / observation_memory.py: 사용자 루틴, 연습 예시, 텍스트 관찰 메모
@@ -58,7 +58,7 @@ API 호출 요금과 클라우드 계정은 필요하지 않다. 대신 모델 �
 - 한국어 텍스트 대화와 작업 계획: 로컬 모델 서버 필요
 - 음성 입력/출력: 로컬 음성 패키지와 Windows 음성 기능 필요
 - 웹 검색: Bing RSS 결과를 가져와 로컬 모델로 요약
-- 웹페이지 읽기: `POST /v1/read-webpage`에 `{"url":"https://example.com"}`를 보내 공개 HTML 페이지의 본문 텍스트를 추출. 오버레이에서 '이 웹페이지 읽어 https://...'라고 말해 실행. 스크립트 실행은 하지 않으며 로그인·JavaScript 렌더링 전용 페이지, PDF, 무한 스크롤은 아직 지원하지 않음
+- 웹페이지 읽기: `POST /v1/read-webpage` 또는 오버레이의 '이 웹페이지 읽어 https://...' 명령으로 공개 HTML 페이지를 읽음. 정적 HTML에서 본문을 먼저 추출하고, 본문이 앱 셸 수준으로 짧으면 선택형 Playwright/Chromium으로 JavaScript 렌더링 후 최대 10회 자동 스크롤하며 추가 콘텐츠를 읽음. 브라우저 요청마다 공개 HTTP(S) 주소인지 검사하고 이미지·미디어·폰트 요청은 차단. 로그인·유료벽·봇 차단·일부 복잡한 사이트는 읽지 못할 수 있고, PDF는 아직 지원하지 않음
 - 화면 설명과 UI 대상 위치 추정: 멀티모달 GGUF 모델 및 mmproj 설정 필요
 - 화면 탐색: 명시적 동의, 선택된 창, 단계별 관찰, 제한된 이동 입력 필요
 - 사용자 루틴 학습: 실행 가능한 루틴과 예시를 로컬 저장; 모델 가중치를 자동 재학습하는 것은 아님
