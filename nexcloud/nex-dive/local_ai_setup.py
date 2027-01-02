@@ -170,6 +170,10 @@ def ensure_local_ai(base_dir: str | Path, progress: Callable[[str], None] | None
     model_path = Path(os.environ.get("NEX_DIVE_MODEL_PATH", str(models / "model.gguf")))
     mmproj_path = Path(os.environ.get("NEX_DIVE_MMProj_PATH", str(models / "mmproj.gguf")))
 
+    ram = _memory_bytes()
+    if ram and ram < 8 * 1024**3:
+        raise LocalAISetupError("이 모델은 시스템 RAM 8GB 이상이 필요해. 현재 감지된 RAM은 " + f"{ram / 1024**3:.1f}GB야.")
+
     free = shutil.disk_usage(base).free
     if free < 6 * 1024**3 and (not model_path.exists() or not mmproj_path.exists()):
         raise LocalAISetupError(
