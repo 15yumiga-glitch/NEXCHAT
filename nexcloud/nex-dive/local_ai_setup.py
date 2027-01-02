@@ -166,7 +166,7 @@ def ensure_local_ai(base_dir: str | Path, progress: Callable[[str], None] | None
     base = Path(base_dir).resolve()
     models = base / "models"
     runtime = base / "runtime"
-    server_path = base / "llama-server.exe"
+    server_path = Path(os.environ.get("NEX_DIVE_LLAMA_SERVER", str(base / "llama-server.exe")))
     model_path = Path(os.environ.get("NEX_DIVE_MODEL_PATH", str(models / "model.gguf")))
     mmproj_path = Path(os.environ.get("NEX_DIVE_MMProj_PATH", str(models / "mmproj.gguf")))
 
@@ -176,6 +176,7 @@ def ensure_local_ai(base_dir: str | Path, progress: Callable[[str], None] | None
             f"설치 공간이 부족해. 최소 6GB 여유 공간이 필요하지만 현재 {free / 1024**3:.1f}GB야."
         )
 
+    backend = "existing"
     if not server_path.is_file() or server_path.stat().st_size < MIN_SERVER_BYTES:
         report("llama.cpp 공식 Windows 실행 파일 찾는 중")
         release_url, archive_name = _release_asset()
@@ -184,10 +185,11 @@ def ensure_local_ai(base_dir: str | Path, progress: Callable[[str], None] | None
         if not archive.is_file() or archive.stat().st_size < 1_000_000:
             _download(release_url, archive, report)
         extracted = _safe_extract_server(archive, runtime / "llama")
+        server_path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(extracted, server_path)
         # Copy neighboring DLLs required by the executable.
         for dll in (runtime / "llama").rglob("*.dll"):
-            shutil.copy2(dll, base / dll.name)
+            shutil.copy2(dll, server_path.parent / dll.name)
         report("llama.cpp 실행 엔진 설치 완료")
 
     if not model_path.is_file() or model_path.stat().st_size < MIN_MODEL_BYTES:
@@ -196,7 +198,7 @@ def ensure_local_ai(base_dir: str | Path, progress: Callable[[str], None] | None
         _download(MMPROJ_URL, mmproj_path, report)
 
     config = _runtime_config()
-    config["backend"] = locals().get("backend", "existing")
+    config["backend"] = backend
     config["gpu_layers"] = 99 if config["backend"] == "vulkan" else 0
     config["server_path"] = str(server_path)
     config["model_path"] = str(model_path)
