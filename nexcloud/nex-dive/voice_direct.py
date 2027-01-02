@@ -95,7 +95,7 @@ class RealtimeVoiceListener:
         except ImportError as exc:
             self.on_state(
                 "음성 엔진이 설치되지 않았어. "
-                "requirements-voice-direct.txt 설치가 필요해."
+                "requirements-voice.txt 설치가 필요해."
             )
             return
 
