@@ -12,6 +12,7 @@ from observation_memory import recent_observations
 from planner import plan_user_request
 from model_router import provider_config
 from reasoning_memory import add_lesson, list_lessons, clear_lessons
+from expert_council import analyze_task
 from web_search import fetch_search_results, summarize_search_results
 
 HOST, PORT, SERVICE, MAX_BODY = "127.0.0.1", 8765, "NEX DIVE AGENT", 8192
@@ -54,6 +55,12 @@ class Handler(BaseHTTPRequestHandler):
         if not self.is_local_request(): return self.send_json(403, {"error":"LOCAL_ONLY"})
         payload, error = self.read_payload()
         if error: return self.send_json(400, {"error":error})
+        if self.path == "/v1/analyze":
+            try:
+                result = analyze_task(payload.get("task", ""), payload.get("evidence", ""))
+            except (RuntimeError, ValueError) as exc:
+                return self.send_json(503 if isinstance(exc, RuntimeError) else 400, {"ok": False, "error": str(exc)})
+            return self.send_json(200, result)
         if self.path == "/v1/reflect":
             try:
                 item = add_lesson(payload.get("task", ""), payload.get("lesson", ""), payload.get("outcome", "correction"))
