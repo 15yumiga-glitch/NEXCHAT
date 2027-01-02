@@ -37,7 +37,7 @@ NEX DIVE는 Windows용 독립형 개인 AI 에이전트 프로젝트다. ChatGPT
 - NEX_DIVE_LOCAL_MODEL_ID: 모델 서버에 전달할 모델 별칭 (기본 local-model)
 - 역할별 로컬 모델 선택(선택): `NEX_DIVE_EXPERT_PLANNER_URL/MODEL_ID`, `NEX_DIVE_EXPERT_RESEARCHER_URL/MODEL_ID`, `NEX_DIVE_EXPERT_CRITIC_URL/MODEL_ID`, `NEX_DIVE_EXPERT_SYNTHESIS_URL/MODEL_ID`, `NEX_DIVE_EXPERT_VISION_URL/MODEL_ID`. 각 URL은 별도 llama.cpp 서버의 `127.0.0.1` 주소여야 하며, 설정하지 않은 역할은 기본 로컬 모델을 공유
 
-서버가 준비된 뒤 두 번째 PowerShell에서 NEX DIVE를 시작한다.
+Windows에서 터미널 없이 실행하려면 `NEX DIVE.vbs`를 더블클릭한다. Python 3.11 이상과 기본 화면 패키지는 필요하며, Pillow가 없으면 첫 실행 때 자동 설치를 제안한다. 로컬 llama.cpp 서버와 에이전트는 가능한 경우 백그라운드에서 자동 시작되고, NEX DIVE 창을 닫으면 이 실행기가 시작한 프로세스도 정리한다. `install_desktop_shortcut.vbs`를 한 번 실행하면 바탕화면에 NEX DIVE 바로가기를 만든다. 기존 터미널 방식은 `start_nex_dive.bat`로 계속 사용할 수 있다.
 
     .\start_nex_dive.bat
 
