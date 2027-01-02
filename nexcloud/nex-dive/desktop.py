@@ -1578,7 +1578,7 @@ class DiveWindow:
                 opened = self.request("/v1/actions/search-web", {"query": search_step["query"]}, timeout=120)
                 self.root.after(0, self.deliver_reply, "NEX DIVE 검색 요약", opened.get("summary", "검색 결과 요약이 없어."))
                 for item in opened.get("results", [])[:5]:
-                    detail = item.get("title", "제목 없음") + "\n" + item.get("snippet", "") + "\n" + item.get("url", "")
+                    detail = (item.get("pageTitle") or item.get("title", "제목 없음")) + "\n" + (item.get("pageText") or item.get("snippet", ""))[:3500] + "\n읽기 상태: " + item.get("pageRead", "검색 발췌만") + "\n" + item.get("url", "")
                     self.root.after(0, self.write, "검색 결과", detail)
                 return
             if result.get("requires_teaching"):
