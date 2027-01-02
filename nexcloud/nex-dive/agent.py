@@ -14,6 +14,7 @@ from model_router import provider_config
 from coding_agent import propose_code
 from code_workspace import apply_code_proposal
 from code_test_runner import run_workspace_tests
+from code_file_editor import edit_workspace_files
 from reasoning_memory import add_lesson, list_lessons, clear_lessons
 from expert_council import analyze_task
 from deep_research import research
@@ -184,6 +185,19 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, TypeError, OSError) as exc:
                 return self.send_json(400, {"ok": False, "error": str(exc)})
             return self.send_json(200 if result.get("ok") else 422, result)
+        if self.path == "/v1/files/edit":
+            try:
+                result = edit_workspace_files(
+                    payload.get("files"),
+                    confirmed=payload.get("confirmed") is True,
+                )
+            except PermissionError as exc:
+                return self.send_json(403, {"ok": False, "error": str(exc)})
+            except RuntimeError as exc:
+                return self.send_json(409, {"ok": False, "error": str(exc)})
+            except (ValueError, TypeError, OSError) as exc:
+                return self.send_json(400, {"ok": False, "error": str(exc)})
+            return self.send_json(200, result)
         if self.path == "/v1/chat":
             try:
                 answer = chat_reply(
