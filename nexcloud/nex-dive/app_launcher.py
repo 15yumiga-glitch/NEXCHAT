@@ -1,0 +1,206 @@
+"""One-click, no-console Windows bootstrap for NEX DIVE."""
+from __future__ import annotations
+
+import importlib.util
+import os
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+import tkinter as tk
+from tkinter import messagebox, ttk
+
+BASE = Path(__file__).resolve().parent
+AGENT_URL = "http://127.0.0.1:8765/health"
+MODEL_URL = "http://127.0.0.1:8080/health"
+EXPECTED_AGENT_VERSION = "1.6.0"
+CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+DETACHED_PROCESS = getattr(subprocess, "DETACHED_PROCESS", 0)
+LOG_DIR = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "NEXDIVE" / "logs"
+LOG_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def get_json(url: str, timeout: float = 1.0) -> dict | None:
+    try:
+        request = urllib.request.Request(url, headers={"Accept": "application/json"})
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            import json
+            value = json.loads(response.read().decode("utf-8"))
+            return value if isinstance(value, dict) else None
+    except (OSError, ValueError, urllib.error.URLError):
+        return None
+
+
+def wait_for(url: str, seconds: float, expected_version: str | None = None) -> dict | None:
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        result = get_json(url)
+        if result and result.get("ok"):
+            if expected_version is None or result.get("version") == expected_version:
+                return result
+        time.sleep(0.35)
+    return None
+
+
+def hidden_popen(args: list[str], log_name: str) -> subprocess.Popen:
+    log = (LOG_DIR / log_name).open("a", encoding="utf-8", errors="replace")
+    try:
+        return subprocess.Popen(
+            args,
+            cwd=BASE,
+            stdin=subprocess.DEVNULL,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            creationflags=CREATE_NO_WINDOW | DETACHED_PROCESS,
+            close_fds=True,
+        )
+    finally:
+        # The child has its own duplicated handle on Windows.
+        log.close()
+
+
+def ensure_core_dependency(root: tk.Tk) -> bool:
+    if importlib.util.find_spec("PIL") is not None:
+        return True
+    if not messagebox.askyesno(
+        "NEX DIVE 설치",
+        "화면 표시 모듈(Pillow)이 없어. 필요한 기본 구성요소를 자동 설치할까?",
+        parent=root,
+    ):
+        return False
+    status = tk.Toplevel(root)
+    status.title("NEX DIVE 준비 중")
+    status.geometry("390x110")
+    status.resizable(False, False)
+    status.transient(root)
+    ttk.Label(status, text="기본 구성요소를 설치하고 있어.\n인터넷 연결에 따라 잠시 걸릴 수 있어.").pack(padx=18, pady=16)
+    status.update()
+    try:
+        result = subprocess.run(
+            [sys.executable, "-m", "pip", "install", "-r", str(BASE / "requirements.txt")],
+            cwd=BASE, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT, text=True, timeout=600,
+            creationflags=CREATE_NO_WINDOW,
+        )
+        (LOG_DIR / "setup.log").write_text(result.stdout or "", encoding="utf-8")
+        if result.returncode != 0 or importlib.util.find_spec("PIL") is None:
+            messagebox.showerror(
+                "설치 실패",
+                "기본 구성요소 설치에 실패했어.\n로그 위치:\n" + str(LOG_DIR / "setup.log"),
+                parent=root,
+            )
+            return False
+        return True
+    except (OSError, subprocess.SubprocessError) as exc:
+        messagebox.showerror("설치 실패", str(exc), parent=root)
+        return False
+    finally:
+        status.destroy()
+
+
+def start_model_server() -> tuple[subprocess.Popen | None, str]:
+    if get_json(MODEL_URL, timeout=0.8):
+        return None, "기존 로컬 AI 서버에 연결했어."
+    server = Path(os.environ.get("NEX_DIVE_LLAMA_SERVER", str(BASE / "llama-server.exe")))
+    model = Path(os.environ.get("NEX_DIVE_MODEL_PATH", str(BASE / "models" / "model.gguf")))
+    if not server.is_file() or not model.is_file():
+        return None, "모델 서버 파일 또는 GGUF 모델이 없어. 데스크톱은 열지만 AI 대화는 모델 준비 후 사용할 수 있어."
+    args = [
+        str(server), "-m", str(model), "--host", "127.0.0.1",
+        "--port", "8080", "-c", "8192",
+        "-ngl", os.environ.get("NEX_DIVE_GPU_LAYERS", "99"),
+        "--alias", "local-model",
+    ]
+    mmproj = os.environ.get("NEX_DIVE_MMProj_PATH", "").strip()
+    if mmproj:
+        if not Path(mmproj).is_file():
+            return None, "설정된 mmproj 파일을 찾지 못했어. NEX_DIVE_MMProj_PATH를 확인해 줘."
+        args += ["--mmproj", mmproj]
+    process = hidden_popen(args, "llama-server.log")
+    if wait_for(MODEL_URL, 25):
+        return process, "로컬 AI 모델 서버가 자동으로 시작됐어."
+    return process, "로컬 AI 서버 응답을 기다렸지만 연결되지 않았어. llama-server.log를 확인해 줘."
+
+
+def run() -> int:
+    if os.name != "nt":
+        return 1
+    if sys.version_info < (3, 11):
+        root = tk.Tk()
+        root.withdraw()
+        messagebox.showerror("NEX DIVE", "Python 3.11 이상이 필요해.")
+        root.destroy()
+        return 1
+
+    root = tk.Tk()
+    root.withdraw()
+    if not ensure_core_dependency(root):
+        root.destroy()
+        return 1
+
+    model_process = None
+    agent_process = None
+    desktop_process = None
+    agent_started_here = False
+    try:
+        model_process, model_note = start_model_server()
+
+        existing = get_json(AGENT_URL)
+        if existing and existing.get("version") != EXPECTED_AGENT_VERSION:
+            messagebox.showerror(
+                "NEX DIVE",
+                "다른 버전의 NEX DIVE 에이전트가 이미 실행 중이야.\n"
+                "기존 창을 완전히 종료한 뒤 다시 실행해 줘.",
+                parent=root,
+            )
+            return 1
+        if not existing:
+            agent_process = hidden_popen([sys.executable, str(BASE / "agent.py")], "agent.log")
+            agent_started_here = True
+            if not wait_for(AGENT_URL, 20, EXPECTED_AGENT_VERSION):
+                messagebox.showerror(
+                    "NEX DIVE",
+                    "로컬 에이전트를 시작하지 못했어.\n로그 위치:\n" + str(LOG_DIR / "agent.log"),
+                    parent=root,
+                )
+                return 1
+
+        desktop_process = subprocess.Popen(
+            [sys.executable, str(BASE / "desktop.py")],
+            cwd=BASE,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=(LOG_DIR / "desktop.log").open("a", encoding="utf-8", errors="replace"),
+            creationflags=CREATE_NO_WINDOW,
+            close_fds=True,
+        )
+        if model_note:
+            # Show the notice after the desktop has appeared so the user can still use it.
+            root.after(900, lambda: messagebox.showinfo("NEX DIVE 로컬 AI", model_note, parent=root))
+        while desktop_process.poll() is None:
+            root.update()
+            time.sleep(0.25)
+        return int(desktop_process.returncode or 0)
+    except tk.TclError:
+        return 1
+    except (OSError, subprocess.SubprocessError) as exc:
+        messagebox.showerror("NEX DIVE 실행 오류", str(exc), parent=root)
+        return 1
+    finally:
+        for process in (agent_process if agent_started_here else None, model_process):
+            if process is not None and process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=4)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+        try:
+            root.destroy()
+        except tk.TclError:
+            pass
+
+
+if __name__ == "__main__":
+    raise SystemExit(run())
