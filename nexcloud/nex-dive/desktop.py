@@ -1511,9 +1511,6 @@ class DiveWindow:
             self.root.after(0, self.deliver_reply, "NEX DIVE", "12단계까지 살펴봤지만 목표를 확실히 찾지 못했어. 다른 방향으로 더 탐색할 수 있어.")
         except (RuntimeError, ValueError, OSError, PermissionError) as exc:
             self.root.after(0, self.deliver_reply, "NEX DIVE", f"화면 탐색을 완료하지 못했어: {exc}")
-        finally:
-            self.root.after(0, self.finish_request)
-
     def process_phrase(self, phrase, screen_snapshot=None, capture_id=None):
         try:
             if is_visual_exploration_request(phrase):
