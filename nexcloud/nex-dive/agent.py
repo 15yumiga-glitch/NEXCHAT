@@ -15,6 +15,7 @@ from reasoning_memory import add_lesson, list_lessons, clear_lessons
 from expert_council import analyze_task
 from deep_research import research
 from web_search import fetch_search_results, summarize_search_results
+from diagnostics import collect_diagnostics
 
 HOST, PORT, SERVICE, MAX_BODY = "127.0.0.1", 8765, "NEX DIVE AGENT", 8192
 store = LearningStore()
@@ -43,6 +44,8 @@ class Handler(BaseHTTPRequestHandler):
         )
     def do_GET(self):
         if not self.is_local_request(): return self.send_json(403, {"error":"LOCAL_ONLY"})
+        if self.path == "/v1/diagnostics":
+            return self.send_json(200, collect_diagnostics())
         if self.path == "/health":
             return self.send_json(200, {"ok": True, "service": SERVICE, "version": "1.6.0", "mode": "local-only", "checkedAt": datetime.now(timezone.utc).isoformat()})
         if self.path == "/v1/capabilities":
