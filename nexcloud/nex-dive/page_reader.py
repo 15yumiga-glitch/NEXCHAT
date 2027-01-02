@@ -7,6 +7,7 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.error import URLError, HTTPError
 import ipaddress
 import socket
+import time
 
 MAX_BYTES = 1_500_000
 MAX_TEXT = 12_000
@@ -65,6 +66,92 @@ class _TextExtractor(HTMLParser):
         if not self.skip: self.parts.append(value)
 
 
+
+def _read_with_browser(url: str, timeout: int = 20) -> dict:
+    """Render JS pages and perform bounded incremental scrolling for lazy/infinite content."""
+    try:
+        from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+        from playwright.sync_api import sync_playwright
+    except ImportError as exc:
+        raise RuntimeError(
+            "이 페이지는 JavaScript 렌더링이 필요해. 선택 브라우저 기능을 설치하려면 "
+            "requirements-browser.txt 설치 후 'python -m playwright install chromium'을 실행해 줘."
+        ) from exc
+
+    _validate_url(url)
+    started = time.monotonic()
+    max_seconds = max(8, min(int(timeout), 25))
+    max_scroll_rounds = 10
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True)
+        try:
+            context = browser.new_context(
+                java_script_enabled=True,
+                accept_downloads=False,
+                service_workers="block",
+                viewport={"width": 1365, "height": 900},
+            )
+            page = context.new_page()
+            page.set_default_navigation_timeout(min(max_seconds * 1000, 15000))
+            page.set_default_timeout(4000)
+
+            def guard_request(route):
+                try:
+                    _validate_url(route.request.url)
+                    if route.request.resource_type in {"image", "media", "font"}:
+                        route.abort()
+                    else:
+                        route.continue_()
+                except (ValueError, OSError):
+                    route.abort()
+
+            page.route("**/*", guard_request)
+            try:
+                page.goto(url, wait_until="domcontentloaded")
+            except PlaywrightTimeoutError:
+                pass
+            final_url = page.url
+            _validate_url(final_url)
+            page.wait_for_timeout(900)
+            previous_height = -1
+            previous_length = -1
+            stable_rounds = 0
+            scroll_rounds = 0
+            for _ in range(max_scroll_rounds):
+                if time.monotonic() - started >= max_seconds:
+                    break
+                metrics = page.evaluate("""() => ({
+                    height: Math.max(document.body?.scrollHeight || 0, document.documentElement?.scrollHeight || 0),
+                    textLength: (document.body?.innerText || '').length
+                })""")
+                height = int(metrics.get("height", 0))
+                length = int(metrics.get("textLength", 0))
+                if height == previous_height and length == previous_length:
+                    stable_rounds += 1
+                else:
+                    stable_rounds = 0
+                if stable_rounds >= 2:
+                    break
+                previous_height, previous_length = height, length
+                page.evaluate("window.scrollTo(0, Math.max(document.body.scrollHeight, document.documentElement.scrollHeight))")
+                page.wait_for_timeout(650)
+                scroll_rounds += 1
+
+            title = page.title()[:300]
+            body_text = page.locator("body").inner_text(timeout=3000)
+            text = "\\n".join(line.strip() for line in body_text.splitlines() if line.strip())
+            if not text.strip():
+                raise RuntimeError("브라우저 렌더링 후에도 읽을 수 있는 본문이 없어.")
+            return {
+                "ok": True, "url": final_url, "title": title,
+                "text": text[:MAX_TEXT], "truncated": len(text) > MAX_TEXT,
+                "characters": min(len(text), MAX_TEXT),
+                "reader": "playwright-rendered-dom", "scrollRounds": scroll_rounds,
+            }
+        finally:
+            browser.close()
+
+
 def read_webpage(url: str, timeout: int = 12) -> dict:
     """Read visible text from a public HTML page; never execute page scripts."""
     _validate_url(url)
@@ -95,14 +182,23 @@ def read_webpage(url: str, timeout: int = 12) -> dict:
     parser = _TextExtractor()
     parser.feed(html)
     text = " ".join(" ".join(parser.parts).split())
+    title = " ".join(parser.title_parts).strip()[:300]
+    needs_render = len(text) < 500 or any(
+        marker in text.lower()
+        for marker in ("enable javascript", "javascript is required", "loading...")
+    )
+    if needs_render:
+        try:
+            return _read_with_browser(final_url, timeout=min(timeout + 8, 25))
+        except (RuntimeError, ValueError, OSError):
+            if not text:
+                raise
     if not text:
-        raise RuntimeError("읽을 수 있는 본문 텍스트가 없어. 로그인이나 JavaScript가 필요한 페이지일 수 있어.")
+        raise RuntimeError("읽을 수 있는 본문 텍스트가 없어. 로그인이나 JavaScript 렌더링이 필요한 페이지일 수 있어.")
     return {
-        "ok": True,
-        "url": final_url,
-        "title": " ".join(parser.title_parts).strip()[:300],
+        "ok": True, "url": final_url, "title": title,
         "text": text[:MAX_TEXT],
         "truncated": len(text) > MAX_TEXT or len(raw) >= MAX_BYTES,
         "characters": min(len(text), MAX_TEXT),
-        "reader": "stdlib-html-text",
+        "reader": "stdlib-html-text", "scrollRounds": 0,
     }
