@@ -11,6 +11,7 @@ from chat import chat_reply
 from observation_memory import recent_observations
 from planner import plan_user_request
 from model_router import provider_config
+from coding_agent import propose_code
 from reasoning_memory import add_lesson, list_lessons, clear_lessons
 from expert_council import analyze_task
 from deep_research import research
@@ -130,6 +131,14 @@ class Handler(BaseHTTPRequestHandler):
                 except (ValueError, TypeError) as exc:
                     return self.send_json(422, {"ok": False, "error": str(exc), "intent": "invalid_plan", "plan": []})
             return self.send_json(200 if result.get("ok") else 422, result)
+        if self.path == "/v1/code/plan":
+            try:
+                result = propose_code(payload.get("task", ""))
+            except (ValueError, TypeError) as exc:
+                return self.send_json(400, {"ok": False, "error": str(exc)})
+            except RuntimeError as exc:
+                return self.send_json(503, {"ok": False, "error": str(exc)})
+            return self.send_json(200, result)
         if self.path == "/v1/chat":
             try:
                 answer = chat_reply(
