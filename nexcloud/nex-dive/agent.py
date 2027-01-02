@@ -52,6 +52,15 @@ class Handler(BaseHTTPRequestHandler):
         if not self.is_local_request(): return self.send_json(403, {"error":"LOCAL_ONLY"})
         payload, error = self.read_payload()
         if error: return self.send_json(400, {"error":error})
+        if self.path == "/v1/reflect":
+            try:
+                item = add_lesson(payload.get("task", ""), payload.get("lesson", ""), payload.get("outcome", "correction"))
+            except (ValueError, TypeError) as exc:
+                return self.send_json(400, {"ok": False, "error": str(exc)})
+            return self.send_json(201, {"ok": True, "lesson": item, "count": len(list_lessons()), "storage": "local-only"})
+        if self.path == "/v1/memory/clear":
+            removed = clear_lessons()
+            return self.send_json(200, {"ok": True, "removed": removed})
         if self.path == "/v1/practice/run":
             report = run_self_practice(store, practice_store)
             return self.send_json(200, {"ok":True,"report":report})
