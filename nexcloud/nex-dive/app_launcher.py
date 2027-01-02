@@ -5,6 +5,7 @@ import importlib.util
 import os
 import subprocess
 import sys
+import shutil
 import time
 import urllib.error
 import urllib.request
@@ -169,6 +170,103 @@ def start_model_server() -> tuple[subprocess.Popen | None, str]:
     return process, "로컬 AI 서버 응답을 기다렸지만 연결되지 않았어. llama-server.log를 확인해 줘."
 
 
+
+def bootstrap_python_environment(root: tk.Tk) -> bool:
+    """Create a private Python 3.12/3.11 environment and install runtime + voice deps."""
+    if os.environ.get("NEX_DIVE_BOOTSTRAPPED") == "1":
+        return True
+
+    venv_python = BASE / ".venv" / "Scripts" / "python.exe"
+    venv_pythonw = BASE / ".venv" / "Scripts" / "pythonw.exe"
+    if venv_python.is_file() and venv_pythonw.is_file():
+        probe = subprocess.run(
+            [str(venv_python), "-c", "import sys; print(sys.version_info.major, sys.version_info.minor)"],
+            capture_output=True, text=True, creationflags=CREATE_NO_WINDOW,
+        )
+        if probe.returncode == 0 and probe.stdout.strip() in {"3 11", "3 12"}:
+            return _relaunch_in_venv(venv_pythonw)
+
+    py_launcher = shutil.which("py")
+    if not py_launcher:
+        messagebox.showerror(
+            "NEX DIVE 설치",
+            "Python Launcher(py.exe)를 찾지 못했어. Python 3.11 또는 3.12를 설치할 때 Python Launcher도 함께 설치해 줘.",
+            parent=root,
+        )
+        return False
+
+    if not messagebox.askyesno(
+        "NEX DIVE 첫 설치",
+        "NEX DIVE 전용 Python 3.12 환경을 만들고 텍스트·음성 실행 패키지를 설치할게. 인터넷 연결과 몇 분의 시간이 필요해. 계속할까?",
+        parent=root,
+    ):
+        return False
+
+    status = tk.Toplevel(root)
+    status.title("NEX DIVE 구성요소 설치")
+    status.geometry("430x130")
+    status.resizable(False, False)
+    status.transient(root)
+    label = ttk.Label(status, text="Python 3.12 환경을 준비하고 있어.\n설치가 끝날 때까지 창을 닫지 말아 줘.")
+    label.pack(padx=18, pady=18)
+    status.update()
+    setup_log = LOG_DIR / "bootstrap.log"
+    try:
+        create = subprocess.run(
+            [py_launcher, "-3.12", "-m", "venv", str(BASE / ".venv")],
+            cwd=BASE, capture_output=True, text=True, timeout=180,
+            creationflags=CREATE_NO_WINDOW,
+        )
+        if create.returncode != 0:
+            create = subprocess.run(
+                [py_launcher, "-3.11", "-m", "venv", str(BASE / ".venv")],
+                cwd=BASE, capture_output=True, text=True, timeout=180,
+                creationflags=CREATE_NO_WINDOW,
+            )
+        if create.returncode != 0 or not venv_python.is_file():
+            setup_log.write_text((create.stdout or "") + "\n" + (create.stderr or ""), encoding="utf-8")
+            messagebox.showerror("NEX DIVE 설치 실패", "Python 3.11/3.12 가상환경을 만들지 못했어. Python 3.11 또는 3.12 설치가 필요해.\n로그: " + str(setup_log), parent=root)
+            return False
+
+        commands = [
+            [str(venv_python), "-m", "pip", "install", "--upgrade", "pip"],
+            [str(venv_python), "-m", "pip", "install", "-r", str(BASE / "requirements.txt")],
+            [str(venv_python), "-m", "pip", "install", "-r", str(BASE / "requirements-voice.txt")],
+        ]
+        logs = []
+        for index, command in enumerate(commands, 1):
+            label.configure(text=f"구성요소 설치 중 ({index}/3)\n네트워크 속도에 따라 시간이 걸릴 수 있어.")
+            status.update()
+            result = subprocess.run(
+                command, cwd=BASE, capture_output=True, text=True, timeout=2400,
+                creationflags=CREATE_NO_WINDOW,
+            )
+            logs.append("$ " + " ".join(command) + "\n" + (result.stdout or "") + "\n" + (result.stderr or ""))
+            if result.returncode != 0:
+                setup_log.write_text("\n\n".join(logs), encoding="utf-8")
+                messagebox.showerror("NEX DIVE 설치 실패", f"패키지 설치 단계 {index}/3에서 실패했어.\n로그: {setup_log}", parent=root)
+                return False
+        setup_log.write_text("\n\n".join(logs), encoding="utf-8")
+        return _relaunch_in_venv(venv_pythonw)
+    except (OSError, subprocess.SubprocessError) as exc:
+        setup_log.write_text(str(exc), encoding="utf-8")
+        messagebox.showerror("NEX DIVE 설치 실패", f"{exc}\n로그: {setup_log}", parent=root)
+        return False
+    finally:
+        status.destroy()
+
+
+def _relaunch_in_venv(pythonw: Path) -> bool:
+    env = os.environ.copy()
+    env["NEX_DIVE_BOOTSTRAPPED"] = "1"
+    subprocess.Popen(
+        [str(pythonw), str(BASE / "app_launcher.py")],
+        cwd=BASE, env=env, stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        creationflags=CREATE_NO_WINDOW | DETACHED_PROCESS, close_fds=True,
+    )
+    return False
+
 def run() -> int:
     if os.name != "nt":
         return 1
@@ -181,6 +279,10 @@ def run() -> int:
 
     root = tk.Tk()
     root.withdraw()
+    if os.environ.get("NEX_DIVE_BOOTSTRAPPED") != "1":
+        bootstrapped = bootstrap_python_environment(root)
+        root.destroy()
+        return 0 if not bootstrapped else 1
     if not ensure_core_dependency(root):
         root.destroy()
         return 1
