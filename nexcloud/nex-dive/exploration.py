@@ -105,6 +105,9 @@ def build_exploration_payload(image, objective: str, history=None, model: str | 
                         "reason": reason[:160],
                     })
     width, height = image.size
+    model_image = image.copy()
+    if hasattr(model_image, "thumbnail"):
+        model_image.thumbnail((1280, 720))
     user_context = {
         "objective": objective.strip(),
         "screen_size": {"width": width, "height": height},
@@ -120,7 +123,7 @@ def build_exploration_payload(image, objective: str, history=None, model: str | 
                 "role": "user",
                 "content": json.dumps(user_context, ensure_ascii=False)
                     + "\n첨부한 현재 화면을 보고 다음 한 단계만 결정해.",
-                "images": [image_to_base64(image)],
+                "images": [image_to_base64(model_image)],
             },
         ],
         "options": {"temperature": 0.1},
