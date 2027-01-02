@@ -5,8 +5,29 @@ from pathlib import Path
 from typing import Any
 from screen_control import validate_key
 
-ALLOWED_APPS = {"calculator": ["calc.exe"], "notepad": ["notepad.exe"], "paint": ["mspaint.exe"], "explorer": ["explorer.exe"]}
-APP_ALIASES = {"계산기": "calculator", "calculator": "calculator", "메모장": "notepad", "notepad": "notepad", "그림판": "paint", "paint": "paint", "파일 탐색기": "explorer", "탐색기": "explorer", "explorer": "explorer"}
+def _musescore_candidates() -> list[str]:
+    """Resolve known MuseScore installation paths without accepting arbitrary commands."""
+    roots = [
+        os.environ.get("ProgramFiles", r"C:\Program Files"),
+        os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"),
+        os.environ.get("LOCALAPPDATA", ""),
+    ]
+    candidates = []
+    for root in filter(None, roots):
+        for folder in ("MuseScore 4", "MuseScore 3", "MuseScore Studio"):
+            for relative in (
+                os.path.join(folder, "bin", "MuseScore4.exe"),
+                os.path.join(folder, "bin", "MuseScore3.exe"),
+                os.path.join(folder, "MuseScore4.exe"),
+                os.path.join(folder, "MuseScore3.exe"),
+            ):
+                path = os.path.join(root, relative)
+                if os.path.isfile(path):
+                    candidates.append(path)
+    return candidates or ["MuseScore4.exe"]
+
+ALLOWED_APPS = {"calculator": ["calc.exe"], "notepad": ["notepad.exe"], "paint": ["mspaint.exe"], "explorer": ["explorer.exe"], "musescore": _musescore_candidates()}
+APP_ALIASES = {"계산기": "calculator", "calculator": "calculator", "메모장": "notepad", "notepad": "notepad", "그림판": "paint", "paint": "paint", "파일 탐색기": "explorer", "탐색기": "explorer", "explorer": "explorer", "뮤즈스코어": "musescore", "musescore": "musescore", "muse score": "musescore"}
 MAX_TASKS, MAX_STEPS, MAX_TEXT = 100, 8, 160
 
 
