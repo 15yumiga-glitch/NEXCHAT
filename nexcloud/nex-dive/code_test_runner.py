@@ -50,32 +50,40 @@ def run_workspace_tests(paths: object, *, confirmed: bool, workspace_root: str |
     if len(set(selected)) != len(selected):
         raise ValueError("중복된 테스트 파일이 있어.")
 
-    command = [sys.executable, "-I", *[str(p) for p in selected]]
     env = {"PATH": os.environ.get("PATH", ""), "PYTHONIOENCODING": "utf-8"}
-    try:
-        completed = subprocess.run(
-            command, cwd=str(root), env=env, stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, encoding="utf-8", errors="replace",
-            timeout=timeout, check=False, shell=False,
-        )
-        return {
-            "ok": completed.returncode == 0,
-            "returnCode": completed.returncode,
-            "timedOut": False,
-            "tests": [str(p.relative_to(root)).replace("\\", "/") for p in selected],
-            "output": completed.stdout[-MAX_OUTPUT:],
-            "execution": "completed",
-            "notice": "이 실행기는 OS 보안 샌드박스가 아니야. 신뢰할 수 있는 코드만 승인해서 실행해.",
-        }
-    except subprocess.TimeoutExpired as exc:
-        output = exc.stdout or ""
-        if isinstance(output, bytes):
-            output = output.decode("utf-8", errors="replace")
-        return {
-            "ok": False, "returnCode": None, "timedOut": True,
-            "tests": [str(p.relative_to(root)).replace("\\", "/") for p in selected],
-            "output": str(output)[-MAX_OUTPUT:],
-            "execution": "timed_out",
-            "notice": "시간 제한으로 테스트를 중단했어. OS 보안 샌드박스는 아니야.",
-        }
+    reports = []
+    for test_file in selected:
+        command = [
+            sys.executable, "-I", "-c",
+            "import runpy,sys; sys.path.insert(0,sys.argv[1]); runpy.run_path(sys.argv[2],run_name='__main__')",
+            str(root), str(test_file),
+        ]
+        try:
+            completed = subprocess.run(
+                command, cwd=str(root), env=env, stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                text=True, encoding="utf-8", errors="replace",
+                timeout=timeout, check=False, shell=False,
+            )
+            reports.append({
+                "path": str(test_file.relative_to(root)).replace("\\", "/"),
+                "ok": completed.returncode == 0,
+                "returnCode": completed.returncode,
+                "timedOut": False,
+                "output": completed.stdout[-MAX_OUTPUT:],
+            })
+        except subprocess.TimeoutExpired as exc:
+            output = exc.stdout or ""
+            if isinstance(output, bytes):
+                output = output.decode("utf-8", errors="replace")
+            reports.append({
+                "path": str(test_file.relative_to(root)).replace("\\", "/"),
+                "ok": False, "returnCode": None, "timedOut": True,
+                "output": str(output)[-MAX_OUTPUT:],
+            })
+    return {
+        "ok": all(item["ok"] for item in reports),
+        "reports": reports,
+        "execution": "completed" if all(not item["timedOut"] for item in reports) else "timed_out",
+        "notice": "파일별 시간 제한은 최대 45초야. 이 실행기는 OS 보안 샌드박스가 아니므로 신뢰할 수 있는 코드만 승인해서 실행해.",
+    }
