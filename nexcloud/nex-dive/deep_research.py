@@ -7,6 +7,7 @@ from model_router import complete
 from web_search import fetch_search_results
 from expert_council import analyze_task
 from page_reader import read_webpage, read_site_pages
+from source_verification import inspect_sources
 
 MAX_QUERY = 240
 MAX_SOURCES = 12
@@ -75,8 +76,8 @@ def research(task: str, timeout: int = 25) -> dict:
                 site = read_site_pages(source["url"], max_pages=3, timeout=timeout)
                 readable = [page for page in site["pages"] if page.get("ok", True) and page.get("text")]
                 source["pageTitle"] = readable[0].get("title", source["title"]) if readable else source["title"]
-                source["pageText"] = "\\n\\n".join(
-                    f"[페이지: {page.get('url', '')}]\\n{page.get('text', '')}" for page in readable
+                source["pageText"] = "\n\n".join(
+                    f"[페이지: {page.get('url', '')}]\n{page.get('text', '')}" for page in readable
                 )[:5000]
                 source["relatedPagesRead"] = len(readable)
             else:
@@ -93,10 +94,44 @@ def research(task: str, timeout: int = 25) -> dict:
     with ThreadPoolExecutor(max_workers=4) as pool:
         sources = list(pool.map(_read_source, enumerate(sources[:MAX_PAGE_READS])))
 
-    evidence = "\n\n".join(
-        f"[출처 {i}] {x['title']}\n페이지 제목: {x.get('pageTitle', '')}\n본문: {x.get('pageText', '') or x['snippet']}\nURL: {x['url']}\n검색어: {x['query']}\n읽기 상태: {x.get('pageRead', 'not-read')}"
-        for i, x in enumerate(sources, 1)
-    )[:MAX_EVIDENCE]
+    source_quality = inspect_sources(sources)
+    quality_by_id = {item["sourceId"]: item for item in source_quality["sources"]}
+    for index, source in enumerate(sources, 1):
+        source["quality"] = quality_by_id.get(index, {})
+    # Give every retrieved source a fair evidence budget; a global slice can
+    # otherwise discard all later independent sources.
+    # Reserve space for per-source metadata and synthesis instructions first.
+    source_count = max(1, len(sources))
+    instruction = (
+        "조사 규칙: 핵심 사실 주장마다 [출처 번호]를 붙여. "
+        "서로 독립된 도메인에서 같은 주장이 확인되는지 비교하고, "
+        "상충하는 내용과 근거가 부족한 내용은 명시해. "
+        "검색 발췌와 실제 페이지 본문을 구분해. "
+        "HTTPS는 사실성을 보장하지 않으며 도메인 이름만으로 신뢰도를 단정하지 마."
+    )
+    metadata_budget = 260 * source_count
+    instruction_budget = len(instruction) + 8
+    per_source_budget = max(80, (MAX_EVIDENCE - metadata_budget - instruction_budget) // source_count)
+    evidence_parts = []
+    for i, source in enumerate(sources, 1):
+        body = source.get("pageText") or source.get("snippet", "")
+        if not isinstance(body, str):
+            body = ""
+        quality_flags = source.get("quality", {}).get("flags", [])
+        evidence_parts.append(
+            f"[출처 {i}] {str(source.get('title', ''))[:120]}\\n"
+            f"페이지 제목: {str(source.get('pageTitle', ''))[:120]}\\n"
+            f"본문 근거: {body[:per_source_budget]}\\n"
+            f"URL: {str(source.get('url', ''))[:180]}\\n"
+            f"검색어: {str(source.get('query', ''))[:100]}\\n"
+            f"읽기 상태: {source.get('pageRead', 'not-read')}\\n"
+            f"검증 메모: {', '.join(str(flag)[:60] for flag in quality_flags[:4]) if quality_flags else '관찰된 경고 없음'}"
+        )
+    evidence = "\\n\\n".join(evidence_parts) + "\\n\\n" + instruction
+    # Keep all source headers and a fair excerpt from each source; never slice
+    # the assembled string in a way that silently drops the final sources.
+    if len(evidence) > MAX_EVIDENCE:
+        raise RuntimeError("출처별 근거 예산 계산을 초과했어. 조사 자료를 다시 제한해야 해.")
     analysis = analyze_task(task.strip(), evidence=evidence, timeout=timeout + 35)
     return {
         "ok": True,
@@ -104,6 +139,7 @@ def research(task: str, timeout: int = 25) -> dict:
         "pageReadCount": sum(1 for item in sources if item.get("pageRead") == "full-html-text"),
         "queries": queries,
         "sources": sources,
+        "sourceQuality": source_quality,
         "answer": analysis["answer"],
         "analysisMode": analysis["mode"],
         "provider": analysis["provider"],

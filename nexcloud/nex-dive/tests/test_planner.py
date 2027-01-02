@@ -19,6 +19,20 @@ class PlannerTests(unittest.TestCase):
         }))
         self.assertEqual(result["plan"], [{"action": "open-app", "app": "notepad"}])
 
+
+    def test_supports_bounded_multi_step_plans(self):
+        actions = [{"action": "open-app", "app": "notepad"} for _ in range(8)]
+        result = validate_model_plan(json.dumps({
+            "reply": "단계를 나눠 진행할게.",
+            "actions": actions,
+        }))
+        self.assertEqual(len(result["plan"]), 8)
+
+    def test_rejects_plans_over_twelve_steps(self):
+        actions = [{"action": "open-app", "app": "notepad"} for _ in range(13)]
+        with self.assertRaisesRegex(ValueError, "최대 12개"):
+            validate_model_plan(json.dumps({"reply": "계획", "actions": actions}))
+
     def test_visual_click_is_a_description_not_an_execution(self):
         result = validate_model_plan(json.dumps({
             "reply": "매칭 버튼을 찾을게.",
@@ -51,6 +65,27 @@ class PlannerTests(unittest.TestCase):
                 "reply": "키를 누를게.",
                 "actions": [{"action": "press-key", "key": "CTRL+ALT+DELETE"}],
             }))
+
+    @patch("planner.complete", side_effect=[
+        ("not json", "nex-dive-local"),
+        (json.dumps({"reply": "계산기를 열게.", "actions": [
+            {"action": "open-app", "app": "calculator"}
+        ]}), "nex-dive-local"),
+    ])
+    def test_invalid_model_plan_gets_one_bounded_repair(self, mocked_complete):
+        result = plan_user_request("계산기 열어")
+        self.assertEqual(result["plan"][0]["app"], "calculator")
+        self.assertEqual(result["repair_attempts"], 1)
+        self.assertEqual(mocked_complete.call_count, 2)
+
+    @patch("planner.complete", side_effect=[
+        ("not json", "nex-dive-local"),
+        ("still not json", "nex-dive-local"),
+    ])
+    def test_invalid_repair_fails_closed(self, mocked_complete):
+        with self.assertRaisesRegex(RuntimeError, "1회 수정도 통과"):
+            plan_user_request("계산기 열어")
+        self.assertEqual(mocked_complete.call_count, 2)
 
     @patch("planner.complete", return_value=(json.dumps({
         "reply": "계산기를 열게.",

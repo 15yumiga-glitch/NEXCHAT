@@ -1,2 +1,6 @@
-# Optional PDF text extraction (scanned-image OCR is not included)
+# Optional PDF text extraction and local scanned-page OCR Python bindings.
+# Also install the Tesseract OCR desktop program and its Korean (kor) + English (eng) data.
 pypdf>=5.0,<7.0
+PyMuPDF>=1.24,<2.0
+pytesseract>=0.3.13,<1.0
+Pillow>=10.0,<13.0
