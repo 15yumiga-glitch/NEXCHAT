@@ -15,7 +15,7 @@ class ExplorationTests(unittest.TestCase):
         history = [{"action": "look_left", "reason": str(i)} for i in range(10)]
         messages = build_exploration_messages("출구 찾기", history, FakeImage().size)
         self.assertEqual(messages[0]["role"], "system")
-        context = json.loads(messages[1]["content"].split("\\n", 1)[0])
+        context = json.loads(messages[1]["content"].split("\n", 1)[0])
         self.assertEqual(context["objective"], "출구 찾기")
         self.assertEqual(len(context["recent_steps"]), 6)
 
