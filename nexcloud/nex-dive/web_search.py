@@ -1,13 +1,16 @@
 """Fetch public search snippets and summarize them using the NEX DIVE local model."""
 from __future__ import annotations
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import quote_plus
 from urllib.request import Request, urlopen
 from urllib.error import URLError
 from chat import chat_reply
+from page_reader import read_webpage
 
 SEARCH_URL = "https://www.bing.com/search?format=rss&q="
 MAX_RESULTS = 6
+MAX_PAGE_TEXT = 4000
 
 def fetch_search_results(query: str, timeout: int = 12) -> list[dict]:
     if not isinstance(query, str):
@@ -37,6 +40,18 @@ def fetch_search_results(query: str, timeout: int = 12) -> list[dict]:
     if not results:
         raise RuntimeError("검색 결과가 없거나 검색 서비스가 결과를 제공하지 않았어.")
     return results
+
+def _read_result_page(item: dict) -> dict:
+    try:
+        page = read_webpage(item["url"], timeout=10)
+        item["pageTitle"] = page["title"]
+        item["pageText"] = page["text"][:MAX_PAGE_TEXT]
+        item["pageRead"] = "full-html-text"
+    except (RuntimeError, ValueError) as exc:
+        item["pageRead"] = "snippet-fallback"
+        item["pageReadError"] = str(exc)[:200]
+    return item
+
 
 def summarize_search_results(query: str, results: list[dict]) -> str:
     if not results:
