@@ -1,5 +1,6 @@
 import unittest
 from io import BytesIO
+from email.message import Message
 from unittest.mock import patch
 
 from page_reader import read_webpage, _validate_url
@@ -8,7 +9,8 @@ from page_reader import read_webpage, _validate_url
 class _Response(BytesIO):
     def __init__(self, data, url="https://example.com/page"):
         super().__init__(data)
-        self.headers = {"Content-Type": "text/html; charset=utf-8"}
+        self.headers = Message()
+        self.headers["Content-Type"] = "text/html; charset=utf-8"
         self.url = url
     def geturl(self):
         return self.url
