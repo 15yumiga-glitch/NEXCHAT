@@ -80,7 +80,7 @@ class AgentApiTests(unittest.TestCase):
             result = self.request_json("/v1/chat", {"messages": [{"role": "user", "content": "안녕"}]})
         self.assertTrue(result["ok"])
         self.assertEqual(result["reply"], "안녕! 무엇을 도와줄까?")
-        self.assertEqual(result["provider"], "ollama-local")
+        self.assertEqual(result["provider"], "nex-dive-local")
 
     def test_learn_list_and_forget_endpoint_flow(self):
         learned = self.request_json(
