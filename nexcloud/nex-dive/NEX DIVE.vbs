@@ -11,6 +11,7 @@ programFiles = shell.ExpandEnvironmentStrings("%ProgramFiles%")
 
 pythonw = ""
 candidates = Array( _
+    fso.BuildPath(baseDir, ".venv\Scripts\pythonw.exe"), _
     fso.BuildPath(localAppData, "Programs\Python\Python312\pythonw.exe"), _
     fso.BuildPath(localAppData, "Programs\Python\Python311\pythonw.exe"), _
     fso.BuildPath(programFiles, "Python312\pythonw.exe"), _
