@@ -1552,7 +1552,7 @@ class DiveWindow:
             if not is_feedback_command:
                 self.last_user_task = phrase[:240]
             if is_feedback_command:
-                lesson = re.split(r"(?:교훈 기억해|배운 점 기억해|이걸 기억해)\\s*[:：]?", phrase, maxsplit=1)[-1].strip()
+                lesson = re.split(r"(?:교훈 기억해|배운 점 기억해|이걸 기억해)\s*[:：]?", phrase, maxsplit=1)[-1].strip()
                 task = self.last_user_task.strip()
                 if not task or not lesson:
                     self.root.after(0, self.deliver_reply, "NEX DIVE 학습", "먼저 작업을 수행한 뒤 '배운 점 기억해: 다음부터 결과를 확인하고 알려줘'처럼 말해 줘.")
