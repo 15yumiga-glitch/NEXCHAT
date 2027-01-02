@@ -37,6 +37,16 @@ class LearningTests(unittest.TestCase):
             ],
         )
 
+    def test_musescore_app_alias_is_understood(self):
+        result = interpret("뮤즈스코어 열어", self.store)
+        self.assertEqual(result["steps"], [{"action": "open-app", "app": "musescore"}])
+
+    def test_musescore_is_an_allowlisted_app_for_taught_routines(self):
+        self.store.teach("악보 작업 시작", [{"app": "musescore"}])
+        result = interpret("악보 작업 시작", self.store)
+        self.assertEqual(result["kind"], "learned_task")
+        self.assertEqual(result["steps"], [{"action": "open-app", "app": "musescore"}])
+
     def test_spoken_single_letter_key_is_understood(self):
         result = interpret("A 눌러 줘", self.store)
         self.assertEqual(result["steps"], [{"action": "press-key", "key": "A"}])
