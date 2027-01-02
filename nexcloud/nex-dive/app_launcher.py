@@ -211,7 +211,7 @@ def start_model_server(root: tk.Tk) -> tuple[subprocess.Popen | None, str]:
     if not http_up(MODEL_URL, timeout=0.8):
         ready, setup = ensure_local_ai_assets(root)
         if not ready:
-            return None, "로컬 AI 설치가 완료되지 않았어. " + setup.get("error", "")
+            return None, "로컬 AI 설치가 완료되지 않았어. " + setup.get("error", "") + " 로그: " + setup.get("log", str(LOG_DIR / "local-ai-setup.log"))
         server = Path(os.environ.get("NEX_DIVE_LLAMA_SERVER", str(BASE / "llama-server.exe")))
         model = Path(os.environ.get("NEX_DIVE_MODEL_PATH", str(BASE / "models" / "model.gguf")))
         mmproj = Path(os.environ.get("NEX_DIVE_MMProj_PATH", str(BASE / "models" / "mmproj.gguf")))
