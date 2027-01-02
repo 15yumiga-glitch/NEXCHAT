@@ -1556,7 +1556,7 @@ class DiveWindow:
                 self.root.after(0, self.deliver_reply, "NEX DIVE 브라우저", result.get("message", "로그인 세션 설정을 마쳤어."))
                 return
             if "pdf" in phrase.lower() and any(word in phrase for word in ("읽어", "분석해", "요약해")):
-                match = re.search(r"https?://[^\\s<>]+", phrase)
+                match = re.search(r"https?://[^\s<>]+", phrase)
                 if match:
                     result = self.request("/v1/read-document", {"source": match.group(0).rstrip(".,!?)]}")}, timeout=90)
                     self.root.after(0, self.deliver_reply, "NEX DIVE PDF", result.get("text", "")[:12000])
@@ -1564,7 +1564,7 @@ class DiveWindow:
                     self.root.after(0, self.choose_pdf_document)
                 return
             if any(marker in phrase for marker in ("사이트 전체 읽어", "사이트 여러 페이지 읽어", "사이트 내부 링크 읽어")):
-                match = re.search(r"https?://[^\\s<>]+", phrase)
+                match = re.search(r"https?://[^\s<>]+", phrase)
                 if not match:
                     self.root.after(0, self.deliver_reply, "NEX DIVE 사이트 읽기", "사이트 주소를 함께 말해 줘.")
                     return
@@ -1573,7 +1573,7 @@ class DiveWindow:
                 self.root.after(0, self.deliver_reply, "NEX DIVE 사이트 읽기", summary[:12000] or "읽을 수 있는 페이지가 없었어.")
                 return
             if any(marker in phrase for marker in ("웹페이지 읽어", "페이지 읽어", "사이트 내용 읽어", "본문 읽어")):
-                match = re.search(r"https?://[^\\s<>]+", phrase)
+                match = re.search(r"https?://[^\s<>]+", phrase)
                 if not match:
                     self.root.after(0, self.deliver_reply, "NEX DIVE 웹페이지", "읽을 웹페이지 주소를 함께 말해 줘. 예: 이 웹페이지 읽어 https://example.com")
                     return
