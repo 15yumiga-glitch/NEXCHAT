@@ -1720,9 +1720,8 @@ class DiveWindow:
                 pass
 
     def close(self):
-        # Window close hides the resident assistant; the explicit × button exits.
-        self.root.withdraw()
-        self.mini_live_label.configure(text="백그라운드에서 대기 중", fg="#9be6b0")
+        # Keep the resident assistant alive; restore it from the Windows taskbar.
+        self.root.iconify()
 
     def exit_app(self):
         self.stop_screen_observation()
