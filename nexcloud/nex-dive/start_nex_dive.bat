@@ -10,7 +10,7 @@ echo       Independent local AI edition
 echo ========================================
 echo.
 
-for %%F in (agent.py desktop.py model_router.py brain.py learning.py practice.py screen_control.py vision.py exploration.py voice.py observation_memory.py speech_output.py chat.py web_search.py security.py planner.py requirements.txt requirements-voice.txt) do (
+for %%F in (agent.py desktop.py model_router.py brain.py learning.py practice.py screen_control.py vision.py exploration.py voice.py observation_memory.py speech_output.py chat.py web_search.py security.py planner.py diagnostics.py requirements.txt requirements-voice.txt) do (
   if not exist "%%F" (
     echo [ERROR] Missing required file: %%F
     echo Extract the complete nex-dive folder from the GitHub ZIP.
@@ -62,7 +62,7 @@ if errorlevel 1 (
   goto failed
 )
 
-%PYTHON_CMD% -m compileall -q agent.py desktop.py model_router.py brain.py learning.py practice.py screen_control.py vision.py exploration.py voice.py observation_memory.py speech_output.py chat.py web_search.py security.py planner.py
+%PYTHON_CMD% -m compileall -q agent.py desktop.py model_router.py brain.py learning.py practice.py screen_control.py vision.py exploration.py voice.py observation_memory.py speech_output.py chat.py web_search.py security.py planner.py diagnostics.py
 if errorlevel 1 (
   echo [ERROR] Python syntax check failed.
   goto failed
