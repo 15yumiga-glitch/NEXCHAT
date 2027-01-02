@@ -61,6 +61,7 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(result["plan"][0]["app"], "calculator")
         self.assertEqual(result["provider"], "nex-dive-local")
         self.assertEqual(mocked_complete.call_args.kwargs["json_mode"], True)
+        self.assertEqual(mocked_complete.call_args.kwargs["profile"], "planner")
 
 
 if __name__ == "__main__":
