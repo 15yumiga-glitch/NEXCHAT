@@ -30,6 +30,7 @@ NEX DIVE는 Windows용 독립형 개인 AI 에이전트 프로젝트다. ChatGPT
 - NEX_DIVE_GPU_LAYERS: GPU 오프로딩 레이어 수 (기본 99)
 - NEX_DIVE_LOCAL_MODEL_URL: 로컬 OpenAI 호환 채팅 주소
 - NEX_DIVE_LOCAL_MODEL_ID: 모델 서버에 전달할 모델 별칭 (기본 local-model)
+- 역할별 로컬 모델 선택(선택): `NEX_DIVE_EXPERT_PLANNER_URL/MODEL_ID`, `NEX_DIVE_EXPERT_RESEARCHER_URL/MODEL_ID`, `NEX_DIVE_EXPERT_CRITIC_URL/MODEL_ID`, `NEX_DIVE_EXPERT_SYNTHESIS_URL/MODEL_ID`, `NEX_DIVE_EXPERT_VISION_URL/MODEL_ID`. 각 URL은 별도 llama.cpp 서버의 `127.0.0.1` 주소여야 하며, 설정하지 않은 역할은 기본 로컬 모델을 공유
 
 서버가 준비된 뒤 두 번째 PowerShell에서 NEX DIVE를 시작한다.
 
@@ -42,7 +43,8 @@ NEX DIVE는 Windows용 독립형 개인 AI 에이전트 프로젝트다. ChatGPT
 - Claude 계열의 도구 사용·컴퓨터 조작·코드 작업·장기 작업 흐름에서 도구 호출과 결과 검증 패턴을 참고
 - Gemini Deep Research의 다단계 조사·여러 출처 수집·근거 종합·자기 비평 패턴을 참고
 - NEX DIVE에는 이를 독립적인 로컬 코드로 구현하며, 외부 상용 모델의 가중치나 비공개 내부 구현을 복제하지 않음
-- 현재 전문가 패널은 동일한 로컬 모델을 서로 다른 역할 프롬프트로 4회 호출하는 방식이므로, 서로 다른 모델 4개가 토론하는 것과 같지는 않음
+- 역할별 모델 URL을 따로 지정하지 않으면 전문가 패널은 동일한 로컬 모델을 서로 다른 역할 프롬프트로 4회 호출. 역할별 URL을 설정하면 각 로컬 llama.cpp 서버에 다른 공개 가중치 모델을 연결 가능
+- Qwen 계열의 thinking/non-thinking 전환·도구 사용, DeepSeek의 장기 에이전트·코딩·비전, Mistral의 에이전트·코딩 모델 구성을 참고. 실제 모델 성능은 선택한 GGUF와 하드웨어에 따르며, 여러 서버 동시 실행은 메모리를 크게 사용
 
 ## 실제 독립성의 의미와 한계
 
