@@ -244,7 +244,7 @@ def read_webpage(url: str, timeout: int = 45) -> dict:
     needs_render = True
     if needs_render:
         try:
-            return _read_with_browser(final_url, timeout=min(timeout + 8, 25))
+            return _read_with_browser(final_url, timeout=min(timeout + 8, 90))
         except Exception as exc:
             if not text:
                 raise RuntimeError(f"브라우저로 페이지를 읽지 못했어: {type(exc).__name__}") from exc
