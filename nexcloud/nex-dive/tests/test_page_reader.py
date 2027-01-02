@@ -3,7 +3,7 @@ from io import BytesIO
 from email.message import Message
 from unittest.mock import patch
 
-from page_reader import read_webpage, _validate_url
+from page_reader import read_webpage, read_site_pages, _validate_url
 
 
 class _Response(BytesIO):
@@ -56,6 +56,19 @@ class PageReaderTests(unittest.TestCase):
         self.assertEqual(title, "Rendered")
         self.assertIn("Article body only", text)
         self.assertNotIn("Navigation", text)
+
+
+    @patch("page_reader.read_webpage")
+    def test_site_reader_only_follows_same_origin_and_caps_pages(self, read_page):
+        read_page.side_effect = [
+            {"ok": True, "url": "https://example.com/", "title": "home", "text": "home", "links": ["/a", "https://other.example/x"]},
+            {"ok": True, "url": "https://example.com/a", "title": "a", "text": "page a", "links": ["/b"]},
+        ]
+        with patch("page_reader._validate_url", side_effect=lambda value: value):
+            result = read_site_pages("https://example.com/", max_pages=2)
+        self.assertEqual(result["pageCount"], 2)
+        self.assertEqual(read_page.call_count, 2)
+        self.assertEqual(result["pagesRead"], 2)
 
     def test_rejects_localhost_and_non_http_schemes(self):
         with self.assertRaises(ValueError):
