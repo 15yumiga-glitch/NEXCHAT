@@ -99,42 +99,38 @@ def _extract_rendered_content(page) -> tuple[str, str]:
     return str(result.get("title", ""))[:300], str(result.get("text", ""))
 
 
-def _read_with_browser(url: str, timeout: int = 20) -> dict:
-    """Render JS pages and perform bounded incremental scrolling for lazy/infinite content."""
+def _read_with_browser(url: str, timeout: int = 45) -> dict:
+    """Render JS pages with bounded scrolling and an optional dedicated login profile."""
     try:
         from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
         from playwright.sync_api import sync_playwright
     except ImportError as exc:
         raise RuntimeError(
-            "이 페이지는 JavaScript 렌더링이 필요해. 선택 브라우저 기능을 설치하려면 "
-            "requirements-browser.txt 설치 후 'python -m playwright install chromium'을 실행해 줘."
+            "JavaScript 페이지를 읽으려면 requirements-browser.txt와 Chromium 설치가 필요해."
         ) from exc
 
     _validate_url(url)
     started = time.monotonic()
-    max_seconds = max(8, min(int(os.environ.get('NEX_DIVE_MAX_READ_SECONDS', '60')), 90, max(int(timeout), 8)))
-    max_scroll_rounds = max(5, min(int(os.environ.get('NEX_DIVE_MAX_SCROLL_ROUNDS', '30')), 40))
+    max_seconds = max(8, min(int(os.environ.get("NEX_DIVE_MAX_READ_SECONDS", "60")), 90, max(int(timeout), 8)))
+    max_scroll_rounds = max(5, min(int(os.environ.get("NEX_DIVE_MAX_SCROLL_ROUNDS", "30")), 40))
     with sync_playwright() as playwright:
         browser = None
-        persistent = os.environ.get('NEX_DIVE_ENABLE_BROWSER_SESSION', '').strip() == '1'
-        profile_dir = os.environ.get('NEX_DIVE_BROWSER_PROFILE', '').strip()
+        persistent = os.environ.get("NEX_DIVE_ENABLE_BROWSER_SESSION", "").strip() == "1"
+        profile_dir = os.environ.get("NEX_DIVE_BROWSER_PROFILE", "").strip()
         if persistent and not profile_dir:
-            raise RuntimeError('로그인 세션을 사용하려면 NEX_DIVE_BROWSER_PROFILE에 전용 프로필 폴더를 지정해야 해.')
+            raise RuntimeError("로그인 세션을 사용하려면 전용 브라우저 프로필 폴더가 필요해.")
         if persistent:
             context = playwright.chromium.launch_persistent_context(
                 user_data_dir=profile_dir, headless=True, accept_downloads=False,
-                service_workers='block', viewport={'width': 1365, 'height': 900})
+                service_workers="block", viewport={"width": 1365, "height": 900})
         else:
             browser = playwright.chromium.launch(headless=True)
-            context = browser.new_context(
-                java_script_enabled=True,
-                accept_downloads=False,
-                service_workers="block",
-                viewport={"width": 1365, "height": 900},
-            )
-            page = context.new_page()
-            page.set_default_navigation_timeout(min(max_seconds * 1000, 15000))
-            page.set_default_timeout(4000)
+            context = browser.new_context(java_script_enabled=True, accept_downloads=False,
+                service_workers="block", viewport={"width": 1365, "height": 900})
+        try:
+            page = context.pages[0] if context.pages else context.new_page()
+            page.set_default_navigation_timeout(min(max_seconds * 1000, 20000))
+            page.set_default_timeout(5000)
 
             def guard_request(route):
                 try:
@@ -154,26 +150,19 @@ def _read_with_browser(url: str, timeout: int = 20) -> dict:
             final_url = page.url
             _validate_url(final_url)
             page.wait_for_timeout(900)
-            previous_height = -1
-            previous_length = -1
-            stable_rounds = 0
-            scroll_rounds = 0
+            previous_height = previous_length = -1
+            stable_rounds = scroll_rounds = 0
             for _ in range(max_scroll_rounds):
                 if time.monotonic() - started >= max_seconds:
                     break
                 metrics = page.evaluate("""() => {
-                    const nodes = [document.scrollingElement, ...document.querySelectorAll('*')];
-                    const scrollable = nodes.filter(el => el && el.scrollHeight > el.clientHeight + 80)
-                      .sort((a, b) => (b.scrollHeight - b.clientHeight) - (a.scrollHeight - a.clientHeight))[0];
-                    return {
-                      height: Math.max(document.body?.scrollHeight || 0, document.documentElement?.scrollHeight || 0,
-                        scrollable?.scrollHeight || 0),
-                      textLength: (document.body?.innerText || '').length,
-                      scrollTop: scrollable?.scrollTop || 0
-                    };
+                  const nodes = [document.scrollingElement, ...document.querySelectorAll('*')];
+                  const el = nodes.filter(x => x && x.scrollHeight > x.clientHeight + 80)
+                    .sort((a,b) => (b.scrollHeight-b.clientHeight)-(a.scrollHeight-a.clientHeight))[0];
+                  return {height: Math.max(document.body?.scrollHeight||0, document.documentElement?.scrollHeight||0, el?.scrollHeight||0),
+                    textLength: (document.body?.innerText||'').length};
                 }""")
-                height = int(metrics.get("height", 0))
-                length = int(metrics.get("textLength", 0))
+                height, length = int(metrics.get("height", 0)), int(metrics.get("textLength", 0))
                 if height == previous_height and length == previous_length:
                     stable_rounds += 1
                 else:
@@ -182,31 +171,26 @@ def _read_with_browser(url: str, timeout: int = 20) -> dict:
                     break
                 previous_height, previous_length = height, length
                 page.evaluate("""() => {
-                    const nodes = [document.scrollingElement, ...document.querySelectorAll('*')];
-                    const scrollable = nodes.filter(el => el && el.scrollHeight > el.clientHeight + 80)
-                      .sort((a, b) => (b.scrollHeight - b.clientHeight) - (a.scrollHeight - a.clientHeight))[0];
-                    if (scrollable) scrollable.scrollTo(0, scrollable.scrollHeight);
-                    else window.scrollTo(0, Math.max(document.body.scrollHeight, document.documentElement.scrollHeight));
+                  const nodes = [document.scrollingElement, ...document.querySelectorAll('*')];
+                  const el = nodes.filter(x => x && x.scrollHeight > x.clientHeight + 80)
+                    .sort((a,b) => (b.scrollHeight-b.clientHeight)-(a.scrollHeight-a.clientHeight))[0];
+                  if (el) el.scrollTo(0, el.scrollHeight);
+                  else window.scrollTo(0, Math.max(document.body.scrollHeight, document.documentElement.scrollHeight));
                 }""")
                 page.wait_for_timeout(650)
                 scroll_rounds += 1
-
             title, body_text = _extract_rendered_content(page)
             text = "\\n".join(line.strip() for line in body_text.splitlines() if line.strip())
             if not text.strip():
                 raise RuntimeError("브라우저 렌더링 후에도 읽을 수 있는 본문이 없어.")
-            links = page.evaluate("""() => Array.from(document.querySelectorAll('a[href]')).map(a => a.href).slice(0, 100)""")
-            return {
-                "ok": True, "url": final_url, "title": title,
-                "text": text[:MAX_TEXT], "truncated": len(text) > MAX_TEXT,
-                "characters": min(len(text), MAX_TEXT), "reader": "playwright-rendered-dom",
-                "scrollRounds": scroll_rounds, "links": links,
-            }
+            links = page.evaluate("() => Array.from(document.querySelectorAll('a[href]')).map(a => a.href).slice(0, 100)")
+            return {"ok": True, "url": final_url, "title": title, "text": text[:MAX_TEXT],
+                "truncated": len(text) > MAX_TEXT, "characters": min(len(text), MAX_TEXT),
+                "reader": "playwright-rendered-dom", "scrollRounds": scroll_rounds, "links": links}
         finally:
             context.close()
             if browser:
                 browser.close()
-
 
 def read_webpage(url: str, timeout: int = 45) -> dict:
     """Read visible text from a public HTML page; never execute page scripts."""
