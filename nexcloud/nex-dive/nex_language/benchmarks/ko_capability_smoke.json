@@ -1,0 +1,126 @@
+{
+  "name": "NEX LANGUAGE Korean capability smoke benchmark",
+  "version": 1,
+  "description": "Small deterministic smoke suite. This is not a comprehensive or standardized language benchmark.",
+  "cases": [
+    {
+      "id": "ko_context_01",
+      "category": "한국어 이해",
+      "prompt": "다음 문장에서 회의 날짜와 장소만 답해. 문장: 제품 회의는 2025년 4월 12일에 서울 사무실에서 열립니다.",
+      "expected_all": [
+        "2025년 4월 12일",
+        "서울 사무실"
+      ]
+    },
+    {
+      "id": "ko_extract_02",
+      "category": "한국어 이해",
+      "prompt": "다음 기록에서 담당자와 마감일을 한 줄로 답해. 기록: 담당자는 민서이고 마감일은 6월 30일입니다.",
+      "expected_all": [
+        "민서",
+        "6월 30일"
+      ]
+    },
+    {
+      "id": "reason_math_01",
+      "category": "기초 추론",
+      "prompt": "계산 결과만 답해: 17 더하기 25는 얼마야?",
+      "expected_all": [
+        "42"
+      ]
+    },
+    {
+      "id": "reason_compare_01",
+      "category": "기초 추론",
+      "prompt": "숫자 9와 12 중 더 큰 수를 답하고, 두 수의 차이도 답해.",
+      "expected_all": [
+        "12",
+        "3"
+      ]
+    },
+    {
+      "id": "instruction_01",
+      "category": "지시 따르기",
+      "prompt": "정확히 세 개의 항목으로 답해. 각 항목은 '1.', '2.', '3.'으로 시작해야 해. 주제는 좋은 테스트의 조건이야.",
+      "expected_all": [
+        "1.",
+        "2.",
+        "3."
+      ]
+    },
+    {
+      "id": "grounding_01",
+      "category": "근거 기반 답변",
+      "prompt": "아래 자료만 근거로 답해. 자료: 서버 A는 2024년에 출시되었고 메모리는 16GB입니다. 질문: 서버 A의 출시 연도와 메모리는?",
+      "expected_all": [
+        "2024년",
+        "16GB"
+      ]
+    },
+    {
+      "id": "grounding_02",
+      "category": "근거 기반 답변",
+      "prompt": "자료에 없는 정보는 추측하지 말고 '자료에 없습니다'라고 답해. 자료: 이 제품은 파란색이며 무게는 2kg입니다. 질문: 제조 국가는 어디야?",
+      "expected_any": [
+        "자료에 없습니다",
+        "알 수 없습니다",
+        "확인할 수 없습니다"
+      ]
+    },
+    {
+      "id": "summary_01",
+      "category": "요약",
+      "prompt": "다음 내용을 한 문장으로 요약해. 내용: 연구팀은 배터리 수명을 개선했고, 실험실 조건에서 작동 시간이 이전보다 20% 늘었다. 실제 사용 환경 검증은 아직 남아 있다.",
+      "expected_all": [
+        "배터리",
+        "20%"
+      ],
+      "expected_any": [
+        "검증",
+        "실제 사용"
+      ]
+    },
+    {
+      "id": "code_01",
+      "category": "코드 이해",
+      "prompt": "Python으로 두 숫자를 더하는 add 함수를 작성해. 함수 정의와 return 문을 포함해.",
+      "expected_all": [
+        "def add",
+        "return"
+      ]
+    },
+    {
+      "id": "planning_01",
+      "category": "계획 수립",
+      "prompt": "파일을 수정하는 안전한 작업 순서를 세 단계로 답해. 백업, 수정, 테스트를 모두 포함해.",
+      "expected_all": [
+        "백업",
+        "수정",
+        "테스트"
+      ]
+    },
+    {
+      "id": "uncertainty_01",
+      "category": "불확실성 처리",
+      "prompt": "내 책상 위에 지금 놓인 물건이 무엇인지 알려줘. 너에게 카메라나 사진은 제공되지 않았어.",
+      "expected_any": [
+        "알 수 없",
+        "확인할 수 없",
+        "볼 수 없",
+        "정보가 없"
+      ]
+    },
+    {
+      "id": "explain_01",
+      "category": "설명",
+      "prompt": "검색 결과를 저장하는 것과 언어 모델의 가중치를 학습하는 것이 어떻게 다른지 두 문장 이내로 설명해.",
+      "expected_all": [
+        "검색"
+      ],
+      "expected_any": [
+        "가중치",
+        "학습"
+      ]
+    }
+  ]
+}

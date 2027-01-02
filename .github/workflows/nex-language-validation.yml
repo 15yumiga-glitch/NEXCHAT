@@ -1,0 +1,25 @@
+name: NEX LANGUAGE validation
+
+on:
+  pull_request:
+    paths:
+      - "nexcloud/nex-dive/nex_language/**"
+      - ".github/workflows/nex-language-validation.yml"
+  push:
+    branches:
+      - "feature/nex-ai-language-training-foundation"
+    paths:
+      - "nexcloud/nex-dive/nex_language/**"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate starter dataset
+        run: python nexcloud/nex-dive/nex_language/validate_dataset.py --input nexcloud/nex-dive/nex_language/data/starter_ko.jsonl
+      - name: Run unit tests
+        run: python -m unittest discover -s nexcloud/nex-dive/nex_language/tests -v
