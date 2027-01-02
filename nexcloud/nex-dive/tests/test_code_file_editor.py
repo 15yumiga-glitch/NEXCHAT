@@ -41,7 +41,7 @@ class WorkspaceFileEditorTests(unittest.TestCase):
 
     def test_rejects_path_traversal_and_binary_files(self):
         with tempfile.TemporaryDirectory() as root:
-            for path in ("workspace/../secret.py", "workspace/image.png"):
+            for path in ("workspace/../secret.py", "workspace\\\\secret.py", "workspace/image.png"):
                 with self.assertRaises(ValueError):
                     edit_workspace_files([{
                         "path": path, "content": "x",
