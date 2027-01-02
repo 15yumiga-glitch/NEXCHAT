@@ -271,6 +271,37 @@ def press_key(key: str, *, enabled: bool, target_hwnd: int | None = None) -> Non
 
 
 
+
+def move_mouse_relative(
+    dx: int,
+    dy: int,
+    *,
+    enabled: bool,
+    target_hwnd: int | None = None,
+) -> None:
+    """Move the pointer/camera by a small relative delta without clicking."""
+    if isinstance(dx, bool) or isinstance(dy, bool) or not isinstance(dx, int) or not isinstance(dy, int):
+        raise ValueError("Mouse movement must use integer offsets.")
+    if not (-180 <= dx <= 180 and -180 <= dy <= 180) or (dx == 0 and dy == 0):
+        raise ValueError("Relative mouse movement must be between 1 and 180 pixels per axis.")
+    if not enabled:
+        raise PermissionError("Enable screen control before moving the view.")
+    if platform.system() != "Windows":
+        raise OSError("Relative mouse movement is currently supported on Windows only.")
+    if not target_hwnd:
+        raise ValueError("Select a target window before moving the view.")
+
+    import ctypes
+    user32 = ctypes.windll.user32
+    hwnd = ctypes.c_void_p(target_hwnd)
+    if not user32.IsWindow(hwnd) or not user32.IsWindowVisible(hwnd):
+        raise ValueError("The selected target window is no longer available.")
+    if not user32.SetForegroundWindow(hwnd):
+        raise OSError("Windows did not allow focusing the selected target window.")
+    user32.mouse_event(0x0001, dx, dy, 0, 0)
+
+
+
 def press_navigation_key_for_duration(
     key: str,
     duration_ms: int,
