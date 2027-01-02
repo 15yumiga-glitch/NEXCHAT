@@ -72,6 +72,18 @@ python nex_language/evaluate_dataset.py --model MODEL_ID_OR_LOCAL_PATH --dataset
 
 For meaningful evaluation, maintain separate train/dev/test files and never train on the test split. Add task-specific suites for Korean understanding, factuality, tool selection, browser tasks, coding, and desktop workflows. See `research/SOURCES.md`.
 
+## Measure Korean language behavior
+
+Run the same smoke suite against the base model, save the report, then repeat after enabling the trained adapter:
+
+```powershell
+python nex_language/benchmark_language.py --output "$env:LOCALAPPDATA/NEXDIVE/eval/base-ko.json"
+# Restart the server with NEX_DIVE_LORA_ADAPTER set, then:
+python nex_language/benchmark_language.py --output "$env:LOCALAPPDATA/NEXDIVE/eval/lora-ko.json"
+```
+
+The report includes an overall pass rate, per-category results, and every generated answer. This is a small keyword-based smoke test, not a comprehensive standardized benchmark; inspect answers manually and use larger held-out datasets before claiming improvement.
+
 ## Activate a trained adapter in NEX DIVE
 
 1. Keep the exact local Hugging Face base-model directory used during training.
