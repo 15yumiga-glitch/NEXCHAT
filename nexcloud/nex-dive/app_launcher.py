@@ -146,30 +146,126 @@ def ensure_voice_dependency(root: tk.Tk) -> None:
         )
 
 
-def start_model_server() -> tuple[subprocess.Popen | None, str]:
-    if http_up(MODEL_URL, timeout=0.8):
-        return None, "기존 로컬 AI 서버에 연결했어."
+def ensure_local_ai_assets(root: tk.Tk) -> tuple[bool, dict]:
+    """Offer a first-run download, then install/repair the local engine and model."""
     server = Path(os.environ.get("NEX_DIVE_LLAMA_SERVER", str(BASE / "llama-server.exe")))
     model = Path(os.environ.get("NEX_DIVE_MODEL_PATH", str(BASE / "models" / "model.gguf")))
-    if not server.is_file() or not model.is_file():
-        return None, "모델 서버 파일 또는 GGUF 모델이 없어. 데스크톱은 열지만 AI 대화는 모델 준비 후 사용할 수 있어."
-    args = [
-        str(server), "-m", str(model), "--host", "127.0.0.1",
-        "--port", "8080", "-c", "8192",
-        "-ngl", os.environ.get("NEX_DIVE_GPU_LAYERS", "99"),
-        "--alias", "local-model",
-    ]
-    mmproj = os.environ.get("NEX_DIVE_MMProj_PATH", "").strip()
-    if mmproj:
-        if not Path(mmproj).is_file():
-            return None, "설정된 mmproj 파일을 찾지 못했어. NEX_DIVE_MMProj_PATH를 확인해 줘."
-        args += ["--mmproj", mmproj]
-    process = hidden_popen(args, "llama-server.log")
-    if wait_for(MODEL_URL, 25):
-        return process, "로컬 AI 모델 서버가 자동으로 시작됐어."
-    return process, "로컬 AI 서버 응답을 기다렸지만 연결되지 않았어. llama-server.log를 확인해 줘."
+    mmproj = Path(os.environ.get("NEX_DIVE_MMProj_PATH", str(BASE / "models" / "mmproj.gguf")))
+    if server.is_file() and model.is_file() and mmproj.is_file():
+        return True, {}
+
+    if not messagebox.askyesno(
+        "NEX DIVE 로컬 AI 첫 설치",
+        "NEX AI가 실제로 대화하고 화면을 이해하도록 로컬 AI를 준비할게.\n\n"
+        "• llama.cpp 실행 엔진\n• Qwen3-VL 4B 언어·화면 모델\n"
+        "• 모델 파일 약 3.5GB 이상 + 실행 파일\n\n"
+        "인터넷 연결과 최소 6GB의 여유 저장 공간이 필요해. 지금 다운로드할까?",
+        parent=root,
+    ):
+        return False, {"error": "사용자가 로컬 AI 설치를 나중으로 미뤘어."}
+
+    status = tk.Toplevel(root)
+    status.title("NEX DIVE 로컬 AI 준비")
+    status.geometry("480x150")
+    status.resizable(False, False)
+    status.transient(root)
+    ttk.Label(status, text="로컬 AI 구성요소를 준비하고 있어.", wraplength=440).pack(padx=18, pady=(22, 10))
+    detail = ttk.Label(status, text="다운로드 중에는 창을 닫지 말아 줘.", wraplength=440)
+    detail.pack(padx=18, pady=8)
+    status.update()
+    try:
+        from local_ai_setup import ensure_local_ai
+
+        def progress(message: str) -> None:
+            detail.configure(text=message[-110:])
+            status.update_idletasks()
+
+        return True, ensure_local_ai(BASE, progress)
+    except Exception as exc:
+        error = str(exc)
+        try:
+            (LOG_DIR / "local-ai-setup.log").write_text(error, encoding="utf-8")
+        except OSError:
+            pass
+        return False, {"error": error, "log": str(LOG_DIR / "local-ai-setup.log")}
+    finally:
+        status.destroy()
 
 
+def _smoke_test_local_model(timeout: int = 75) -> tuple[bool, str]:
+    try:
+        from model_smoke_test import run_model_smoke_test
+        result = run_model_smoke_test(timeout=timeout)
+        if result.get("ok"):
+            reply = result.get("results", [{}])[0].get("reply", "")
+            return True, reply
+        failure = result.get("results", [{}])[0].get("error", "모델이 정상적인 응답을 반환하지 않았어.")
+        return False, str(failure)
+    except Exception as exc:
+        return False, str(exc)
+
+
+def start_model_server(root: tk.Tk) -> tuple[subprocess.Popen | None, str]:
+    process = None
+    args: list[str] = []
+    if not http_up(MODEL_URL, timeout=0.8):
+        ready, setup = ensure_local_ai_assets(root)
+        if not ready:
+            return None, "로컬 AI 설치가 완료되지 않았어. " + setup.get("error", "")
+        server = Path(os.environ.get("NEX_DIVE_LLAMA_SERVER", str(BASE / "llama-server.exe")))
+        model = Path(os.environ.get("NEX_DIVE_MODEL_PATH", str(BASE / "models" / "model.gguf")))
+        mmproj = Path(os.environ.get("NEX_DIVE_MMProj_PATH", str(BASE / "models" / "mmproj.gguf")))
+        config_path = BASE / "models" / "runtime.json"
+        try:
+            import json
+            config = json.loads(config_path.read_text(encoding="utf-8")) if config_path.is_file() else {}
+        except (OSError, ValueError):
+            config = {}
+        if not server.is_file() or not model.is_file() or not mmproj.is_file():
+            return None, "로컬 AI 실행 파일 또는 언어·화면 모델 파일이 없어. 복구 설치를 실행해 줘."
+        context = int(config.get("context_size", 4096))
+        threads = int(config.get("threads", max(1, (os.cpu_count() or 4) - 1)))
+        gpu_layers = os.environ.get("NEX_DIVE_GPU_LAYERS", str(config.get("gpu_layers", 0)))
+        args = [
+            str(server), "-m", str(model), "--mmproj", str(mmproj),
+            "--host", "127.0.0.1", "--port", "8080", "-c", str(context),
+            "-t", str(threads), "-ngl", gpu_layers, "--alias", "local-model",
+        ]
+        process = hidden_popen(args, "llama-server.log")
+        if not wait_for(MODEL_URL, 100):
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+            if gpu_layers != "0":
+                fallback_args = list(args)
+                fallback_args[fallback_args.index("-ngl") + 1] = "0"
+                process = hidden_popen(fallback_args, "llama-server-cpu-fallback.log")
+                if not wait_for(MODEL_URL, 120):
+                    return process, "로컬 AI 서버가 GPU 및 CPU 실행 모두 시작되지 않았어. llama-server.log와 llama-server-cpu-fallback.log를 확인해 줘."
+            else:
+                return process, "로컬 AI 서버가 시작되지 않았어. llama-server.log를 확인해 줘."
+
+    ok, detail = _smoke_test_local_model()
+    if ok:
+        return process, "NEX AI 로컬 모델 연결 및 실제 질문 응답 테스트 통과. 응답: " + detail[:100]
+    if process is not None and process.poll() is None:
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+        if "-ngl" in args and args[args.index("-ngl") + 1] != "0":
+            fallback_args = list(args)
+            fallback_args[fallback_args.index("-ngl") + 1] = "0"
+            process = hidden_popen(fallback_args, "llama-server-cpu-fallback.log")
+            if wait_for(MODEL_URL, 120):
+                ok, detail = _smoke_test_local_model(timeout=120)
+                if ok:
+                    return process, "GPU 설정 대신 안정적인 CPU 모드로 전환했고 실제 AI 응답 테스트를 통과했어."
+    return process, "로컬 모델 서버는 켜졌지만 실제 추론 테스트에 실패했어: " + detail[:260] + " 로그를 확인해 줟."
 
 def bootstrap_python_environment(root: tk.Tk) -> bool:
     """Create a private Python 3.12/3.11 environment and install runtime + voice deps."""
@@ -296,7 +392,7 @@ def run() -> int:
     desktop_process = None
     agent_started_here = False
     try:
-        model_process, model_note = start_model_server()
+        model_process, model_note = start_model_server(root)
 
         existing = get_json(AGENT_URL)
         if existing and existing.get("version") != EXPECTED_AGENT_VERSION:
