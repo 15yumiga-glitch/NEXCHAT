@@ -22,22 +22,21 @@ NEX DIVE는 Windows용 독립형 개인 AI 에이전트 프로젝트다. ChatGPT
 - speech_output.py: Windows 내장 음성 출력
 - screen_control.py: 사용자 승인과 선택된 창을 대상으로 하는 화면·키보드 제어
 
-## 로컬 AI 서버 준비
+## 로컬 AI 첫 실행 자동 준비
 
-1. Windows용 llama.cpp에서 llama-server.exe를 준비한다.
-2. 호환 GGUF 모델을 준비한다. 화면 인식까지 사용하려면 이미지 입력을 지원하는 멀티모달 모델 및 필요한 mmproj 파일도 준비한다.
-3. 환경 변수 NEX_DIVE_LLAMA_SERVER와 NEX_DIVE_MODEL_PATH를 설정하거나 실행 스크립트 기본 경로에 파일을 둔다.
-4. PowerShell에서 다음을 실행한다.
+별도 설치가 없다면 Windows x64에서 NEX DIVE를 처음 실행할 때 로컬 AI 설치를 제안한다. 동의하면 아래 항목을 자동으로 준비한다.
 
-    .\start_local_ai_server.ps1
+- ggml-org/llama.cpp의 최신 Windows x64 Vulkan 패키지(없으면 CPU 패키지)
+- Qwen 공식 Qwen3-VL-4B-Instruct GGUF Q4_K_M 언어 모델
+- Qwen 공식 Q8_0 mmproj 화면 인코더
+- PC의 시스템 RAM과 CPU 코어 수를 읽어 컨텍스트 길이와 스레드 수 설정
+- 실제 한국어 질문을 보내는 추론 스모크 테스트
+- GPU 실행 또는 추론에 실패하면 CPU 모드로 한 번 재시도
+- 다운로드는 임시 파일로 받고, 실패 시 최대 3회 재시도하며 로그를 남김
 
-기본 서버 주소는 http://127.0.0.1:8080 이다. 선택 환경 변수:
-- NEX_DIVE_MMProj_PATH: 비전 모델용 mmproj 파일
-- NEX_DIVE_GPU_LAYERS: GPU 오프로딩 레이어 수 (기본 99)
-- NEX_DIVE_LOCAL_MODEL_URL: 로컬 OpenAI 호환 채팅 주소
-- NEX_DIVE_LOCAL_MODEL_ID: 모델 서버에 전달할 모델 별칭 (기본 local-model)
-- 역할별 로컬 모델 선택(선택): `NEX_DIVE_EXPERT_PLANNER_URL/MODEL_ID`, `NEX_DIVE_EXPERT_RESEARCHER_URL/MODEL_ID`, `NEX_DIVE_EXPERT_CRITIC_URL/MODEL_ID`, `NEX_DIVE_EXPERT_SYNTHESIS_URL/MODEL_ID`, `NEX_DIVE_EXPERT_VISION_URL/MODEL_ID`. 각 URL은 별도 llama.cpp 서버의 `127.0.0.1` 주소여야 하며, 설정하지 않은 역할은 기본 로컬 모델을 공유
+모델 다운로드에는 약 3.5GB 이상의 데이터와 최소 6GB의 여유 저장 공간이 필요하다. 최초 설치는 네트워크 속도에 따라 시간이 걸린다. 모델과 엔진은 NEX DIVE 폴더에 저장되며, 외부 AI API 키나 Ollama는 필요하지 않다.
 
+수동으로 서버를 실행하려면 start_local_ai_server.ps1을 사용할 수 있다. 기본 서버 주소는 http://127.0.0.1:8080 이다. 기본 모델 파일은 models/model.gguf, 화면 인코더는 models/mmproj.gguf다.
 Windows에서 터미널 없이 실행하려면 `NEX DIVE.vbs`를 더블클릭한다. `install_desktop_shortcut.vbs`를 한 번 더블클릭하면 바탕화면 바로가기를 만들 수 있다. 실행 중 창의 X는 백그라운드 실행을 유지한 채 작업 표시줄로 최소화하며, 작은 오버레이의 × 버튼으로 완전히 종료한다. Python 3.11 이상과 기본 화면 패키지는 필요하며, Pillow가 없으면 첫 실행 때 자동 설치를 제안한다. 로컬 llama.cpp 서버와 에이전트는 가능한 경우 백그라운드에서 자동 시작되고, NEX DIVE 창을 닫으면 이 실행기가 시작한 프로세스도 정리한다. `install_desktop_shortcut.vbs`를 한 번 실행하면 바탕화면에 NEX DIVE 바로가기를 만든다. 기존 터미널 방식은 `start_nex_dive.bat`로 계속 사용할 수 있다.
 
     .\start_nex_dive.bat
