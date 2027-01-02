@@ -100,6 +100,13 @@ class DiveWindow:
         )
         self.mini_vision_button.pack(side="right", padx=(5, 0))
         self.expand_button.pack(side="right", padx=(5, 0))
+        self.exit_button = tk.Button(
+            self.mini_frame, text="×", command=self.exit_app,
+            bg="#7f343b", fg="white", activebackground="#a3444c",
+            activeforeground="white", relief="flat", bd=0,
+            font=("Segoe UI", 10, "bold"), width=2, takefocus=True, cursor="hand2",
+        )
+        self.exit_button.pack(side="right", padx=(5, 0))
         for widget in (self.mini_frame, self.mini_title, self.mini_status_label):
             widget.bind("<ButtonPress-1>", self.begin_drag)
             widget.bind("<B1-Motion>", self.drag_window)
@@ -1005,7 +1012,7 @@ class DiveWindow:
         steps = []
         labels = {
             "notepad": "메모장 열기", "calculator": "계산기 열기",
-            "paint": "그림판 열기", "explorer": "파일 탐색기 열기",
+            "paint": "그림판 열기", "explorer": "파일 탐색기 열기", "musescore": "MuseScore 열기",
             "ENTER": "Enter 키", "TAB": "Tab 키", "ESC": "Esc 키",
             "UP": "위쪽 화살표", "DOWN": "아래쪽 화살표",
             "LEFT": "왼쪽 화살표", "RIGHT": "오른쪽 화살표",
@@ -1023,7 +1030,7 @@ class DiveWindow:
                 listing.insert("end", f"{index}. {labels.get(value, value)}")
 
         def add_step(kind):
-            choices = (["메모장", "계산기", "그림판", "파일 탐색기"]
+            choices = (["메모장", "계산기", "그림판", "파일 탐색기", "뮤즈스코어"]
                        if kind == "app" else
                        ["Enter", "Tab", "Esc", "위쪽", "아래쪽", "왼쪽", "오른쪽",
                         "직접 지정: A, F5, Ctrl+Shift+S, Space, Backspace"])
@@ -1713,6 +1720,11 @@ class DiveWindow:
                 pass
 
     def close(self):
+        # Window close hides the resident assistant; the explicit × button exits.
+        self.root.withdraw()
+        self.mini_live_label.configure(text="백그라운드에서 대기 중", fg="#9be6b0")
+
+    def exit_app(self):
         self.stop_screen_observation()
         if self.speech_process is not None:
             stop_speech(self.speech_process)
