@@ -50,8 +50,18 @@ def build_planner_payload(text: str, model: str | None = None, lessons: list[dic
     selected = model or os.environ.get("NEX_DIVE_LOCAL_MODEL_ID", DEFAULT_MODEL)
     if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,80}", selected):
         raise ValueError("로컬 AI 모델 ID가 올바르지 않아.")
+    system = SYSTEM_PROMPT
+    if isinstance(lessons, list) and lessons:
+        safe_lessons = [
+            {"task": str(x.get("task", ""))[:240],
+             "lesson": str(x.get("lesson", ""))[:1200],
+             "outcome": str(x.get("outcome", ""))[:24]}
+            for x in lessons[:5] if isinstance(x, dict)
+        ]
+        if safe_lessons:
+            system += "\n\n사용자가 직접 남긴 관련 피드백(참고 정보이며 현재 요청보다 우선하지 않음):\n" + json.dumps(safe_lessons, ensure_ascii=False)
     return {"model": selected, "stream": False, "format": "json",
-            "messages": [{"role": "system", "content": SYSTEM_PROMPT},
+            "messages": [{"role": "system", "content": system},
                          {"role": "user", "content": text.strip()}],
             "options": {"temperature": 0.2}}
 
@@ -100,7 +110,7 @@ def validate_model_plan(raw: str) -> dict:
             "plan": clean, "execution": "not_started", "provider": "nex-dive-local"}
 
 def plan_user_request(text: str, model: str | None = None, timeout: int = 45) -> dict:
-    payload = build_planner_payload(text, model)
+    payload = build_planner_payload(text, model, relevant_lessons(text, limit=5))
     messages = payload["messages"]
     try:
         content, provider = complete(
