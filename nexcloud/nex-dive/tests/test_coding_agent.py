@@ -42,12 +42,27 @@ class CodingAgentTests(unittest.TestCase):
             (json.dumps(proposal()), "local"),
             (json.dumps({"findings": ["반환값 오류"], "blocking": True}), "critic"),
             (json.dumps(fixed), "local"),
+            (json.dumps({"findings": [], "blocking": False}), "critic"),
         ]) as mocked:
             result = coding_agent.propose_code("함수를 구현해")
         self.assertEqual(mocked.call_count, 3)
         self.assertEqual(result["review"]["repair_rounds"], 1)
-        self.assertEqual(result["review"]["status"], "repaired_once")
+        self.assertEqual(result["review"]["status"], "passed_after_repair")
+        self.assertTrue(result["ok"])
         self.assertIn("return 43", result["files"][0]["content"])
+
+    def test_repaired_code_must_pass_second_review(self):
+        fixed = proposal("def answer():\\n    return 43\\n")
+        with patch.object(coding_agent, "complete", side_effect=[
+            (json.dumps(proposal()), "local"),
+            (json.dumps({"findings": ["반환값 오류"], "blocking": True}), "critic"),
+            (json.dumps(fixed), "local"),
+            (json.dumps({"findings": ["다른 경로에서 오류"], "blocking": True}), "critic"),
+        ]):
+            result = coding_agent.propose_code("함수를 구현해")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["review"]["status"], "blocking_findings")
+        self.assertEqual(result["review"]["findings"], ["다른 경로에서 오류"])
 
     def test_critic_failure_is_not_reported_as_passed(self):
         with patch.object(coding_agent, "complete", side_effect=[
