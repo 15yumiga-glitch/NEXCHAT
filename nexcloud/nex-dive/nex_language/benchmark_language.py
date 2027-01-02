@@ -13,6 +13,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from model_router import complete
 
 DEFAULT_SUITE = Path(__file__).resolve().parent / "benchmarks" / "ko_capability_smoke.json"
