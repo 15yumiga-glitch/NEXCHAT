@@ -66,14 +66,16 @@ def inspect_sources(sources: list[dict]) -> dict:
         title = source.get("pageTitle") or source.get("title") or ""
         body = source.get("pageText") or ""
         snippet = source.get("snippet") or ""
-        page_read = source.get("pageRead") == "full-html-text" and bool(body.strip())
+        body_text = body if isinstance(body, str) else ""
+        snippet_text = snippet if isinstance(snippet, str) else ""
+        page_read = source.get("pageRead") == "full-html-text" and bool(body_text.strip())
         if not isinstance(title, str) or not title.strip():
             flags.append("missing_title")
         if not page_read:
             flags.append("not_full_page_read")
-        if not isinstance(body, str) or len(body.strip()) < 200:
+        if len(body_text.strip()) < 200:
             flags.append("limited_page_text")
-        if not page_read and (not isinstance(snippet, str) or len(snippet.strip()) < 40):
+        if not page_read and len(snippet_text.strip()) < 40:
             flags.append("weak_excerpt")
 
         inspected.append({
@@ -83,7 +85,7 @@ def inspect_sources(sources: list[dict]) -> dict:
             "pageRead": page_read,
             "duplicate": duplicate,
             "flags": flags,
-            "evidenceLength": len(body.strip()) if isinstance(body, str) else 0,
+            "evidenceLength": len(body_text.strip()),
             "titlePresent": isinstance(title, str) and bool(title.strip()),
         })
 
