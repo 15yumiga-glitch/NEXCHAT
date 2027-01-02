@@ -8,14 +8,12 @@ from __future__ import annotations
 import json
 import os
 import re
-from urllib.request import Request, urlopen
-from urllib.error import URLError
+from model_router import complete
 
 from learning import ALLOWED_APPS
 from screen_control import validate_key
 from practice import simulate_plan
 
-OLLAMA_CHAT_URL = "http://127.0.0.1:11434/api/chat"
 DEFAULT_MODEL = "llama3.2:3b"
 MAX_ACTIONS = 5
 
@@ -102,15 +100,12 @@ def validate_model_plan(raw: str) -> dict:
 
 def plan_user_request(text: str, model: str | None = None, timeout: int = 45) -> dict:
     payload = build_planner_payload(text, model)
-    request = Request(OLLAMA_CHAT_URL, data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-                      headers={"Content-Type": "application/json"}, method="POST")
+    messages = payload["messages"]
     try:
-        with urlopen(request, timeout=timeout) as response:
-            result = json.loads(response.read().decode("utf-8"))
-    except (URLError, OSError) as exc:
-        raise RuntimeError("로컬 작업 분석 모델에 연결할 수 없어. Ollama 설정을 확인해 줘.") from exc
-    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-        raise RuntimeError("로컬 작업 분석 모델의 응답을 읽지 못했어.") from exc
-    message = result.get("message") if isinstance(result, dict) else None
-    content = message.get("content") if isinstance(message, dict) else None
+        content, _provider = complete(
+            messages, timeout=timeout, json_mode=True,
+            temperature=payload["options"]["temperature"],
+        )
+    except (RuntimeError, ValueError) as exc:
+        raise RuntimeError(str(exc)) from exc
     return validate_model_plan(content)
