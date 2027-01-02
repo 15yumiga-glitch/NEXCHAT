@@ -1,0 +1,2 @@
+# Optional: JavaScript rendering and bounded lazy/infinite-scroll webpage reading
+playwright>=1.45,<2.0
