@@ -19,6 +19,20 @@ class PlannerTests(unittest.TestCase):
         }))
         self.assertEqual(result["plan"], [{"action": "open-app", "app": "notepad"}])
 
+
+    def test_supports_bounded_multi_step_plans(self):
+        actions = [{"action": "open-app", "app": "notepad"} for _ in range(8)]
+        result = validate_model_plan(json.dumps({
+            "reply": "단계를 나눠 진행할게.",
+            "actions": actions,
+        }))
+        self.assertEqual(len(result["plan"]), 8)
+
+    def test_rejects_plans_over_twelve_steps(self):
+        actions = [{"action": "open-app", "app": "notepad"} for _ in range(13)]
+        with self.assertRaisesRegex(ValueError, "최대 12개"):
+            validate_model_plan(json.dumps({"reply": "계획", "actions": actions}))
+
     def test_visual_click_is_a_description_not_an_execution(self):
         result = validate_model_plan(json.dumps({
             "reply": "매칭 버튼을 찾을게.",
