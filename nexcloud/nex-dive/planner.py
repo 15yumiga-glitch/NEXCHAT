@@ -115,7 +115,7 @@ def plan_user_request(text: str, model: str | None = None, timeout: int = 45) ->
     try:
         content, provider = complete(
             messages, timeout=timeout, json_mode=True,
-            temperature=payload["options"]["temperature"],
+            temperature=payload["options"]["temperature"], profile="planner",
         )
     except (RuntimeError, ValueError) as exc:
         raise RuntimeError(str(exc)) from exc
