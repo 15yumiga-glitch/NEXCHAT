@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from model_router import complete
 from web_search import fetch_search_results
 from expert_council import analyze_task
-from page_reader import read_webpage
+from page_reader import read_webpage, read_site_pages
 
 MAX_QUERY = 240
 MAX_SOURCES = 12
@@ -68,19 +68,30 @@ def research(task: str, timeout: int = 25) -> dict:
         if len(sources) >= MAX_SOURCES:
             break
     # Read actual public HTML pages, not just search-engine snippets.
-    def _read_source(source):
+    def _read_source(pair):
+        index, source = pair
         try:
-            page = read_webpage(source["url"], timeout=timeout)
-            source["pageTitle"] = page["title"]
-            source["pageText"] = page["text"][:5000]
-            source["pageRead"] = "full-html-text"
+            if index < 3:
+                site = read_site_pages(source["url"], max_pages=3, timeout=timeout)
+                readable = [page for page in site["pages"] if page.get("ok", True) and page.get("text")]
+                source["pageTitle"] = readable[0].get("title", source["title"]) if readable else source["title"]
+                source["pageText"] = "\\n\\n".join(
+                    f"[페이지: {page.get('url', '')}]\\n{page.get('text', '')}" for page in readable
+                )[:5000]
+                source["relatedPagesRead"] = len(readable)
+            else:
+                page = read_webpage(source["url"], timeout=timeout)
+                source["pageTitle"] = page["title"]
+                source["pageText"] = page["text"][:5000]
+                source["relatedPagesRead"] = 1
+            source["pageRead"] = "full-html-text" if source.get("pageText") else "snippet-fallback"
         except (RuntimeError, ValueError) as exc:
             source["pageRead"] = "snippet-fallback"
             source["pageReadError"] = str(exc)[:240]
         return source
 
     with ThreadPoolExecutor(max_workers=4) as pool:
-        sources = list(pool.map(_read_source, sources[:MAX_PAGE_READS]))
+        sources = list(pool.map(_read_source, enumerate(sources[:MAX_PAGE_READS])))
 
     evidence = "\n\n".join(
         f"[출처 {i}] {x['title']}\n페이지 제목: {x.get('pageTitle', '')}\n본문: {x.get('pageText', '') or x['snippet']}\nURL: {x['url']}\n검색어: {x['query']}\n읽기 상태: {x.get('pageRead', 'not-read')}"
