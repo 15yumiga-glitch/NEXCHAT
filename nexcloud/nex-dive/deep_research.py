@@ -70,13 +70,13 @@ def _plan_queries(task: str, timeout: int, max_queries: int) -> list[str]:
     # Deterministic expansions preserve useful coverage if model planning fails.
     if not clean:
         clean = [task[:MAX_QUERY]]
-    if len(clean) < min(3, max_queries):
+    if len(clean) < min(2, max_queries):
         suffixes = ["공식 문서 구현 방법", "독립적인 성능 평가와 한계", "보안 라이선스 호환성"]
         for suffix in suffixes:
             candidate = f"{task[:150]} {suffix}"[:MAX_QUERY]
             if candidate.casefold() not in {x.casefold() for x in clean}:
                 clean.append(candidate)
-            if len(clean) >= min(3, max_queries):
+            if len(clean) >= min(2, max_queries):
                 break
     return clean
 
@@ -157,7 +157,7 @@ def research(task: str, timeout: int = 25) -> dict:
     # The budget counts actual pages, not just seed URLs. Reserve room for
     # bounded same-site expansion before selecting one-page seed targets.
     site_seed_count, page_target_count = _page_read_plan(
-        limits["max_page_reads"], limits["max_pages_per_site"]
+        limits["max_page_reads"], limits["max_pages_per_site"], max_site_seeds=3
     )
     page_targets = sources[:page_target_count]
 
@@ -234,6 +234,9 @@ def research(task: str, timeout: int = 25) -> dict:
         "uniqueDomainCount": len({s.get("domain") for s in sources if s.get("domain")}),
         "pageReadSourceCount": sum(1 for item in sources if item.get("pageRead") == "full-html-text"),
         "pagesReadCount": sum(
+            int(item.get("relatedPagesRead", 0)) for item in sources
+        ),
+        "pageReadCount": sum(
             int(item.get("relatedPagesRead", 0)) for item in sources
         ),
         "queries": queries,
