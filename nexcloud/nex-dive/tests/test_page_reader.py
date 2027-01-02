@@ -46,6 +46,17 @@ class PageReaderTests(unittest.TestCase):
         self.assertIn("Loaded after JavaScript", result["text"])
         browser_reader.assert_called_once()
 
+
+    def test_rendered_content_prefers_main_and_removes_hidden_chrome(self):
+        from page_reader import _extract_rendered_content
+        class FakePage:
+            def evaluate(self, _script):
+                return {"title": "Rendered", "text": "Article body only\\nImportant paragraph"}
+        title, text = _extract_rendered_content(FakePage())
+        self.assertEqual(title, "Rendered")
+        self.assertIn("Article body only", text)
+        self.assertNotIn("Navigation", text)
+
     def test_rejects_localhost_and_non_http_schemes(self):
         with self.assertRaises(ValueError):
             _validate_url("http://127.0.0.1/private")
