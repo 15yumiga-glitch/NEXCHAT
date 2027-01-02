@@ -10,6 +10,7 @@ from practice import PracticeStore, run_self_practice, simulate_plan
 from chat import chat_reply
 from observation_memory import recent_observations
 from planner import plan_user_request
+from model_router import provider_config
 from web_search import fetch_search_results, summarize_search_results
 
 HOST, PORT, SERVICE, MAX_BODY = "127.0.0.1", 8765, "NEX DIVE AGENT", 8192
@@ -77,7 +78,7 @@ class Handler(BaseHTTPRequestHandler):
                 )
             except (RuntimeError, ValueError) as exc:
                 return self.send_json(503, {"ok": False, "error": str(exc)})
-            return self.send_json(200, {"ok": True, "reply": answer, "provider": "ollama-local"})
+            return self.send_json(200, {"ok": True, "reply": answer, "provider": provider_config()["provider"]})
         if self.path == "/v1/learn":
             try:
                 trigger = payload.get("trigger", "")
