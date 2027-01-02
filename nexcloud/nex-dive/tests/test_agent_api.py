@@ -139,6 +139,13 @@ class AgentApiTests(unittest.TestCase):
             urlopen(request, timeout=3)
         self.assertEqual(caught.exception.code, 400)
 
+    def test_diagnostics_endpoint_reports_local_model_routes(self):
+        fake = {"ok": True, "mode": "local-only", "model_server_count": 1, "routes": {"default": {"available": False}}}
+        with patch.object(self.agent, "collect_diagnostics", return_value=fake):
+            result = self.request_json("/v1/diagnostics")
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["model_server_count"], 1)
+
     def test_health_reports_current_agent_version(self):
         request = Request(self.url + "/health", headers={"Host": "127.0.0.1:8765"})
         with urlopen(request, timeout=3) as response:
