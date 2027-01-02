@@ -4,16 +4,21 @@ NEX LANGUAGE is NEX AI's model-agnostic language training and evaluation package
 
 ## Implemented foundation
 
-- JSONL conversation schema and dataset validation.
-- Duplicate detection across records and train/evaluation split.
+- JSONL conversation schema and dataset validation, including turn ordering and size limits.
+- Exact duplicate checks and normalized prompt-overlap checks between training and held-out evaluation splits.
 - Optional supervised fine-tuning with Transformers + TRL + PEFT LoRA.
-- Evaluation runner that records model outputs for a held-out set.
+- Optional held-out evaluation during training and a separate generation evaluation runner.
+- TRL API parameter compatibility checks for supported tokenizer/sequence-length argument variants.
+- PEFT LoRA to GGUF conversion wrapper for the llama.cpp runtime.
+- A local llama.cpp startup option to load the converted adapter.
 - A small Korean starter corpus for pipeline smoke tests only.
 - Research notes documenting the sources used for architecture decisions.
 
 ## Important distinction
 
-The starter corpus verifies that the pipeline works; it is not enough to make a capable assistant. Capability improvements require a much larger, diverse, rights-cleared corpus and repeated held-out evaluation. Browsing or storing webpages alone does not update model weights. The training command performs actual adapter training when run on suitable hardware.
+The starter corpus verifies that the pipeline works; it is not enough to make a capable assistant. Capability improvements require a much larger, diverse, rights-cleared corpus and repeated held-out evaluation. Browsing or storing webpages alone does not update model weights. The training command performs actual adapter training only when explicitly run on suitable hardware.
+
+A LoRA adapter is tied to the exact base model it was trained against. Do not attach an adapter to a different base GGUF. Training success alone does not prove improved language quality; compare held-out results and check for regressions before activation.
 
 ## Install
 
@@ -33,26 +38,55 @@ One JSON object per line:
 {"messages":[{"role":"user","content":"안녕"},{"role":"assistant","content":"안녕하세요. 무엇을 도와드릴까요?"}]}
 ```
 
-Only system, user, and assistant roles are accepted. Each record needs at least one user and assistant message. Keep private data, credentials, and material without training rights out of datasets.
+Only system, user, and assistant roles are accepted. A system message may appear only first; dialogue turns must alternate user and assistant. Each record needs at least one user and assistant message. Keep private data, credentials, and material without training rights out of datasets.
 
 ## Validate
 
 ```powershell
-python nex_language/validate_dataset.py --input nex_language/data/starter_ko.jsonl
+python nex_language/validate_dataset.py --input nex_language/data/train.jsonl --eval nex_language/data/eval.jsonl
 ```
+
+The validator checks malformed records, turn ordering, message/record size limits, exact duplicate training rows, and normalized prompt overlap between train and evaluation sets. Prompt overlap is rejected even when the reference answers differ.
 
 ## Train a LoRA adapter
 
+Training-only smoke test:
+
 ```powershell
-python nex_language/train_lora.py --model MODEL_ID_OR_LOCAL_PATH --dataset nex_language/data/starter_ko.jsonl --output-dir "$env:LOCALAPPDATA/NEXDIVE/models/nex-language-v1"
+python nex_language/train_lora.py --model MODEL_ID_OR_LOCAL_PATH --dataset nex_language/data/starter_ko.jsonl --output-dir "$env:LOCALAPPDATA/NEXDIVE/models/nex-language-smoke"
 ```
 
-The model is not hard-coded to Qwen. Select a model whose license permits your intended use and which fits available memory. Training is opt-in and runs on the user's machine; it does not silently download or train large models.
+With a separate held-out split:
+
+```powershell
+python nex_language/train_lora.py --model MODEL_ID_OR_LOCAL_PATH --dataset nex_language/data/train.jsonl --eval-dataset nex_language/data/eval.jsonl --output-dir "$env:LOCALAPPDATA/NEXDIVE/models/nex-language-v1"
+```
+
+The model is not hard-coded to Qwen. Select a model whose license permits your intended use and which fits available memory. Training is opt-in and runs on the user's machine; it does not silently download or train large models. The output directory must be empty or new.
 
 ## Evaluate
 
 ```powershell
-python nex_language/evaluate_dataset.py --model MODEL_ID_OR_LOCAL_PATH --dataset nex_language/data/starter_ko.jsonl --output eval-results.jsonl
+python nex_language/evaluate_dataset.py --model MODEL_ID_OR_LOCAL_PATH --dataset nex_language/data/test.jsonl --output eval-results.jsonl
 ```
 
 For meaningful evaluation, maintain separate train/dev/test files and never train on the test split. Add task-specific suites for Korean understanding, factuality, tool selection, browser tasks, coding, and desktop workflows. See `research/SOURCES.md`.
+
+## Activate a trained adapter in NEX DIVE
+
+1. Keep the exact local Hugging Face base-model directory used during training.
+2. Use a local llama.cpp checkout that contains `convert_lora_to_gguf.py`.
+3. Convert the PEFT adapter:
+
+```powershell
+python nex_language/export_lora_gguf.py --llama-cpp-dir C:\path\to\llama.cpp --base-model-dir C:\path\to\base-model --adapter-dir "$env:LOCALAPPDATA\NEXDIVE\models\nex-language-v1" --output "$env:LOCALAPPDATA\NEXDIVE\models\nex-language-v1.gguf"
+```
+
+4. Set the adapter path before starting the local model server:
+
+```powershell
+$env:NEX_DIVE_LORA_ADAPTER = "$env:LOCALAPPDATA\NEXDIVE\models\nex-language-v1.gguf"
+.\start_local_ai_server.ps1
+```
+
+The server loads the adapter with llama.cpp's `--lora` option. Leave the variable unset to run the base model without the adapter. The base GGUF and adapter must match exactly. Conversion and inference compatibility depend on the model architecture supported by the installed llama.cpp version.
