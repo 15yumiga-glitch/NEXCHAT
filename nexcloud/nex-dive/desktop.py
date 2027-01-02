@@ -1,6 +1,6 @@
 """Minimal always-on-top NEX DIVE desktop companion."""
 import json, re, threading, time, tkinter as tk
-from tkinter import messagebox, simpledialog
+from tkinter import messagebox, simpledialog, filedialog
 from PIL import ImageTk
 from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen, press_key, press_navigation_key_for_duration, move_mouse_relative, set_process_dpi_awareness, list_visible_windows
 from vision import analyze_screen, locate_click_target, vision_model_available
@@ -1526,10 +1526,51 @@ class DiveWindow:
                     lambda: self.toggle_screen_control() if self.screen_control_enabled else None,
                 )
 
+
+    def choose_pdf_document(self):
+        path = filedialog.askopenfilename(
+            title="읽을 PDF 선택", filetypes=[("PDF 문서", "*.pdf")], parent=self.root)
+        if not path:
+            return
+        self.write("NEX DIVE PDF", "PDF 문서를 읽고 있어...")
+        threading.Thread(target=self.read_pdf_document, args=(path,), daemon=True).start()
+
+    def read_pdf_document(self, source):
+        try:
+            result = self.request("/v1/read-document", {"source": source}, timeout=90)
+            self.root.after(0, self.deliver_reply, "NEX DIVE PDF",
+                f"{result.get('pageCount', 0)}페이지 · {result.get('characters', 0)}자\\n\\n{result.get('text', '')[:12000]}")
+            if result.get("truncated"):
+                self.root.after(0, self.write, "PDF 안내", "표시 길이 제한 때문에 일부 텍스트는 생략했어.")
+        except (RuntimeError, ValueError, OSError) as exc:
+            self.root.after(0, self.deliver_reply, "NEX DIVE PDF", f"PDF를 읽지 못했어: {exc}")
+
     def process_phrase(self, phrase, screen_snapshot=None, capture_id=None):
         try:
             if is_visual_exploration_request(phrase):
                 self.explore_visual_target(phrase)
+                return
+            if any(marker in phrase for marker in ("브라우저 로그인 설정", "웹 로그인 세션 설정")):
+                self.root.after(0, self.write, "NEX DIVE 브라우저", "전용 브라우저를 열게. 직접 로그인한 뒤 브라우저 창을 닫아 줘.")
+                result = self.request("/v1/browser-session/setup", {}, timeout=300)
+                self.root.after(0, self.deliver_reply, "NEX DIVE 브라우저", result.get("message", "로그인 세션 설정을 마쳤어."))
+                return
+            if "pdf" in phrase.lower() and any(word in phrase for word in ("읽어", "분석해", "요약해")):
+                match = re.search(r"https?://[^\\s<>]+", phrase)
+                if match:
+                    result = self.request("/v1/read-document", {"source": match.group(0).rstrip(".,!?)]}")}, timeout=90)
+                    self.root.after(0, self.deliver_reply, "NEX DIVE PDF", result.get("text", "")[:12000])
+                else:
+                    self.root.after(0, self.choose_pdf_document)
+                return
+            if any(marker in phrase for marker in ("사이트 전체 읽어", "사이트 여러 페이지 읽어", "사이트 내부 링크 읽어")):
+                match = re.search(r"https?://[^\\s<>]+", phrase)
+                if not match:
+                    self.root.after(0, self.deliver_reply, "NEX DIVE 사이트 읽기", "사이트 주소를 함께 말해 줘.")
+                    return
+                result = self.request("/v1/read-site", {"url": match.group(0).rstrip(".,!?)]}"), "max_pages": 6}, timeout=300)
+                summary = "\\n\\n".join(f"[{item.get('title', '페이지')}]\\n{item.get('text', '')[:2500]}" for item in result.get("pages", []) if item.get("text"))
+                self.root.after(0, self.deliver_reply, "NEX DIVE 사이트 읽기", summary[:12000] or "읽을 수 있는 페이지가 없었어.")
                 return
             if any(marker in phrase for marker in ("웹페이지 읽어", "페이지 읽어", "사이트 내용 읽어", "본문 읽어")):
                 match = re.search(r"https?://[^\\s<>]+", phrase)
