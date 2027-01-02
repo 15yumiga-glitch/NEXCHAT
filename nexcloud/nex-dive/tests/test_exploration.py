@@ -2,11 +2,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from exploration import (
-    build_exploration_messages,
-    plan_exploration_step,
-    validate_exploration_decision,
-)
+from exploration import build_exploration_messages, plan_exploration_step, validate_exploration_decision
 from vision import image_to_base64
 
 class FakeImage:
@@ -17,7 +13,7 @@ class FakeImage:
 class ExplorationTests(unittest.TestCase):
     def test_messages_include_objective_and_bounded_history(self):
         history = [{"action": "look_left", "reason": str(i)} for i in range(10)]
-        messages = build_exploration_messages(FakeImage(), "출구 찾기", history, FakeImage().size)
+        messages = build_exploration_messages("출구 찾기", history, FakeImage().size)
         self.assertEqual(messages[0]["role"], "system")
         context = json.loads(messages[1]["content"].split("\\n", 1)[0])
         self.assertEqual(context["objective"], "출구 찾기")
