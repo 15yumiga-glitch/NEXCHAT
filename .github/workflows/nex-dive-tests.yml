@@ -8,6 +8,7 @@ on:
   push:
     branches:
       - feature/nex-dive-foundation
+      - feature/nex-dive-independent-ai
     paths:
       - "nexcloud/nex-dive/**"
       - ".github/workflows/nex-dive-tests.yml"
