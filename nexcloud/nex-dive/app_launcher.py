@@ -265,7 +265,7 @@ def start_model_server(root: tk.Tk) -> tuple[subprocess.Popen | None, str]:
                 ok, detail = _smoke_test_local_model(timeout=120)
                 if ok:
                     return process, "GPU 설정 대신 안정적인 CPU 모드로 전환했고 실제 AI 응답 테스트를 통과했어."
-    return process, "로컬 모델 서버는 켜졌지만 실제 추론 테스트에 실패했어: " + detail[:260] + " 로그를 확인해 줟."
+    return process, "로컬 모델 서버는 켜졌지만 실제 추론 테스트에 실패했어: " + detail[:260] + " 로그를 확인해 줘."
 
 def bootstrap_python_environment(root: tk.Tk) -> bool:
     """Create a private Python 3.12/3.11 environment and install runtime + voice deps."""
