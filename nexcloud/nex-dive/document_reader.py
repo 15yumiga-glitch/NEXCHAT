@@ -1,7 +1,8 @@
 """Bounded PDF text extraction for NEX DIVE. Scanned-image OCR is intentionally separate."""
 from __future__ import annotations
 from pathlib import Path
-from urllib.request import Request, urlopen
+from urllib.request import Request, build_opener
+from page_reader import _SafeRedirect
 from urllib.error import HTTPError, URLError
 from page_reader import _validate_url
 
@@ -49,7 +50,7 @@ def read_pdf_url(url: str, timeout: int = 30) -> dict:
     safe_url = _validate_url(url)
     request = Request(safe_url, headers={"User-Agent": "NEXDIVE-Reader/1.0", "Accept": "application/pdf"})
     try:
-        with urlopen(request, timeout=timeout) as response:
+        with build_opener(_SafeRedirect()).open(request, timeout=timeout) as response:
             _validate_url(response.geturl())
             if response.headers.get_content_type() != "application/pdf":
                 raise ValueError("주소가 PDF 파일을 반환하지 않았어.")
