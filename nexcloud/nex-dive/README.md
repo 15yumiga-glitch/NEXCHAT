@@ -13,6 +13,7 @@ NEX DIVE는 Windows용 독립형 개인 AI 에이전트 프로젝트다. ChatGPT
 - document_reader.py: 로컬/PDF URL의 텍스트 추출 (최대 200페이지, 30MB, 스캔 PDF OCR 제외)
 - browser_session.py: 사용자가 직접 로그인하는 전용 Chromium 프로필을 선택적으로 생성
 - model_router.py: PC의 llama.cpp 서버(기본 127.0.0.1:8080)에만 연결하는 추론 게이트웨이
+- model_smoke_test.py: 실제 추론 요청으로 기본/선택 전문가 모델 연결을 검사하는 순차 자체 진단
 - vision.py / exploration.py: 로컬 멀티모달 모델을 이용한 화면 이해와 제한된 단계별 탐색
 - learning.py / practice.py / observation_memory.py: 사용자 루틴, 연습 예시, 텍스트 관찰 메모
 - desktop.py: 항상 위에 표시되는 소형 음성·텍스트 오버레이 및 확장 작업창
@@ -59,6 +60,7 @@ API 호출 요금과 클라우드 계정은 필요하지 않다. 대신 모델 �
 ## 기능 상태
 
 - 한국어 텍스트 대화와 작업 계획: 로컬 모델 서버 필요
+- 실제 모델 연결 검사: `POST /v1/model/smoke-test`는 기본 모델에 짧은 추론 요청을 보내 응답 여부를 확인. `{"roles":["planner","researcher","critic","synthesis","vision"]}`을 보내면 선택한 전문가 라우트도 순차 검사. vision 역할은 텍스트 연결만 확인하며 이미지 이해는 별도 화면 분석으로 확인해야 함.
 - 음성 입력/출력: 로컬 음성 패키지와 Windows 음성 기능 필요
 - 웹 검색: Bing RSS 결과를 가져와 로컬 모델로 요약
 - 웹페이지 읽기: `POST /v1/read-webpage`는 JS 렌더링과 30회 기본 스크롤(최대 40회/90초), 50,000자 추출을 지원. 페이지별 환경 변수로 상한 조정 가능. 브라우저가 없으면 정적 HTML로 대체. 자동 스크롤은 유한하며 사이트가 더 늦게 콘텐츠를 로드하거나 가상화된 목록을 쓰면 일부가 누락될 수 있음.
