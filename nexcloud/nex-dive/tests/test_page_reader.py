@@ -31,6 +31,21 @@ class PageReaderTests(unittest.TestCase):
         self.assertNotIn("ignore this", result["text"])
         self.assertNotIn("Menu item", result["text"])
 
+    @patch("page_reader._read_with_browser", return_value={
+        "ok": True, "url": "https://example.com/app", "title": "Rendered app",
+        "text": "Loaded after JavaScript and scrolling.", "truncated": False,
+        "characters": 39, "reader": "playwright-rendered-dom", "scrollRounds": 3,
+    })
+    @patch("page_reader.socket.getaddrinfo", return_value=[(2, 1, 6, "", ("93.184.216.34", 0))])
+    @patch("page_reader.build_opener")
+    def test_uses_browser_fallback_for_javascript_app_shell(self, opener, _dns, browser_reader):
+        fake = _Response(b"<html><head><title>App</title></head><body><div id='root'></div></body></html>")
+        opener.return_value.open.return_value.__enter__.return_value = fake
+        result = read_webpage("https://example.com/app")
+        self.assertEqual(result["reader"], "playwright-rendered-dom")
+        self.assertIn("Loaded after JavaScript", result["text"])
+        browser_reader.assert_called_once()
+
     def test_rejects_localhost_and_non_http_schemes(self):
         with self.assertRaises(ValueError):
             _validate_url("http://127.0.0.1/private")
