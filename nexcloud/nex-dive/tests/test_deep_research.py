@@ -6,8 +6,9 @@ from deep_research import research
 class DeepResearchTests(unittest.TestCase):
     @patch("deep_research.analyze_task", return_value={"answer": "교차 검토 결과", "mode": "local-multi-perspective", "provider": "nex-dive-local"})
     @patch("deep_research.fetch_search_results")
+    @patch("deep_research.read_webpage", side_effect=lambda url, timeout: {"title": "본문 제목", "text": "실제 본문 내용"})
     @patch("deep_research.complete")
-    def test_plans_multiple_queries_deduplicates_sources_and_synthesizes(self, complete, search, analyze):
+    def test_plans_multiple_queries_reads_pages_deduplicates_sources_and_synthesizes(self, complete, read_page, search, analyze):
         complete.return_value = ('{"queries":["첫 검색 질문","두 번째 검색 질문"]}', "nex-dive-local")
         search.side_effect = [
             [{"title": "출처 A", "snippet": "근거 A", "url": "https://example.com/a"}],
@@ -20,6 +21,9 @@ class DeepResearchTests(unittest.TestCase):
         self.assertEqual([x["url"] for x in result["sources"]], ["https://example.com/a", "https://example.com/b"])
         self.assertEqual(analyze.call_count, 1)
         self.assertIn("https://example.com/b", analyze.call_args.kwargs["evidence"])
+        self.assertIn("실제 본문 내용", analyze.call_args.kwargs["evidence"])
+        self.assertEqual(result["pageReadCount"], 2)
+        self.assertEqual(read_page.call_count, 2)
 
     def test_rejects_empty_research_topic(self):
         with self.assertRaises(ValueError):
