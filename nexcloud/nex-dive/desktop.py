@@ -1,5 +1,5 @@
 """Minimal always-on-top NEX DIVE desktop companion."""
-import json, threading, time, tkinter as tk
+import json, re, threading, time, tkinter as tk
 from tkinter import messagebox, simpledialog
 from PIL import ImageTk
 from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen, press_key, press_navigation_key_for_duration, move_mouse_relative, set_process_dpi_awareness, list_visible_windows
@@ -1529,6 +1529,19 @@ class DiveWindow:
         try:
             if is_visual_exploration_request(phrase):
                 self.explore_visual_target(phrase)
+                return
+            if any(marker in phrase for marker in ("웹페이지 읽어", "페이지 읽어", "사이트 내용 읽어", "본문 읽어")):
+                match = re.search(r"https?://[^\\s<>]+", phrase)
+                if not match:
+                    self.root.after(0, self.deliver_reply, "NEX DIVE 웹페이지", "읽을 웹페이지 주소를 함께 말해 줘. 예: 이 웹페이지 읽어 https://example.com")
+                    return
+                page_url = match.group(0).rstrip(".,!?)]}")
+                self.root.after(0, self.write, "NEX DIVE 웹페이지", "공개 웹페이지 본문을 읽고 있어...")
+                page = self.request("/v1/read-webpage", {"url": page_url}, timeout=30)
+                self.root.after(0, self.deliver_reply, "NEX DIVE 웹페이지", (page.get("title", "웹페이지") + "\\n\\n" + page.get("text", "")[:4500]))
+                self.root.after(0, self.write, "웹페이지 출처", page.get("url", page_url))
+                if page.get("truncated"):
+                    self.root.after(0, self.write, "웹페이지 안내", "본문이 길어 일부만 표시했어.")
                 return
             if any(marker in phrase for marker in ("심층 조사", "깊이 조사", "자료 조사")):
                 self.root.after(0, self.write, "NEX DIVE 조사", "검색 질문을 만들고 여러 출처를 모아 교차 검토하고 있어...")
