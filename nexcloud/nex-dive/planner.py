@@ -102,10 +102,12 @@ def plan_user_request(text: str, model: str | None = None, timeout: int = 45) ->
     payload = build_planner_payload(text, model)
     messages = payload["messages"]
     try:
-        content, _provider = complete(
+        content, provider = complete(
             messages, timeout=timeout, json_mode=True,
             temperature=payload["options"]["temperature"],
         )
     except (RuntimeError, ValueError) as exc:
         raise RuntimeError(str(exc)) from exc
-    return validate_model_plan(content)
+    result = validate_model_plan(content)
+    result["provider"] = provider
+    return result
