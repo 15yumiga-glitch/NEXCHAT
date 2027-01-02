@@ -2,8 +2,9 @@
 import json, threading, time, tkinter as tk
 from tkinter import messagebox, simpledialog
 from PIL import ImageTk
-from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen, press_key, set_process_dpi_awareness, list_visible_windows
+from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen, press_key, press_navigation_key_for_duration, set_process_dpi_awareness, list_visible_windows
 from vision import analyze_screen, locate_click_target, vision_model_available
+from exploration import plan_exploration_step
 from observation_memory import record_observation, recent_observations
 from speech_output import speak_text, stop_speech
 from voice import RealtimeVoiceListener, next_action_segment, next_learned_trigger, normalize_live_text
@@ -14,6 +15,17 @@ from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
 API = "http://127.0.0.1:8765"
 EXPECTED_AGENT_VERSION = "1.6.0"
+
+
+def is_visual_exploration_request(text):
+    """Recognize explicit requests to find a place by visually exploring a game/map."""
+    compact = "".join(str(text).lower().split())
+    wants_find = any(word in compact for word in ("찾아줘", "찾아봐", "찾아", "탐색해", "어디있"))
+    target_context = any(word in compact for word in (
+        "게임", "사격장", "출구", "상점", "장소", "위치", "맵", "건물", "입구", "주변", "npc"
+    ))
+    return wants_find and target_context
+
 
 class DiveWindow:
     def __init__(self, root):
@@ -1413,8 +1425,100 @@ class DiveWindow:
             raise RuntimeError(outcome["error"])
         return outcome["image"], outcome["capture_id"]
 
+
+    def request_exploration_consent_from_worker(self):
+        """Request one explicit consent for a short, bounded navigation session."""
+        completed = threading.Event()
+        outcome = {"approved": False}
+
+        def ask():
+            try:
+                approved = messagebox.askyesno(
+                    "NEX DIVE 자율 화면 탐색",
+                    "NEX DIVE가 선택한 게임/앱 창에서 목표를 찾도록 짧게 이동해 볼까?\n\n"
+                    "최대 12단계, 각 입력은 최대 0.7초야. W/A/S/D와 방향키만 사용하고 "
+                    "공격·조준·사격·클릭은 하지 않아. 언제든 ‘중지’를 누를 수 있어.",
+                    parent=self.root,
+                )
+                if approved:
+                    if not self.screen_control_enabled:
+                        self.toggle_screen_control()
+                    outcome["approved"] = self.screen_control_enabled
+            finally:
+                completed.set()
+
+        self.root.after(0, ask)
+        while not completed.wait(0.1):
+            if self.cancel_requested.is_set():
+                return False
+        return outcome["approved"]
+
+    def explore_visual_target(self, objective):
+        """Observe, choose one bounded navigation step, then observe again."""
+        action_keys = {
+            "look_left": "LEFT",
+            "look_right": "RIGHT",
+            "look_up": "UP",
+            "look_down": "DOWN",
+            "move_forward": "W",
+            "move_backward": "S",
+            "strafe_left": "A",
+            "strafe_right": "D",
+        }
+        history = []
+        max_steps = 12
+        try:
+            if not self.request_exploration_consent_from_worker():
+                self.root.after(0, self.deliver_reply, "NEX DIVE", "화면 탐색 권한을 받지 못해 실행하지 않았어.")
+                return
+            if not self.target_window_hwnd and not self.wait_for_target_window():
+                self.root.after(0, self.deliver_reply, "NEX DIVE", "탐색할 게임 창을 선택하지 않아 중단했어.")
+                return
+            self.root.after(0, self.write, "NEX VISION", f"목표 탐색 시작: {objective}")
+            for step_number in range(max_steps):
+                if self.cancel_requested.is_set():
+                    self.root.after(0, self.deliver_reply, "NEX DIVE", "요청한 화면 탐색을 중지했어.")
+                    return
+                image, _capture_id = self.capture_screen_for_worker()
+                if image is None:
+                    raise RuntimeError("현재 화면을 캡처하지 못했어.")
+                decision = plan_exploration_step(image, objective, history=history, timeout=45)
+                history.append({
+                    "action": decision["action"],
+                    "reason": decision["reason"],
+                })
+                if decision["status"] == "found":
+                    self.root.after(0, self.deliver_reply, "NEX DIVE", "목표로 보이는 장소를 발견했어. 화면을 확인해 줘.")
+                    return
+                if decision["status"] == "uncertain":
+                    reason = decision["reason"] or "화면만으로는 목표를 확실히 판단하기 어려워."
+                    self.root.after(0, self.deliver_reply, "NEX DIVE", reason + " 여기서 탐색을 멈췄어.")
+                    return
+                key = action_keys.get(decision["action"])
+                if not key:
+                    raise RuntimeError("화면 탐색 모델이 허용되지 않은 이동을 제안했어.")
+                press_navigation_key_for_duration(
+                    key,
+                    decision["duration_ms"],
+                    enabled=self.screen_control_enabled,
+                    target_hwnd=self.target_window_hwnd,
+                )
+                self.root.after(
+                    0, self.screen_status.configure,
+                    {"text": f"AI 탐색 {step_number + 1}/{max_steps} · {decision['reason'][:48]}"},
+                )
+                time.sleep(0.25)
+            self.root.after(0, self.deliver_reply, "NEX DIVE", "12단계까지 살펴봤지만 목표를 확실히 찾지 못했어. 다른 방향으로 더 탐색할 수 있어.")
+        except (RuntimeError, ValueError, OSError, PermissionError) as exc:
+            self.root.after(0, self.deliver_reply, "NEX DIVE", f"화면 탐색을 완료하지 못했어: {exc}")
+        finally:
+            self.root.after(0, self.finish_request)
+
     def process_phrase(self, phrase, screen_snapshot=None, capture_id=None):
         try:
+            if is_visual_exploration_request(phrase):
+                self.explore_visual_target(phrase)
+                return
             result = self.request("/v1/think", {"text":phrase})
             if result.get("trigger"):
                 self.root.after(0, setattr, self, "last_trigger", result["trigger"])
