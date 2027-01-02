@@ -1467,6 +1467,7 @@ class DiveWindow:
         }
         history = []
         max_steps = 12
+        control_was_enabled = self.screen_control_enabled
         try:
             if not self.request_exploration_consent_from_worker():
                 self.root.after(0, self.deliver_reply, "NEX DIVE", "화면 탐색 권한을 받지 못해 실행하지 않았어.")
@@ -1527,6 +1528,13 @@ class DiveWindow:
             self.root.after(0, self.deliver_reply, "NEX DIVE", "12단계까지 살펴봤지만 목표를 확실히 찾지 못했어. 다른 방향으로 더 탐색할 수 있어.")
         except (RuntimeError, ValueError, OSError, PermissionError) as exc:
             self.root.after(0, self.deliver_reply, "NEX DIVE", f"화면 탐색을 완료하지 못했어: {exc}")
+        finally:
+            if not control_was_enabled:
+                self.root.after(
+                    0,
+                    lambda: self.toggle_screen_control() if self.screen_control_enabled else None,
+                )
+
     def process_phrase(self, phrase, screen_snapshot=None, capture_id=None):
         try:
             if is_visual_exploration_request(phrase):
