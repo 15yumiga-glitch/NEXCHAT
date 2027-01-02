@@ -10,7 +10,7 @@ NEX DIVE는 Windows용 독립형 개인 AI 에이전트 프로젝트다. ChatGPT
 - expert_council.py: 기본 모델 또는 역할별 로컬 모델을 계획가·조사자·비평가·종합가로 연결해 다중 관점 분석
 - deep_research.py: 검색 질문 계획 → 여러 검색 병렬 수행 → 중복 출처 제거 → 공개 HTML 페이지 본문 읽기 → 전문가 패널로 근거 기반 종합
 - page_reader.py: JavaScript 렌더링, 최대 40회/90초 범위의 설정 가능한 자동 스크롤, 동일 사이트 내부 링크 탐색, 내부망 차단
-- document_reader.py: 로컬/PDF URL의 텍스트 추출 (최대 200페이지, 30MB, 스캔 PDF OCR 제외)
+- document_reader.py: 로컬/PDF URL의 텍스트 추출 및 선택형 로컬 OCR (최대 200페이지, 30MB, OCR 페이지 최대 20개)
 - browser_session.py: 사용자가 직접 로그인하는 전용 Chromium 프로필을 선택적으로 생성
 - model_router.py: PC의 llama.cpp 서버(기본 127.0.0.1:8080)에만 연결하는 추론 게이트웨이
 - model_smoke_test.py: 실제 추론 요청으로 기본/선택 전문가 모델 연결을 검사하는 순차 자체 진단
@@ -41,7 +41,7 @@ Windows에서 터미널 없이 실행하려면 `NEX DIVE.vbs`를 더블클릭한
 
     .\start_nex_dive.bat
 
-음성 기능을 설치하려면 install_voice.bat 또는 requirements-voice.txt를 사용한다. 음성 인식 모델 파일은 최초 실행 시 로컬에 내려받을 수 있다. PDF 텍스트 추출 및 로컬 모델의 구간별 종합 분석은 `python -m pip install -r requirements-pdf.txt`, JS 브라우저와 로그인 세션은 `python -m pip install -r requirements-browser.txt` 및 `python -m playwright install chromium`으로 선택 설치한다.
+음성 기능을 설치하려면 install_voice.bat 또는 requirements-voice.txt를 사용한다. 음성 인식 모델 파일은 최초 실행 시 로컬에 내려받을 수 있다. PDF 텍스트 추출과 스캔 PDF OCR은 `python -m pip install -r requirements-pdf.txt` 및 Tesseract OCR 프로그램(한국어 `kor`, 영어 `eng` 데이터 포함)이 필요해. Tesseract 경로는 `NEX_DIVE_TESSERACT_CMD`로 지정하고 OCR 언어는 `NEX_DIVE_OCR_LANG`으로 바꿀 수 있어. JS 브라우저와 로그인 세션은 `python -m pip install -r requirements-browser.txt` 및 `python -m playwright install chromium`으로 선택 설치한다.
 
 ## 다른 AI 제품에서 참고한 에이전트 설계
 
@@ -65,7 +65,7 @@ API 호출 요금과 클라우드 계정은 필요하지 않다. 대신 모델 �
 - 웹 검색: Bing RSS 결과를 가져와 로컬 모델로 요약
 - 웹페이지 읽기: `POST /v1/read-webpage`는 JS 렌더링과 30회 기본 스크롤(최대 40회/90초), 50,000자 추출을 지원. 페이지별 환경 변수로 상한 조정 가능. 브라우저가 없으면 정적 HTML로 대체. 자동 스크롤은 유한하며 사이트가 더 늦게 콘텐츠를 로드하거나 가상화된 목록을 쓰면 일부가 누락될 수 있음.
 - 사이트 탐색: `POST /v1/read-site`는 같은 출처의 내부 링크만 최대 8페이지까지 읽어. 심층 조사는 상위 3개 검색 결과에서 페이지당 최대 3개 관련 페이지를 추가로 읽어 근거에 포함.
-- PDF: `POST /v1/read-document`에 로컬 PDF 경로나 공개 PDF URL을 주면 텍스트 추출. 최대 30MB/200페이지/100,000자. 스캔 이미지 PDF OCR, 암호 PDF는 지원하지 않음.
+- PDF: `POST /v1/read-document`에 로컬 PDF 경로나 공개 PDF URL을 주면 텍스트 추출 및 선택형 로컬 OCR을 실행. 최대 30MB/200페이지/100,000자, OCR은 텍스트 없는 페이지 최대 20개. OCR에는 Python 패키지뿐 아니라 Tesseract 프로그램과 `kor+eng` 언어 데이터 설치가 필요하며, 이미지 품질·기울기·글꼴에 따라 인식 오류가 생길 수 있음. 암호 PDF는 지원하지 않음.
 - 로그인 사이트: `POST /v1/browser-session/setup`을 실행하면 별도 로컬 Chromium 창이 열려. 사용자가 직접 로그인하고 창을 닫으면 전용 프로필이 저장되고 이후 페이지 읽기에서 사용. 로그인 쿠키는 PC에 저장되며 NEX DIVE가 검색 서비스로 전송하지 않음. CAPTCHA, 유료벽, 사이트 접근 제한을 우회하지 않으며 일부 사이트는 여전히 차단될 수 있음.
 - 화면 설명과 UI 대상 위치 추정: 멀티모달 GGUF 모델 및 mmproj 설정 필요
 - 화면 탐색: 명시적 동의, 선택된 창, 단계별 관찰, 제한된 이동 입력 필요
