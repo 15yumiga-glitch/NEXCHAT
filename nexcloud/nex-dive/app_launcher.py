@@ -33,6 +33,15 @@ def get_json(url: str, timeout: float = 1.0) -> dict | None:
         return None
 
 
+def http_up(url: str, timeout: float = 1.0) -> bool:
+    try:
+        request = urllib.request.Request(url, headers={"Accept": "application/json"})
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return 200 <= response.status < 300
+    except (OSError, urllib.error.URLError):
+        return False
+
+
 def wait_for(url: str, seconds: float, expected_version: str | None = None) -> dict | None:
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
@@ -79,7 +88,7 @@ def ensure_core_dependency(root: tk.Tk) -> bool:
     status.update()
     try:
         result = subprocess.run(
-            [sys.executable, "-m", "pip", "install", "-r", str(BASE / "requirements.txt")],
+            [sys.executable, "-m", "pip", "install", "--user", "-r", str(BASE / "requirements.txt")],
             cwd=BASE, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT, text=True, timeout=600,
             creationflags=CREATE_NO_WINDOW,
@@ -100,8 +109,44 @@ def ensure_core_dependency(root: tk.Tk) -> bool:
         status.destroy()
 
 
+def ensure_voice_dependency(root: tk.Tk) -> None:
+    missing = [name for name in ("pyaudio", "numpy", "scipy", "faster_whisper")
+               if importlib.util.find_spec(name) is None]
+    if not missing:
+        return
+    if sys.version_info[:2] not in {(3, 11), (3, 12)}:
+        messagebox.showinfo(
+            "NEX DIVE 음성 입력",
+            "현재 Python 버전에서는 음성 패키지 자동 설치를 건너뛰었어.\n"
+            "실시간 음성 입력은 Python 3.11 또는 3.12 환경에서 설치할 수 있어.",
+            parent=root,
+        )
+        return
+    if not messagebox.askyesno(
+        "NEX DIVE 음성 기능",
+        "실시간 마이크 입력 패키지가 아직 없어.\n"
+        "음성 인식 구성요소를 설치할까? (다운로드 용량이 클 수 있어.)",
+        parent=root,
+    ):
+        return
+    result = subprocess.run(
+        [sys.executable, "-m", "pip", "install", "--user", "-r", str(BASE / "requirements-voice.txt")],
+        cwd=BASE, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT, text=True, timeout=1800,
+        creationflags=CREATE_NO_WINDOW,
+    )
+    (LOG_DIR / "voice-setup.log").write_text(result.stdout or "", encoding="utf-8")
+    if result.returncode != 0:
+        messagebox.showwarning(
+            "NEX DIVE 음성 설치",
+            "음성 패키지 설치가 완료되지 않았어. 텍스트 기능은 계속 사용할 수 있어.\n"
+            "로그 위치:\n" + str(LOG_DIR / "voice-setup.log"),
+            parent=root,
+        )
+
+
 def start_model_server() -> tuple[subprocess.Popen | None, str]:
-    if get_json(MODEL_URL, timeout=0.8):
+    if http_up(MODEL_URL, timeout=0.8):
         return None, "기존 로컬 AI 서버에 연결했어."
     server = Path(os.environ.get("NEX_DIVE_LLAMA_SERVER", str(BASE / "llama-server.exe")))
     model = Path(os.environ.get("NEX_DIVE_MODEL_PATH", str(BASE / "models" / "model.gguf")))
@@ -139,6 +184,10 @@ def run() -> int:
     if not ensure_core_dependency(root):
         root.destroy()
         return 1
+    try:
+        ensure_voice_dependency(root)
+    except (OSError, subprocess.SubprocessError) as exc:
+        messagebox.showwarning("NEX DIVE 음성 설치", str(exc), parent=root)
 
     model_process = None
     agent_process = None
@@ -167,15 +216,16 @@ def run() -> int:
                 )
                 return 1
 
-        desktop_process = subprocess.Popen(
-            [sys.executable, str(BASE / "desktop.py")],
-            cwd=BASE,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=(LOG_DIR / "desktop.log").open("a", encoding="utf-8", errors="replace"),
-            creationflags=CREATE_NO_WINDOW,
-            close_fds=True,
-        )
+        with (LOG_DIR / "desktop.log").open("a", encoding="utf-8", errors="replace") as desktop_log:
+            desktop_process = subprocess.Popen(
+                [sys.executable, str(BASE / "desktop.py")],
+                cwd=BASE,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=desktop_log,
+                creationflags=CREATE_NO_WINDOW,
+                close_fds=True,
+            )
         if model_note:
             # Show the notice after the desktop has appeared so the user can still use it.
             root.after(900, lambda: messagebox.showinfo("NEX DIVE 로컬 AI", model_note, parent=root))
