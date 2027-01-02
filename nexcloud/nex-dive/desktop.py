@@ -1538,7 +1538,7 @@ class DiveWindow:
                     self.chat_history = (self.chat_history + [{"role": "user", "content": phrase}, {"role": "assistant", "content": answer}])[-10:]
                     self.root.after(0, self.deliver_reply, "NEX DIVE 심층 조사", answer)
                 for item in research_result.get("sources", [])[:8]:
-                    detail = item.get("title", "제목 없음") + "\\n" + item.get("snippet", "") + "\\n" + item.get("url", "")
+                    detail = item.get("title", "제목 없음") + "\n" + item.get("snippet", "") + "\n" + item.get("url", "")
                     self.root.after(0, self.write, "조사 출처", detail)
                 return
             if any(marker in phrase for marker in ("깊게 분석", "다각도로 분석", "전문가 분석", "여러 관점으로 분석")):
