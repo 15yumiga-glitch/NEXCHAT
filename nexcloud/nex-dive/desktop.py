@@ -2,7 +2,7 @@
 import json, threading, time, tkinter as tk
 from tkinter import messagebox, simpledialog
 from PIL import ImageTk
-from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen, press_key, press_navigation_key_for_duration, set_process_dpi_awareness, list_visible_windows
+from screen_control import capture_primary_screen, map_preview_to_screen, click_primary_screen, press_key, press_navigation_key_for_duration, move_mouse_relative, set_process_dpi_awareness, list_visible_windows
 from vision import analyze_screen, locate_click_target, vision_model_available
 from exploration import plan_exploration_step
 from observation_memory import record_observation, recent_observations
@@ -1494,15 +1494,31 @@ class DiveWindow:
                     reason = decision["reason"] or "화면만으로는 목표를 확실히 판단하기 어려워."
                     self.root.after(0, self.deliver_reply, "NEX DIVE", reason + " 여기서 탐색을 멈췄어.")
                     return
-                key = action_keys.get(decision["action"])
-                if not key:
-                    raise RuntimeError("화면 탐색 모델이 허용되지 않은 이동을 제안했어.")
-                press_navigation_key_for_duration(
-                    key,
-                    decision["duration_ms"],
-                    enabled=self.screen_control_enabled,
-                    target_hwnd=self.target_window_hwnd,
-                )
+                view_directions = {
+                    "look_left": (-1, 0),
+                    "look_right": (1, 0),
+                    "look_up": (0, -1),
+                    "look_down": (0, 1),
+                }
+                if decision["action"] in view_directions:
+                    dx_sign, dy_sign = view_directions[decision["action"]]
+                    distance = max(30, min(180, decision["duration_ms"] // 4))
+                    move_mouse_relative(
+                        dx_sign * distance,
+                        dy_sign * distance,
+                        enabled=self.screen_control_enabled,
+                        target_hwnd=self.target_window_hwnd,
+                    )
+                else:
+                    key = action_keys.get(decision["action"])
+                    if not key:
+                        raise RuntimeError("화면 탐색 모델이 허용되지 않은 이동을 제안했어.")
+                    press_navigation_key_for_duration(
+                        key,
+                        decision["duration_ms"],
+                        enabled=self.screen_control_enabled,
+                        target_hwnd=self.target_window_hwnd,
+                    )
                 self.root.after(
                     0, self.screen_status.configure,
                     {"text": f"AI 탐색 {step_number + 1}/{max_steps} · {decision['reason'][:48]}"},
