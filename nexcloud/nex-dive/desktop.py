@@ -1426,7 +1426,7 @@ class DiveWindow:
                 approved = messagebox.askyesno(
                     "NEX DIVE 자율 화면 탐색",
                     "NEX DIVE가 선택한 게임/앱 창에서 목표를 찾도록 짧게 이동해 볼까?\n\n"
-                    "최대 12단계, 각 입력은 최대 0.7초야. W/A/S/D와 방향키만 사용하고 "
+                    "최대 30단계, 각 입력은 최대 0.7초야. W/A/S/D와 방향키만 사용하고 "
                     "공격·조준·사격·클릭은 하지 않아. 언제든 ‘중지’를 누를 수 있어.",
                     parent=self.root,
                 )
@@ -1456,7 +1456,7 @@ class DiveWindow:
             "strafe_right": "D",
         }
         history = []
-        max_steps = 12
+        max_steps = 30
         control_was_enabled = self.screen_control_enabled
         try:
             if not self.request_exploration_consent_from_worker():
@@ -1482,9 +1482,10 @@ class DiveWindow:
                     self.root.after(0, self.deliver_reply, "NEX DIVE", "목표로 보이는 장소를 발견했어. 화면을 확인해 줘.")
                     return
                 if decision["status"] == "uncertain":
-                    reason = decision["reason"] or "화면만으로는 목표를 확실히 판단하기 어려워."
-                    self.root.after(0, self.deliver_reply, "NEX DIVE", reason + " 여기서 탐색을 멈췄어.")
-                    return
+                    self.root.after(
+                        0, self.write, "NEX VISION",
+                        (decision["reason"] or "목표가 아직 화면에 보이지 않아.") + " 다른 방향을 계속 확인할게.",
+                    )
                 view_directions = {
                     "look_left": (-1, 0),
                     "look_right": (1, 0),
@@ -1512,7 +1513,7 @@ class DiveWindow:
                     )
                 self.root.after(
                     0, self.screen_status.configure,
-                    {"text": f"AI 탐색 {step_number + 1}/{max_steps} · {decision['reason'][:48]}"},
+                    {"text": f"AI 탐색 {step_number + 1}/{max_steps} · {decision['status']} · {decision['reason'][:40]}"},
                 )
                 time.sleep(0.25)
             self.root.after(0, self.deliver_reply, "NEX DIVE", "12단계까지 살펴봤지만 목표를 확실히 찾지 못했어. 다른 방향으로 더 탐색할 수 있어.")
