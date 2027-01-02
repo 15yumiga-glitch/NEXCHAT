@@ -1,4 +1,4 @@
-"""Local language-model planner for unfamiliar NEX DIVE requests.
+"""NEX DIVE local reasoning planner for unfamiliar requests.
 
 The model interprets intent and proposes a small plan using only the explicitly
 supported desktop tools. It must ask when the target or required context is unclear.
@@ -14,7 +14,7 @@ from learning import ALLOWED_APPS
 from screen_control import validate_key
 from practice import simulate_plan
 
-DEFAULT_MODEL = "llama3.2:3b"
+DEFAULT_MODEL = "local-model"
 MAX_ACTIONS = 5
 
 SYSTEM_PROMPT = """너는 NEX DIVE의 범용 요청 분석 및 작업 계획 엔진이야.
@@ -46,9 +46,9 @@ JSON 외의 문장은 출력하지 마."""
 def build_planner_payload(text: str, model: str | None = None) -> dict:
     if not isinstance(text, str) or not text.strip() or len(text) > 500:
         raise ValueError("작업 요청은 1~500자로 입력해 줘.")
-    selected = model or os.environ.get("NEX_DIVE_CHAT_MODEL", DEFAULT_MODEL)
+    selected = model or os.environ.get("NEX_DIVE_LOCAL_MODEL_ID", DEFAULT_MODEL)
     if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,80}", selected):
-        raise ValueError("Invalid local planner model name.")
+        raise ValueError("로컬 AI 모델 ID가 올바르지 않아.")
     return {"model": selected, "stream": False, "format": "json",
             "messages": [{"role": "system", "content": SYSTEM_PROMPT},
                          {"role": "user", "content": text.strip()}],
@@ -96,7 +96,7 @@ def validate_model_plan(raw: str) -> dict:
     intent = "conversation" if not clean else ("web_search" if clean[0]["action"] == "search-web" else "local_model_plan")
     return {"ok": True, "intent": intent,
             "reply": reply.strip() or ("요청한 작업을 진행할게." if clean else "어떤 결과를 원하는지 조금만 더 알려 줘."),
-            "plan": clean, "execution": "not_started", "provider": "ollama-local"}
+            "plan": clean, "execution": "not_started", "provider": "nex-dive-local"}
 
 def plan_user_request(text: str, model: str | None = None, timeout: int = 45) -> dict:
     payload = build_planner_payload(text, model)
