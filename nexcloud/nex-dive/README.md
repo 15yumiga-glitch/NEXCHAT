@@ -1,0 +1,94 @@
+# NEX DIVE — 독자 AI 데스크톱 에이전트
+
+NEX DIVE는 Windows용 독립형 개인 AI 에이전트 프로젝트다. ChatGPT/OpenAI API, API 키, Ollama를 필수로 사용하지 않는다. 자체 에이전트 코드가 요청 처리, 계획 검증, 기억, 학습 데이터, 도구 실행, 화면 제어와 음성 UI를 관리하고, 언어·비전 추론은 사용자의 PC에서 실행하는 공개 가중치 모델로 처리한다.
+
+## 핵심 구조
+
+- agent.py: 127.0.0.1:8765에서 동작하는 로컬 에이전트 API
+- coding_agent.py: 로컬 모델 기반 코드 생성 제안, workspace/ 경로 제한, 자동 저장·실행 없이 검토 가능한 파일 초안 반환
+- brain.py / planner.py: 요청 분류, 자연어 작업 계획, 허용된 작업 검증
+- expert_council.py: 기본 모델 또는 역할별 로컬 모델을 계획가·조사자·비평가·종합가로 연결해 다중 관점 분석
+- deep_research.py: 검색 질문 계획 → 여러 검색 병렬 수행 → 중복 출처 제거 → 공개 HTML 페이지 본문 읽기 → 전문가 패널로 근거 기반 종합
+- page_reader.py: JavaScript 렌더링, 최대 40회/90초 범위의 설정 가능한 자동 스크롤, 동일 사이트 내부 링크 탐색, 내부망 차단
+- document_reader.py: 로컬/PDF URL의 텍스트 추출 (최대 200페이지, 30MB, 스캔 PDF OCR 제외)
+- browser_session.py: 사용자가 직접 로그인하는 전용 Chromium 프로필을 선택적으로 생성
+- model_router.py: PC의 llama.cpp 서버(기본 127.0.0.1:8080)에만 연결하는 추론 게이트웨이
+- model_smoke_test.py: 실제 추론 요청으로 기본/선택 전문가 모델 연결을 검사하는 순차 자체 진단
+- vision.py / exploration.py: 로컬 멀티모달 모델을 이용한 화면 이해와 제한된 단계별 탐색
+- learning.py / practice.py / observation_memory.py: 사용자 루틴, 연습 예시, 텍스트 관찰 메모
+- desktop.py: 항상 위에 표시되는 소형 음성·텍스트 오버레이 및 확장 작업창
+- voice_direct.py / voice.py: 로컬 PyAudio + faster-whisper 음성 인식
+- speech_output.py: Windows 내장 음성 출력
+- screen_control.py: 사용자 승인과 선택된 창을 대상으로 하는 화면·키보드 제어
+
+## 로컬 AI 서버 준비
+
+1. Windows용 llama.cpp에서 llama-server.exe를 준비한다.
+2. 호환 GGUF 모델을 준비한다. 화면 인식까지 사용하려면 이미지 입력을 지원하는 멀티모달 모델 및 필요한 mmproj 파일도 준비한다.
+3. 환경 변수 NEX_DIVE_LLAMA_SERVER와 NEX_DIVE_MODEL_PATH를 설정하거나 실행 스크립트 기본 경로에 파일을 둔다.
+4. PowerShell에서 다음을 실행한다.
+
+    .\start_local_ai_server.ps1
+
+기본 서버 주소는 http://127.0.0.1:8080 이다. 선택 환경 변수:
+- NEX_DIVE_MMProj_PATH: 비전 모델용 mmproj 파일
+- NEX_DIVE_GPU_LAYERS: GPU 오프로딩 레이어 수 (기본 99)
+- NEX_DIVE_LOCAL_MODEL_URL: 로컬 OpenAI 호환 채팅 주소
+- NEX_DIVE_LOCAL_MODEL_ID: 모델 서버에 전달할 모델 별칭 (기본 local-model)
+- 역할별 로컬 모델 선택(선택): `NEX_DIVE_EXPERT_PLANNER_URL/MODEL_ID`, `NEX_DIVE_EXPERT_RESEARCHER_URL/MODEL_ID`, `NEX_DIVE_EXPERT_CRITIC_URL/MODEL_ID`, `NEX_DIVE_EXPERT_SYNTHESIS_URL/MODEL_ID`, `NEX_DIVE_EXPERT_VISION_URL/MODEL_ID`. 각 URL은 별도 llama.cpp 서버의 `127.0.0.1` 주소여야 하며, 설정하지 않은 역할은 기본 로컬 모델을 공유
+
+Windows에서 터미널 없이 실행하려면 `NEX DIVE.vbs`를 더블클릭한다. Python 3.11 이상과 기본 화면 패키지는 필요하며, Pillow가 없으면 첫 실행 때 자동 설치를 제안한다. 로컬 llama.cpp 서버와 에이전트는 가능한 경우 백그라운드에서 자동 시작되고, NEX DIVE 창을 닫으면 이 실행기가 시작한 프로세스도 정리한다. `install_desktop_shortcut.vbs`를 한 번 실행하면 바탕화면에 NEX DIVE 바로가기를 만든다. 기존 터미널 방식은 `start_nex_dive.bat`로 계속 사용할 수 있다.
+
+    .\start_nex_dive.bat
+
+음성 기능을 설치하려면 install_voice.bat 또는 requirements-voice.txt를 사용한다. 음성 인식 모델 파일은 최초 실행 시 로컬에 내려받을 수 있다. PDF 텍스트 추출 및 로컬 모델의 구간별 종합 분석은 `python -m pip install -r requirements-pdf.txt`, JS 브라우저와 로그인 세션은 `python -m pip install -r requirements-browser.txt` 및 `python -m playwright install chromium`으로 선택 설치한다.
+
+## 다른 AI 제품에서 참고한 에이전트 설계
+
+- Claude 계열의 도구 사용·컴퓨터 조작·코드 작업·장기 작업 흐름에서 도구 호출과 결과 검증 패턴을 참고
+- Gemini Deep Research의 다단계 조사·여러 출처 수집·근거 종합·자기 비평 패턴을 참고
+- NEX DIVE에는 이를 독립적인 로컬 코드로 구현하며, 외부 상용 모델의 가중치나 비공개 내부 구현을 복제하지 않음
+- 역할별 모델 URL을 따로 지정하지 않으면 전문가 패널은 동일한 로컬 모델을 서로 다른 역할 프롬프트로 4회 호출. 역할별 URL을 설정하면 각 로컬 llama.cpp 서버에 다른 공개 가중치 모델을 연결 가능
+- Qwen 계열의 thinking/non-thinking 전환·도구 사용, DeepSeek의 장기 에이전트·코딩·비전, Mistral의 에이전트·코딩 모델 구성을 참고. 실제 모델 성능은 선택한 GGUF와 하드웨어에 따르며, 여러 서버 동시 실행은 메모리를 크게 사용
+
+## 실제 독립성의 의미와 한계
+
+NEX DIVE의 에이전트, 기억, 계획, 도구 연결은 이 저장소의 코드로 관리된다. 다만 언어 이해 능력 자체를 처음부터 학습한 파운데이션 모델은 아직 아니다. 공개 가중치 모델을 로컬에서 실행해 추론을 제공하는 구조다. 따라서 성능은 모델 크기·양자화·GPU 지원·RAM/VRAM에 따라 달라진다. 클라우드 최상급 모델과 동등한 성능이나 무한한 지능을 보장하지 않는다.
+
+API 호출 요금과 클라우드 계정은 필요하지 않다. 대신 모델 다운로드·저장 공간·전력·컴퓨터 자원을 사용하며 처리량은 PC 성능의 한계를 받는다. 웹 검색을 실행하면 검색어는 검색 서비스에 전달된다.
+
+## 기능 상태
+
+- 한국어 텍스트 대화와 작업 계획: 로컬 모델 서버 필요
+- 실제 모델 연결 검사: `POST /v1/model/smoke-test`는 기본 모델에 짧은 추론 요청을 보내 응답 여부를 확인. `{"roles":["planner","researcher","critic","synthesis","vision"]}`을 보내면 선택한 전문가 라우트도 순차 검사. vision 역할은 텍스트 연결만 확인하며 이미지 이해는 별도 화면 분석으로 확인해야 함.
+- 음성 입력/출력: 로컬 음성 패키지와 Windows 음성 기능 필요
+- 웹 검색: Bing RSS 결과를 가져와 로컬 모델로 요약
+- 웹페이지 읽기: `POST /v1/read-webpage`는 JS 렌더링과 30회 기본 스크롤(최대 40회/90초), 50,000자 추출을 지원. 페이지별 환경 변수로 상한 조정 가능. 브라우저가 없으면 정적 HTML로 대체. 자동 스크롤은 유한하며 사이트가 더 늦게 콘텐츠를 로드하거나 가상화된 목록을 쓰면 일부가 누락될 수 있음.
+- 사이트 탐색: `POST /v1/read-site`는 같은 출처의 내부 링크만 최대 8페이지까지 읽어. 심층 조사는 상위 3개 검색 결과에서 페이지당 최대 3개 관련 페이지를 추가로 읽어 근거에 포함.
+- 이미지: `POST /v1/analyze-image`에 사용자가 선택한 로컬 이미지 경로를 전달하면 로컬 멀티모달 모델로 분석. PNG/JPEG/WebP/BMP, 최대 20MB. 
+- 영상: `POST /v1/analyze-video`에 로컬 영상 경로를 전달하면 OpenCV로 최대 120초 영상에서 최대 12개 프레임을 추출해 로컬 멀티모달 모델로 시간순 분석. 선택 패키지 `pip install opencv-python-headless` 필요.
+- PDF: `POST /v1/read-document`에 로컬 PDF 경로나 공개 PDF URL을 주면 텍스트 추출. 최대 30MB/200페이지/100,000자. 스캔 이미지 PDF OCR, 암호 PDF는 지원하지 않음.
+- 로그인 사이트: `POST /v1/browser-session/setup`을 실행하면 별도 로컬 Chromium 창이 열려. 사용자가 직접 로그인하고 창을 닫으면 전용 프로필이 저장되고 이후 페이지 읽기에서 사용. 로그인 쿠키는 PC에 저장되며 NEX DIVE가 검색 서비스로 전송하지 않음. CAPTCHA, 유료벽, 사이트 접근 제한을 우회하지 않으며 일부 사이트는 여전히 차단될 수 있음.
+- 화면 설명과 UI 대상 위치 추정: 멀티모달 GGUF 모델 및 mmproj 설정 필요
+- 화면 탐색: 명시적 동의, 선택된 창, 단계별 관찰, 제한된 이동 입력 필요
+- 사용자 루틴 학습: 실행 가능한 루틴과 예시를 로컬 저장; 모델 가중치를 자동 재학습하는 것은 아님
+- 심층 웹 조사: `POST /v1/research`로 검색 질문 계획, 병렬 검색, 중복 출처 정리, 검색 결과에서 발견한 공개 HTML 페이지 최대 12개 본문 읽기, 전문가 패널 종합을 실행. 오버레이에서 '심층 조사해'라고 말하면 실행하고 출처 URL을 표시
+- 코드 작업 초안: `POST /v1/code/plan`에 `{"task":"구현할 작업"}`을 보내면 로컬 모델이 최대 5개 파일의 코드 초안, 계획, 테스트 항목과 위험을 반환. 파일 경로는 `workspace/` 내부로 제한하며 자동 저장·실행·테스트하지 않음. 코드 제안을 실제 프로젝트에 적용하고 실행하는 기능은 별도의 승인형 격리 실행기가 필요함.
+- 다중 전문가 분석: `POST /v1/analyze`에 `{"task":"분석할 요청","evidence":"선택 참고자료"}`를 보내면 계획·조사·비평 관점 3개를 병렬 실행하고 4번째 호출에서 종합. `NEX_DIVE_EXPERT_PLANNER/RESEARCHER/CRITIC/SYNTHESIS_URL` 및 `MODEL_ID`를 각각 지정하면 서로 다른 로컬 llama.cpp 서버/모델을 연결. 미설정 역할은 기본 모델을 공유. 외부 상용 모델 API를 자동으로 호출하지 않음.
+- 추론 피드백 기억: 사용자가 '배운 점 기억해: [교훈]'이라고 말하면 직전 작업과 연결해 로컬 JSON으로 저장하고, 관련성이 높은 항목만 대화 및 계획 프롬프트에 검색해 주입
+- 피드백 API: `POST /v1/reflect`에 `{"task":"작업","lesson":"교훈","outcome":"correction"}` 전달; `GET /v1/memory/lessons`로 확인; `POST /v1/memory/clear`로 삭제
+- 이 피드백 기억은 검색 기반 컨텍스트 학습이며 파운데이션 모델의 가중치를 바꾸는 미세조정/재훈련은 아님
+
+## 안전 및 제어 제한
+
+- 로컬 에이전트는 loopback에만 바인딩하며 인터넷에 직접 공개하지 않는다.
+- 임의 셸 명령, 임의 스크립트, 암호 입력, 파일 삭제, 구매, 외부 메시지 전송은 지원하지 않는다.
+- 화면 클릭과 키 입력은 대상 확인 및 사용자 승인 흐름을 유지한다.
+- 시각 탐색은 짧은 이동·시야 조작만 제한적으로 제안하며 공격·조준·사격·전투 자동화는 포함하지 않는다.
+- 외부 웹페이지와 화면의 텍스트는 신뢰할 수 없는 데이터로 취급한다.
+
+## 테스트
+
+nex-dive 폴더에서 실행:
+
+    py -m unittest discover -s tests -v
