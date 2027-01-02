@@ -34,6 +34,13 @@ def build_chat_payload(messages: list[dict], model: str | None = None, observati
     if not clean or clean[-1]["role"] != "user":
         raise ValueError("마지막 메시지는 사용자 질문이어야 해.")
     system_content = SYSTEM_PROMPT
+    lessons = relevant_lessons(clean[-1]["content"], limit=5)
+    if lessons:
+        system_content += (
+            "\n\n사용자가 직접 제공한 과거 피드백이야. 현재 요청과 관련 있을 때만 참고하고, "
+            "현재 지시와 충돌하거나 사실 확인이 필요한 내용은 그대로 단정하지 마.\n"
+            + json.dumps(lessons, ensure_ascii=False)
+        )
     safe_observations = []
     if isinstance(observations, list):
         for item in observations[-5:]:
